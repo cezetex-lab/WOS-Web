@@ -4,7 +4,7 @@
 --
 -- Sumber     : DB live (host, project ref & password sengaja TIDAK ditulis)
 -- Generator  : supabase/scripts/generate-baseline.mjs (FULL)
--- Objek      : 210 tabel, 539 fungsi, 1 view,
+-- Objek      : 210 tabel, 540 fungsi, 1 view,
 --               95 sequence, trigger/policy sesuai tabel
 --
 -- JANGAN disunting tangan. Regenerate dengan generator di atas.
@@ -9208,6 +9208,40 @@ BEGIN
   END IF;
 END;
 $function$;
+-- get_employee_reset_target(p_nrp text)
+CREATE OR REPLACE FUNCTION public.get_employee_reset_target(p_nrp text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+DECLARE
+  v_data JSONB;
+BEGIN
+  IF NOT authz_check_admin('employee.view_all') THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT row_to_json(t)::jsonb INTO v_data
+  FROM (
+    SELECT
+      em.nrp,
+      em.nik,
+      em.nama,
+      em.email,
+      em.no_hp,
+      em.divisi,
+      em.jabatan,
+      CASE WHEN em.is_active THEN 'Aktif' ELSE 'Non-Aktif' END AS status,
+      em.is_active
+    FROM employees_master em
+    WHERE em.nrp = p_nrp
+    LIMIT 1
+  ) t;
+
+  RETURN COALESCE(v_data, 'null'::jsonb);
+END;
+$function$;
 -- get_enabled_modules(p_area text)
 CREATE OR REPLACE FUNCTION public.get_enabled_modules(p_area text DEFAULT NULL::text)
  RETURNS jsonb
@@ -17184,6 +17218,7 @@ REVOKE ALL ON FUNCTION public.get_employee_custom_fields(p_nrp text) FROM PUBLIC
 REVOKE ALL ON FUNCTION public.get_employee_documents(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_employee_mutations(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_employee_pii(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.get_employee_reset_target(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_enabled_modules(p_area text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_enabled_modules_legacy_noarg() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_enps_score() FROM PUBLIC, anon, authenticated, service_role;
@@ -19155,6 +19190,9 @@ GRANT EXECUTE ON FUNCTION public.get_employee_mutations(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_employee_mutations(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_employee_pii(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_employee_pii(p_nrp text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_employee_reset_target(p_nrp text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_employee_reset_target(p_nrp text) TO postgres;
+GRANT EXECUTE ON FUNCTION public.get_employee_reset_target(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_enabled_modules(p_area text) TO PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_enabled_modules(p_area text) TO anon;
 GRANT EXECUTE ON FUNCTION public.get_enabled_modules(p_area text) TO authenticated;

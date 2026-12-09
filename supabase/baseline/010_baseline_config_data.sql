@@ -1902,6 +1902,11 @@ BEGIN
     VALUES ('290', '290_extend_admin_get_timesheet.sql', 'ff3a96a69b99bd2be8a20417695cdd103c45379cc7540e83d0e21b13d1f046d5', 'baseline install (schema dari DB live)');
     v_n := v_n + 1;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '291_get_employee_reset_target.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('291', '291_get_employee_reset_target.sql', 'af9caae6001e446af905ffa1efa83f81967a0889c2fa7a1e8c8290c727800b61', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
   RAISE NOTICE 'schema_migrations: % baris baru dicap', v_n;
 END $$;
 
