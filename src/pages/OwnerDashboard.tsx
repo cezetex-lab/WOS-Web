@@ -587,7 +587,7 @@ export default function OwnerDashboard() {
                       {(bu.tier ?? 0) === 1 && <span className="text-green-400">Tier 1 - + Cuti, Lembur, Gaji</span>}
                       {(bu.tier ?? 0) === 2 && <span className="text-blue-400">Tier 2 - + KPI, Learning, Review 360</span>}
                       {(bu.tier ?? 0) === 3 && <span className="text-purple-400">Tier 3 - + Talent, Recruitment</span>}
-                      {(bu.tier ?? 0) === 4 && <span className="text-amber-400">Tier 4 - All modules</span>}
+                      {(bu.tier ?? 0) === 4 && <span className="text-amber-400">Tier 4 - All modules (akan ditinjau ulang oleh owner)</span>}
                     </div>
                   </div>
                 ))}
