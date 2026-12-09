@@ -60,6 +60,7 @@ Setiap batch:
 | 0 | Dokumentasi + checklist | ✅ DONE (file ini) |
 | 1 | Planning (Headcount/Budget/Referral) | ✅ DONE (migrasi 295, guard test GREEN) |
 | 2 | Assets (AssetManagement) | ✅ DONE (migrasi 296, guard test 4 GREEN) |
+| 3 | Core People/Org (Employees/Divisions/MasterData/OrgChart/RoleMatrix) | ✅ DONE (migrasi 297, guard test 7 GREEN) |
 
 ## 7. Guard test pattern (contoh)
 
