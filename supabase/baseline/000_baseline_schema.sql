@@ -3250,10 +3250,9 @@ DECLARE
   v_actor TEXT;
 BEGIN
   v_action := TG_OP || ' ' || TG_TABLE_NAME;
-  v_nrp := COALESCE(NEW.nrp, OLD.nrp, 'SYSTEM');
-  -- P1-13-01: actor yang sebenarnya melakukan perubahan. authz_current_nrp()
-  -- sudah SECURITY DEFINER + STABLE dan terbukti mengembalikan NRP asli saat
-  -- dipanggil dari RPC user yang terautentikasi.
+  -- Safe nrp extraction: tables without an nrp column yield NULL, then 'SYSTEM'.
+  v_nrp := COALESCE(to_jsonb(NEW)->>'nrp', to_jsonb(OLD)->>'nrp', 'SYSTEM');
+  -- P1-13-01: actor yang sebenarnya melakukan perubahan.
   v_actor := COALESCE(public.authz_current_nrp(), 'SYSTEM');
 
   IF TG_OP = 'INSERT' THEN
@@ -4652,7 +4651,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_role_matrix()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code = 'admin_pusat') AND NOT authz_is_owner() THEN RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak. Hanya admin_pusat.'); END IF; RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-  jsonb_build_object('nrp',ur.nrp,'nama',e.nama,'level',ur.role_level,'scope',ur.scope_divisi,'plan',COALESCE(ur.plan,'FREE'),'role_code',COALESCE((SELECT a.role_code FROM user_role_assignments a WHERE a.nrp = ur.nrp ORDER BY a.is_primary DESC NULLS LAST, a.role_code ASC LIMIT 1), ur.role)) ORDER BY ur.role_level DESC),'[]'::jsonb))
+  jsonb_build_object('nrp',ur.nrp,'nama',e.nama,'level',ur.role_level,'scope',ur.scope_divisi,'plan',COALESCE(ur.plan,'FREE'),'role_code',COALESCE((SELECT a.role_code FROM user_role_assignments a WHERE a.nrp = ur.nrp ORDER BY a.is_primary DESC NULLS LAST, a.role_code ASC LIMIT 1), ur.role)) ORDER BY ur.role_level DESC, ur.nrp ASC),'[]'::jsonb))
 FROM user_roles ur LEFT JOIN employees_master e ON e.nrp=ur.nrp); END; $function$;
 -- admin_get_settlements()
 CREATE OR REPLACE FUNCTION public.admin_get_settlements()
@@ -4755,14 +4754,17 @@ BEGIN
   RETURN (
     SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
       jsonb_build_object(
-        'nrp', sub.nrp, 'date', sub.date, 'check_in', sub.check_in,
-        'check_out', sub.check_out, 'status', sub.status, 'hours', sub.hours
+        'nrp', sub.nrp, 'nama', sub.nama, 'date', sub.date, 'check_in', sub.check_in,
+        'check_out', sub.check_out, 'status', sub.status, 'hours', sub.hours,
+        'shift', sub.shift, 'overtime_hours', sub.overtime_hours
       )
     ), '[]'::jsonb))
     FROM (
-      SELECT a.nrp, a.date, a.jam_masuk AS check_in, a.jam_keluar AS check_out, a.status_hadir AS status,
-        ROUND(EXTRACT(EPOCH FROM (a.jam_keluar - a.jam_masuk)) / 3600, 1) as hours
+      SELECT a.nrp, em.nama, a.date, a.jam_masuk AS check_in, a.jam_keluar AS check_out, a.status_hadir AS status,
+        ROUND(EXTRACT(EPOCH FROM (a.jam_keluar - a.jam_masuk)) / 3600, 1) as hours,
+        a.shift, ROUND(a.menit_lembur / 60.0, 2) as overtime_hours
       FROM hr_attendance a
+      LEFT JOIN employees_master em ON em.nrp = a.nrp
       ORDER BY a.date DESC
       LIMIT 100
     ) sub
@@ -5250,12 +5252,10 @@ BEGIN
     RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak.');
   END IF;
 
-  -- Hanya admin_pusat / owner yang boleh set role
   IF NOT authz_check_admin('employee.update') THEN
     RETURN jsonb_build_object('ok', FALSE, 'msg', 'Hanya Admin Pusat yang bisa mengatur role');
   END IF;
 
-  -- Anti self-escalation & anti target kosong
   IF p_target_nrp IS NULL OR p_target_nrp = '' THEN
     RETURN jsonb_build_object('ok', FALSE, 'msg', 'NRP target tidak valid');
   END IF;
@@ -5267,7 +5267,7 @@ BEGIN
   UPDATE user_roles SET role = p_role, scope_divisi = COALESCE(p_scope_divisi, scope_divisi) WHERE nrp = p_target_nrp;
   IF NOT FOUND THEN
     INSERT INTO user_roles (nrp, role_level, role, scope_divisi)
-    VALUES (p_target_nrp, CASE WHEN p_role LIKE 'admin_%' THEN 4 WHEN p_role = 'manager' THEN 3 ELSE 1 END, p_role, p_scope_divisi);
+    VALUES (p_target_nrp, CASE WHEN p_role LIKE 'admin\_%' THEN 4 WHEN p_role = 'manager' THEN 3 ELSE 1 END, p_role, p_scope_divisi);
   END IF;
 
   INSERT INTO audit_log (actor, action, detail, timestamp)
@@ -13299,7 +13299,6 @@ CREATE OR REPLACE FUNCTION public.owner_assign_admin_user(p_nrp text, p_role_cod
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-
 DECLARE v_ctx JSONB := get_current_user_context(); v_exists BOOLEAN;
 BEGIN
   IF v_ctx IS NULL OR NOT check_owner_identity() THEN
@@ -13309,12 +13308,9 @@ BEGIN
   IF NOT v_exists THEN
     RETURN jsonb_build_object('ok', FALSE, 'msg', 'Role not found or inactive.');
   END IF;
-  -- Upsert user_roles for this NRP
-  -- PERUBAHAN SATU-SATUNYA (256): pemetaan level diselaraskan ke §5d —
-  -- admin adalah fungsi, bukan tingkat; semua admin_* = level 3.
   INSERT INTO user_roles (nrp, role, role_level)
   SELECT p_nrp, p_role_code, CASE
-    WHEN p_role_code LIKE 'admin_%' THEN 3
+    WHEN p_role_code LIKE 'admin\_%' THEN 3
     ELSE 3
   END
   ON CONFLICT (nrp) DO UPDATE SET role = p_role_code, role_level = EXCLUDED.role_level;
@@ -13698,7 +13694,7 @@ BEGIN
     )), '[]'::JSONB)
     FROM user_roles ur
     LEFT JOIN employees_master em ON em.nrp = ur.nrp
-    WHERE ur.role LIKE 'admin_%'
+    WHERE ur.role LIKE 'admin\_%'
     ORDER BY ur.role
   );
 END;
@@ -14525,7 +14521,7 @@ BEGIN
     WHERE command_tag IN ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')
       AND object_type IN ('table','partitioned table')
   LOOP
-     IF cmd.schema_name IS NOT NULL AND cmd.schema_name IN ('public') AND cmd.schema_name NOT IN ('pg_catalog','information_schema') AND cmd.schema_name NOT LIKE 'pg_toast%' AND cmd.schema_name NOT LIKE 'pg_temp%' THEN
+     IF cmd.schema_name IS NOT NULL AND cmd.schema_name IN ('public') AND cmd.schema_name NOT IN ('pg_catalog','information_schema') AND cmd.schema_name NOT LIKE 'pg\_toast%' AND cmd.schema_name NOT LIKE 'pg\_temp%' THEN
       BEGIN
         EXECUTE format('alter table if exists %s enable row level security', cmd.object_identity);
         RAISE LOG 'rls_auto_enable: enabled RLS on %', cmd.object_identity;
@@ -16565,6 +16561,8 @@ CREATE POLICY workforce__authz ON public.workforce_simulations FOR SELECT TO PUB
 -- ── TRIGGERS ────────────────────────────────────────────────────
 DROP TRIGGER IF EXISTS trg_audit_hash_chain ON public.audit_log;
 CREATE TRIGGER trg_audit_hash_chain BEFORE INSERT ON audit_log FOR EACH ROW EXECUTE FUNCTION audit_log_hash_chain();
+DROP TRIGGER IF EXISTS trg_audit ON public.employees_core;
+CREATE TRIGGER trg_audit AFTER INSERT OR DELETE OR UPDATE ON employees_core FOR EACH ROW EXECUTE FUNCTION _generic_audit_trigger_fixed();
 DROP TRIGGER IF EXISTS trg_audit_hr_attendance ON public.hr_attendance;
 CREATE TRIGGER trg_audit_hr_attendance AFTER INSERT OR DELETE OR UPDATE ON hr_attendance FOR EACH ROW EXECUTE FUNCTION _generic_audit_trigger_fixed();
 DROP TRIGGER IF EXISTS trg_audit_hr_benefits ON public.hr_benefits;

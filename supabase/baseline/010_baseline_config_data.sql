@@ -1877,6 +1877,31 @@ BEGIN
     VALUES ('285', '285_fix_owner_get_admin_roles.sql', '9dbbbf636f02880b2f2af7de78b88b4d265bb9c0384d25506a03a3a337876bd4', 'baseline install (schema dari DB live)');
     v_n := v_n + 1;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '286_fix_generic_audit_trigger_jsonb_nrp.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('286', '286_fix_generic_audit_trigger_jsonb_nrp.sql', 'e78c5b13ee988e5eb0199f22446d3c902a418cb3f1b267fbf4dd4de9d5af67c4', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '287_add_audit_trigger_employees.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('287', '287_add_audit_trigger_employees.sql', '87fa1fe61d4ceda2cd09b2b2151b6796a4654cc7a534a753cfc85004f8578bcc', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '288_role_matrix_orderby_tiebreaker.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('288', '288_role_matrix_orderby_tiebreaker.sql', '4b51c0d4407596fb3b677dc2972b3fde61c570625baa835a771b58a51676862f', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '289_escape_like_underscore.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('289', '289_escape_like_underscore.sql', '079bf00eb25e93e980a40027fe4ebcfc7bdd55277527ad388780ff5b60f9aa3d', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '290_extend_admin_get_timesheet.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('290', '290_extend_admin_get_timesheet.sql', 'ff3a96a69b99bd2be8a20417695cdd103c45379cc7540e83d0e21b13d1f046d5', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
   RAISE NOTICE 'schema_migrations: % baris baru dicap', v_n;
 END $$;
 
