@@ -68,6 +68,7 @@ Setiap batch:
 | 8 | System (Settings/Flags/Password) | ✅ DONE (migrasi 300, guard test 4 GREEN) |
 | 9 | Industry (Mill/Mining/Estate) | ✅ DONE (migrasi 303 harden 2 soft → 42501; guard test 6 GREEN) |
 | 10 | Admin Dashboards | ✅ DONE (migrasi 301 + 305, guard test 3 GREEN) |
+| 11 | Misc (Webhooks/SSO/Budget/Audit/Export/OTP/Owner-admin-roles) | ✅ DONE (migrasi 306, guard tests 15 GREEN) |
 
 ### Keputusan soft-guarded RPCs (2026-12-09)
 - `admin_get_facility_requests` → di-harden (migrasi 303, raise 42501). Frontend: FacilityRequest → `[]` pada deny.
