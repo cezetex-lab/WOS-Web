@@ -4,7 +4,7 @@
 // ============================================================
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { supabase, rpc } from '@/lib/supabase-browser';
+import { supabase, rpc, isRpcError } from '@/lib/supabase-browser';
 import useAdminAuth from '@/hooks/useAdminAuth';
 import {
   PageLayout, GlassCard, LoadingSpinner, EmptyState, Badge,
@@ -29,6 +29,7 @@ export default function AuditLog() {
     setLoading(true);
     try {
       const result = await rpc('admin_get_audit_log');
+      if (isRpcError(result)) { setLogs([]); setLoading(false); return; }
       const items = (result as { data?: LogEntry[] })?.data || result || [];
       setLogs(Array.isArray(items) ? items as LogEntry[] : []);
     } catch (err) {

@@ -1,6 +1,6 @@
 // ExportPage.tsx — Ekspor data ke Excel/CSV
 import React, { useState, useCallback } from 'react';
-import { rpc } from '@/lib/supabase-browser';
+import { rpc, isRpcError } from '@/lib/supabase-browser';
 import { PageLayout, GlassCard, Button, LoadingSpinner } from '@/lib/design-system';
 import useAdminAuth from '@/hooks/useAdminAuth';
 
@@ -24,6 +24,7 @@ export default function ExportPage() {
     setExporting(sheet.id);
     try {
       const result = await rpc('admin_export_sheet', { p_sheet: sheet.id });
+      if (isRpcError(result)) { alert(result.msg || 'Akses ditolak.'); setExporting(null); return; }
       const csv = result?.csv || result?.data;
       if (csv) {
         const blob = new Blob([typeof csv === 'string' ? csv : JSON.stringify(csv, null, 2)], { type: 'text/csv' });
