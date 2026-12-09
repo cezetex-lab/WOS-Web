@@ -15,11 +15,14 @@ import { PageLayout, GlassCard, DataTable, MetricCard, LoadingSpinner, EmptyStat
 /** Satu baris output admin_get_timesheet (alias AS dari jam_masuk/jam_keluar — 275). */
 export interface TimesheetRow {
   nrp: string;
+  nama: string | null;
   date: string;
   check_in: string | null;
   check_out: string | null;
   status: string | null;
   hours: number | null;
+  shift: string | null;
+  overtime_hours: number | null;
 }
 
 /** Ambil array `data` dari envelope {ok,data}; selain itu → []. */
@@ -59,10 +62,11 @@ export default function AdminAttendance() {
             { key: 'date', label: 'Tanggal' },
             { key: 'check_in', label: 'Masuk' },
             { key: 'check_out', label: 'Keluar' },
+            { key: 'nama', label: 'Nama' },
             { key: 'status', label: 'Status' },
             { key: 'hours', label: 'Jam Kerja' },
-            // TODO: kolom 'nama' (join employees_master) belum ada di output
-            // admin_get_timesheet — lihat P2-F14-BJ.
+            { key: 'shift', label: 'Shift' },
+            { key: 'overtime_hours', label: 'Lembur (jam)' },
           ]} />
         )}
       </GlassCard>

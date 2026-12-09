@@ -43,9 +43,10 @@ export default function TimesheetManagement() {
             { key: 'check_in', label: 'Masuk' },
             { key: 'check_out', label: 'Keluar' },
             { key: 'status', label: 'Status' },
+            { key: 'nama', label: 'Nama' },
             { key: 'hours', label: 'Jam Kerja' },
-            // TODO: kolom 'nama' + 'shift' + 'lembur' (menit_lembur) belum ada
-            // di output admin_get_timesheet — lihat P2-F14-BJ.
+            { key: 'shift', label: 'Shift' },
+            { key: 'overtime_hours', label: 'Lembur (jam)' },
           ]} />
         )}
       </GlassCard>
