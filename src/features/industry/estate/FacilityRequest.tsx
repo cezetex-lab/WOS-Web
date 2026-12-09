@@ -32,7 +32,7 @@ export default function FacilityRequest() {
   async function loadData() {
     setLoading(true);
     try {
-      const r = await rpc<{ data?: FacilityReq[] }>('admin_get_facility_requests');
+      const r = await rpc<{ data?: FacilityReq[] }>('get_my_facility_requests');
       setRequests(isRpcError(r) ? [] : (r?.data ?? []));
     } catch (e: unknown) {
       setRequests([]);
