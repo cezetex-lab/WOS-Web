@@ -63,6 +63,9 @@
 | NIK NULL guard | ✅ | 206 |
 | Migration versioning | ✅ | 219 |
 
+### C-P1-02 — 61 tabel RLS tanpa policy SELECT (2026-12-09)
+- Keputusan user: bucket A/B/C/D/E (50 hanya-DEFINER, 6 mati, 4 perlu keputusan, 2 cabang laten) adalah fitur yang **belum jadi / ditunda** (bukan dead code). Status: TUNDA. Tidak ada migrasi RLS, tidak ada drop. Default-deny untuk authenticated/anon tetap berlaku. Dibuka kembali saat fitur terkait dibangun.
+
 ### Audit correction (C-P1-03, 2026-12-09)
 - Klaim audit lama "4 tabel tanpa RLS (session_tokens, worker_passwords, otp_store, audit_log)" adalah stale. Live: keempatnya punya RLS + policy `rls_*` (ALL, qual `authz_check_admin('employee.view_all')`). Tabel yang benar-benar tanpa RLS hanya `role_codes` (13 baris, tanpa grant authenticated/anon → tidak terekspos PostgREST; intentional, lihat P1-TABLE-AUDIT). Guard: `tests/unit/db-no-rls-intentional-guard.test.ts`.
 
