@@ -34,3 +34,15 @@
 - `verify-backup-artifact.mjs` pada `backup_2026-09-27_06-33-30.sql.gz` → GAGAL (43776 B < 51200; gzip header rusak).
 - `vba-real.sql.gz` (138145 B) → LULUS.
 - Kerusakan terisolasi pada satu file dump manual 2026-09-27; pipeline menghasilkan artefak sehat. File corrupt tidak dihapus (§0.17).
+
+## [2026-12-09] Lanjutan — C-P2-08, C-P2-10 (DB), C-P2-03
+
+### C-P2-08 — CLOSED (commit 6293d69)
+- Migrasi 287 DITERAPKAN + terdaftar (checksum 87fa1fe6…). Trigger `trg_audit` AFTER INSERT/UPDATE/DELETE di `employees_core` (employees_master adalah view atasnya). Dry-run: audit_log +1 (actor SYSTEM), rolled back. verify: trigger tgenabled=O.
+
+### C-P2-10 (DB) — CLOSED (commit 6293d69/berikutnya)
+- Migrasi 288 DITERAPKAN + terdaftar (checksum 4b51c0d4…). `admin_get_role_matrix()` ORDER BY `ur.role_level DESC, ur.nrp ASC`. Dry-run: tie-breaker ada, bentuk lama hilang.
+
+### C-P2-03 — CLOSED (commit 63a1030)
+- `tests/unit/db-function-attributes-guard.test.ts` (5 test). RED proof: 1 fail saat expected is_admin_or_owner lang='plpgsql' vs live 'sql'. GREEN 5/5 setelah koreksi ke live truth. Gate: tsc 0, lint 0, verify:artifacts 0 drift.
+- Dampak lintas-page: worker → admin → dashboard → owner: guard read-only, tidak mengubah data/UI.
