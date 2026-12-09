@@ -65,6 +65,7 @@ Setiap batch:
 | 5 | Talent & Performance (Kpi/OKR/Badges) | ✅ DONE (migrasi 298, guard test 7 GREEN) |
 | 6 | Engagement (Surveys/Ideas) | ✅ DONE (no migration — 2 RPC sudah guarded; guard test 2 GREEN) |
 | 7 | Offboarding (Exit/Settlements) | ✅ DONE (no migration — 2 RPC sudah guarded; guard test 2 GREEN) |
+| 8 | System (Settings/Flags/Password) | ✅ DONE (migrasi 300, guard test 4 GREEN) |
 
 ## 7. Guard test pattern (contoh)
 
