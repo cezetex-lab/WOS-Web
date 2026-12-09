@@ -67,7 +67,12 @@ Setiap batch:
 | 7 | Offboarding (Exit/Settlements) | ✅ DONE (no migration — 2 RPC sudah guarded; guard test 2 GREEN) |
 | 8 | System (Settings/Flags/Password) | ✅ DONE (migrasi 300, guard test 4 GREEN) |
 | 9 | Industry (Mill/Mining/Estate) | ✅ DONE (migrasi 303 harden 2 soft → 42501; guard test 6 GREEN) |
-| 10 | Admin Dashboards | ✅ DONE (migrasi 301, guard test 3 GREEN) |
+| 10 | Admin Dashboards | ✅ DONE (migrasi 301 + 305, guard test 3 GREEN) |
+
+### Keputusan soft-guarded RPCs (2026-12-09)
+- `admin_get_facility_requests` → di-harden (migrasi 303, raise 42501). Frontend: FacilityRequest → `[]` pada deny.
+- `get_industry_admin_stats` → di-harden (migrasi 303, raise 42501). Frontend: Mill/Mining/Estate Admin Dashboard → `{}` pada deny.
+- `get_dashboard_stats` → **tetap auth-only** (by design; dipakai Dashboard semua user). Didokumentasikan via COMMENT (migrasi 305). Tidak di-harden.
 
 ## 7. Guard test pattern (contoh)
 
