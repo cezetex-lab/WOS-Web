@@ -46,3 +46,6 @@
 ### C-P2-03 — CLOSED (commit 63a1030)
 - `tests/unit/db-function-attributes-guard.test.ts` (5 test). RED proof: 1 fail saat expected is_admin_or_owner lang='plpgsql' vs live 'sql'. GREEN 5/5 setelah koreksi ke live truth. Gate: tsc 0, lint 0, verify:artifacts 0 drift.
 - Dampak lintas-page: worker → admin → dashboard → owner: guard read-only, tidak mengubah data/UI.
+
+### C-P2-04 — CLOSED (commit berikutnya)
+- `tests/unit/db-fk-role-code-guard.test.ts` (2 test). RED proof: 1 fail saat expected FK name salah → GREEN 2/2. Gate: tsc 0, lint 0.
