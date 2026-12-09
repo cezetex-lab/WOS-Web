@@ -47,5 +47,9 @@
 - `tests/unit/db-function-attributes-guard.test.ts` (5 test). RED proof: 1 fail saat expected is_admin_or_owner lang='plpgsql' vs live 'sql'. GREEN 5/5 setelah koreksi ke live truth. Gate: tsc 0, lint 0, verify:artifacts 0 drift.
 - Dampak lintas-page: worker → admin → dashboard → owner: guard read-only, tidak mengubah data/UI.
 
+### C-P2-05 — CLOSED (commit berikutnya)
+- Migrasi 289 DITERAPKAN + terdaftar (checksum 079bf00e…): escape underscore di 4 fungsi (admin_set_employee_role, owner_assign_admin_user, owner_get_admin_accounts, rls_auto_enable).
+- Guard tests/unit/db-wildcard-like-guard.test.ts: RED 5 findings → GREEN 0. Gate: tsc 0, lint 0, verify:artifacts 0 drift.
+
 ### C-P2-04 — CLOSED (commit berikutnya)
 - `tests/unit/db-fk-role-code-guard.test.ts` (2 test). RED proof: 1 fail saat expected FK name salah → GREEN 2/2. Gate: tsc 0, lint 0.
