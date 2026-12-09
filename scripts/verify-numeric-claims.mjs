@@ -226,6 +226,14 @@ async function main() {
             continue;
           }
 
+          // C-P2-06: scan-mode — baris blockquote (> ...) = kutipan/log historis,
+          // di-skip dari drift-check (sama seperti snapshot marker), bukan silent.
+          if (/^\s*>/.test(lineText)) {
+            skippedBySnapshot.push({ file, line: lineOf(content, m.index), marker: '> blockquote', entry: entry.id, claim: String(claim) });
+            console.log(`  ${W.dim}SKIPPED${W.off} ${entry.id.padEnd(24)} claim="${claim}" ${ctx} (blockquote — kutipan historis)`);
+            continue;
+          }
+
           if (entry.category === 'external-snapshot' || entry.category === 'ambiguous' || entry.modes.includes('skip')) {
             console.log(`  ${W.warn}WARN${W.off}  ${entry.id.padEnd(24)} claim="${claim}" ${ctx} (kategori ${entry.category} — bukan drift)`);
             warnings++;
