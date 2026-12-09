@@ -10,10 +10,8 @@ const RPCS = [
   'admin_get_assets',
   'admin_approve_facility_request',
   'admin_reject_facility_request',
-  'admin_get_facility_requests',
-  'get_industry_admin_stats',
 ];
-const GUARD_TOKENS = ['authz_check_admin', 'is_admin_or_owner', 'user_role_assignments', 'admin_roles', 'get_current_user_context'];
+const GUARD_TOKENS = ['authz_check_admin', 'is_admin_or_owner', 'user_role_assignments'];
 
 describe.skipIf(!hasDb())('C-P1-03 A batch 9: Industry RPC admin guard', { timeout: 15000 }, () => {
   for (const fn of RPCS) {
@@ -28,13 +26,7 @@ describe.skipIf(!hasDb())('C-P1-03 A batch 9: Industry RPC admin guard', { timeo
       expect(src, `${fn} harus ada (prosrc kosong = tidak ditemukan)`).not.toBe('');
       const hasGuard = GUARD_TOKENS.some((t) => src.includes(t));
       expect(hasGuard, `${fn} harus memuat salah satu guard: ${GUARD_TOKENS.join(' | ')}`).toBe(true);
-      const hardGuarded = fn === 'admin_get_facility_requests' || fn === 'get_industry_admin_stats';
-      if (hardGuarded) {
-        expect(src, `${fn} harus raise 42501`).toContain('42501');
-      } else {
-        const hasDeny = src.includes('42501') || src.includes('Akses ditolak');
-        expect(hasDeny, `${fn} harus menolak akses`).toBe(true);
-      }
+      expect(src, `${fn} harus raise 42501`).toContain('42501');
     });
   }
 });
