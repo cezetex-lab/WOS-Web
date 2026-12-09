@@ -174,11 +174,13 @@ serve(async (req: Request) => {
           type: "magiclink",
           email: emp.email || `${targetNrp.toLowerCase()}@insightwos.internal`,
         });
-        emailed = !linkErr;
+        // generateLink membuat magic link, TIDAK mengirim email sungguhan.
+        // Backend email sender belum ada → selalu dev-mode.
+        emailed = false;
       }
       return new Response(JSON.stringify({
         ok: true,
-        msg: emailed ? "OTP sudah dikirim ke email." : "OTP dibuat (dev-mode: kode ditampilkan di layar).",
+        msg: "OTP dibuat (dev-mode: kode ditampilkan di layar).",
         dev_code: otpCode,
         emailed,
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
