@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { rpc } from '@/lib/supabase-browser';
+import { rpc, isRpcError } from '@/lib/supabase-browser';
 import { useNavigate } from 'react-router-dom';
 import useAdminAuth from '@/hooks/useAdminAuth';
 
@@ -13,7 +13,7 @@ export default function EstateAdminDashboard() {
     (async () => {
       try {
         const r = await rpc('get_industry_admin_stats', { p_industry: 'estate' });
-        setStats(r || {});
+        setStats(isRpcError(r) ? {} : (r || {}));
       } catch (e) { /* silent */ }
       setLoading(false);
     })();

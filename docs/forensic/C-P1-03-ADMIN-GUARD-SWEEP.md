@@ -66,7 +66,7 @@ Setiap batch:
 | 6 | Engagement (Surveys/Ideas) | ✅ DONE (no migration — 2 RPC sudah guarded; guard test 2 GREEN) |
 | 7 | Offboarding (Exit/Settlements) | ✅ DONE (no migration — 2 RPC sudah guarded; guard test 2 GREEN) |
 | 8 | System (Settings/Flags/Password) | ✅ DONE (migrasi 300, guard test 4 GREEN) |
-| 9 | Industry (Mill/Mining/Estate) | ✅ DONE (no migration — 4 guarded + 2 soft-guarded; report only) |
+| 9 | Industry (Mill/Mining/Estate) | ✅ DONE (migrasi 303 harden 2 soft → 42501; guard test 6 GREEN) |
 | 10 | Admin Dashboards | ✅ DONE (migrasi 301, guard test 3 GREEN) |
 
 ## 7. Guard test pattern (contoh)
