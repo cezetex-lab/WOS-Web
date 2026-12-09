@@ -62,6 +62,7 @@ Setiap batch:
 | 2 | Assets (AssetManagement) | ✅ DONE (migrasi 296, guard test 4 GREEN) |
 | 3 | Core People/Org (Employees/Divisions/MasterData/OrgChart/RoleMatrix) | ✅ DONE (migrasi 297, guard test 7 GREEN) |
 | 4 | Core HR (Leave/Overtime/Payroll/Timesheet/ApprovalCenter) | ✅ DONE (no migration — 8 RPC sudah guarded; guard test 8 GREEN) |
+| 5 | Talent & Performance (Kpi/OKR/Badges) | ✅ DONE (migrasi 298, guard test 7 GREEN) |
 
 ## 7. Guard test pattern (contoh)
 
