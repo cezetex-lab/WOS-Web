@@ -52,14 +52,28 @@ export const extractors = {
   },
 
   /**
-   * Total test dari JSON vitest resmi. Angka: number, atau NULL bila artefak
-   * belum ada (guard melaporkan skip, bukan drift — runIf.needFilesystem).
+   * Total test — dihitung dari berkas test (walk tests/ + count it/test calls).
+   * NON-STALE: tidak bergantung .vitest/test-result.json (C-P2-07).
+   * Approximation: menghitung baris yang memuat it( / test( ; komentar/string
+   * bisa menambah false-positive, tapi selalu current.
    */
   'unit-total': () => {
-    const jsonPath = path.resolve('.vitest/test-result.json');
-    if (!fs.existsSync(jsonPath)) return null;
-    const j = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
-    return j.numTotalTests ?? null;
+    const walk = (dir, out = []) => {
+      if (!fs.existsSync(dir)) return out;
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) walk(p, out);
+        else if (/\.test\.(ts|tsx)$/.test(e.name)) out.push(p);
+      }
+      return out;
+    };
+    let total = 0;
+    for (const f of walk('tests')) {
+      const src = fs.readFileSync(f, 'utf8');
+      const matches = src.match(/\b(it|test)\s*\(/g);
+      if (matches) total += matches.length;
+    }
+    return total;
   },
 
   /** Jumlah berkas test `tests/**\/*.test.{ts,tsx}` (walk disk). Angka: number. */

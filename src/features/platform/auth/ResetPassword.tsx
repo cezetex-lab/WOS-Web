@@ -40,13 +40,17 @@ export default function ResetPassword() {
     })();
   }, []);
 
-  // Auto-select if NRP in URL
+  // Auto-select if NRP in URL — via get_employee_reset_target (C-P2-11)
   useEffect(() => {
-    if (preselectedNrp && employees.length > 0) {
-      const emp = employees.find(e => e.nrp === preselectedNrp);
-      if (emp) setSelectedEmp(emp);
-    }
-  }, [preselectedNrp, employees]);
+    if (!preselectedNrp) return;
+    (async () => {
+      try {
+        const data = await rpc('get_employee_reset_target', { p_nrp: preselectedNrp });
+        const target = Array.isArray(data) ? data[0] : (data?.data ?? data);
+        if (target && target.nrp) setSelectedEmp(target);
+      } catch (e) { }
+    })();
+  }, [preselectedNrp]);
 
   // Filter employees
   const filtered = employees.filter(emp => {
