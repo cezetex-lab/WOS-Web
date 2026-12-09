@@ -13,6 +13,9 @@
 
 1. Identitas & authz **selalu dari JWT** (`authz_current_nrp()`, `authz_check_admin()`,
    `authz_in_scope()`) — **jangan pernah** percaya param client (`p_admin_nrp`, `p_nrp` bebas).
+   Kontrak level (Fix #14, migrasi 263–268, CLOSED): level 1–5 (worker/supervisor/manager/sr.manager/admin),
+   multi-view via `user_role_assignments` (bukan `user_roles` literal), dan posisi owner lewat
+   `authz_is_owner()` bypass. Detail di `ARCHITECTURE.md` §7.2 Layer 3.
 2. Password **tidak pernah plaintext** — bcrypt (`gen_salt('bf')` + `crypt()`), tanpa echo
    password di response.
 3. `SECURITY DEFINER` wajib `SET search_path` (state: 0 pelanggaran — jangan tambah baru).
@@ -49,6 +52,7 @@
 | Check | Status | Migration |
 |---|---|---|
 | JWT-based authz | ✅ | 131-140 |
+| Role levels 1-5 (Fix #14) | ✅ | 263-268 |
 | bcrypt passwords | ✅ | 141 |
 | SECDEF search_path | ✅ | 207 |
 | RLS all tables | ✅ | 131-140 |

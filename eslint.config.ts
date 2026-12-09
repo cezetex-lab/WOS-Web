@@ -88,6 +88,24 @@ export default [
       'no-unused-vars': 'off',
     },
   },
+  {
+    // Tooling scripts (.mjs) run directly under Node — provide Node globals.
+    // (P2-F14-AK / C-P2-16)
+    files: ['scripts/**/*.mjs', 'supabase/**/*.mjs', '.agents/scripts/**/*.mjs'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      globals: {
+        ...globals.node,
+        ...globals.es2021,
+      },
+    },
+    rules: {
+      'no-undef': 'off',
+      'no-console': 'off',
+      'no-unused-vars': 'off',
+    },
+  },
   prettier,
   {
     ignores: ['dist/', 'node_modules/', 'supabase/', 'test-results/', '.freebuff/'],

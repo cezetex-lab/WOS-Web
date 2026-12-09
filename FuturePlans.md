@@ -47,6 +47,17 @@ insightWOS adalah HR/WMS (Workforce Management System) dengan fokus industri (mi
 
 ---
 
+### 1.4 Infrastructure items (tracked in OPEN_WORK.md, F2)
+
+Item infra yang belum masuk roadmap fitur, dicatat supaya tidak hilang:
+- Upstash Redis cache tier (underutilized; cache-service belum di-invoke dari frontend)
+- Migrasi region → Singapore (ap-southeast-1) — butuh maintenance window (Supabase tidak support in-place)
+- UI form 14 kolom karyawan (worker profile RPC sudah ada, form UI belum)
+- PWA offline E2E tests (spec dibuat, belum dijalankan live)
+- Hardening CSP (S4/S11)
+
+---
+
 ## 2. User Needs Summary
 
 ### 2.1 Worker Needs (45+ needs)

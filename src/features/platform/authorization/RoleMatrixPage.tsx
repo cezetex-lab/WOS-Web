@@ -13,7 +13,10 @@ const ROLE_LEVELS: Record<number, { label: string; color: CardColor; icon: strin
 };
 
 interface RoleUser {
-  role_level: number;
+  level?: number;
+  role_level?: number;
+  scope?: string;
+  role_code?: string;
   nama?: string;
   nrp?: string;
   divisi?: string;
@@ -47,7 +50,7 @@ export default function RoleMatrixPage() {
   const grouped = React.useMemo(() => {
     const map: Record<number, GroupedRole> = {};
     roles.forEach(r => {
-      const level = r.role_level || 1;
+      const level = (r.level ?? r.role_level) || 1;
       if (!map[level]) map[level] = { ...ROLE_LEVELS[level], level, users: [] };
       map[level].users.push(r);
     });
@@ -57,7 +60,7 @@ export default function RoleMatrixPage() {
   const statCards = [
     { icon: '🔑', value: roles.length, label: 'Total Users', color: 'blue' as CardColor },
     { icon: '👥', value: grouped.length, label: 'Role Levels', color: 'teal' as CardColor },
-    { icon: '🛡️', value: roles.filter(r => r.role_level >= 4).length, label: 'Admin+', color: 'red' as CardColor },
+    { icon: '🛡️', value: roles.filter(r => (r.level ?? r.role_level ?? 0) >= 4).length, label: 'Admin+', color: 'red' as CardColor },
   ];
 
   if (loading) return <PageLayout backTo="/admin" title="Role Matrix"><LoadingSpinner text="Memuat role matrix..." /></PageLayout>;
@@ -87,7 +90,7 @@ export default function RoleMatrixPage() {
                     </div>
                     <div>
                       <p className="text-xs font-semibold text-white">{u.nama || u.nrp}</p>
-                      <p className="text-[11px] text-slate-400">{u.nrp} • {u.divisi || '-'}</p>
+                      <p className="text-[11px] text-slate-400">{u.nrp} • {u.scope || u.divisi || '-'}</p>
                     </div>
                   </div>
                   <Badge status={group.label} type={group.color} />
