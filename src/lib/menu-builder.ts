@@ -5,7 +5,6 @@
  */
 
 import { supabase } from '@/lib/supabase-browser';
-import { getSession } from './supabase-browser';
 
 // ─── Types ────────────────────────────────────────────────────
 
@@ -60,26 +59,17 @@ export function drawerPathInArea(path: string, area: Area): boolean {
 
 export async function buildMenu(area?: Area): Promise<MenuItem[]> {
   const a = area || areaFromPath(window.location.pathname);
-  const session = getSession();
-  const role = session?.role || 'worker';
-  const isOwner = session?.is_owner || role === 'owner';
-  const tier = session?.tier || 0;
-  const bu = session?.business_unit || 'HQ';
-
-  const effectiveTier = isOwner ? 999 : tier;
 
   const { data: modules, error } = await supabase.rpc('get_enabled_modules');
   if (error || !modules) return [];
 
   const seen = new Set<string>();
+  // Role/tier/BU filtering is already done server-side by get_enabled_modules()
+  // (role_page_access matrix + business_unit tier + industry module gating).
+  // Re-filtering here with session.tier (always undefined) would hide tier 2/3
+  // modules from every menu, so we only keep the area filter + dedup below.
   return (modules as DbModule[])
     .sort((a, b) => a.menu_order - b.menu_order)
-    .filter((m) => {
-      if (m.minimum_tier_required && effectiveTier < m.minimum_tier_required) return false;
-      if (m.role_access && !m.role_access.includes(role)) return false;
-      if (m.is_industry_module && m.required_business_unit && m.required_business_unit !== bu) return false;
-      return true;
-    })
     .map((m) => ({
       code: m.module_code,
       name: m.module_name,
