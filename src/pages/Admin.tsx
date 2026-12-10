@@ -1,7 +1,7 @@
 // src/pages/Admin.tsx
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase, rpc, clearSession, getSession, signOutAuth } from '../lib/supabase-browser';
+import { supabase, rpc, isRpcError, clearSession, getSession, signOutAuth } from '../lib/supabase-browser';
 import { MetricCard, QuickTile, GlassCard, ActionItem, EmptyState, LoadingSpinner } from '../lib/design-system';
 import { createPageErrorLogger } from '../lib/log-error';
 
@@ -147,6 +147,7 @@ export default function Admin() {
   async function logout() { clearSession(); try { await signOutAuth(); } catch(e) {} window.location.href = '/'; }
   const [stats, setStats] = useState<DashboardStats>({});
   const [pending, setPending] = useState<PendingRequest[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [autoHealing, setAutoHealing] = useState<AutoHealingItem[]>([]);
   const [anomalies, setAnomalies] = useState<AnomalyItem[]>([]);
 
@@ -168,6 +169,7 @@ export default function Admin() {
 
     const fetchData = async () => {
       setLoading(true);
+      setLoadError(null);
       try {
         const [s, p, h, a] = await Promise.allSettled([
           rpc('get_dashboard_stats'),
@@ -177,30 +179,35 @@ export default function Admin() {
         ]);
 
         if (s.status === 'fulfilled' && s.value) {
+          if (isRpcError(s.value)) setLoadError((s.value as { msg?: string }).msg || 'Gagal memuat statistik');
           setStats((s.value as { ok?: boolean }).ok !== false ? s.value as DashboardStats : {});
         } else {
           logError('loadData.stats', s.status === 'rejected' ? s.reason : new Error('empty response'));
         }
 
         if (p.status === 'fulfilled' && p.value) {
+          if (isRpcError(p.value)) setLoadError((p.value as { msg?: string }).msg || 'Gagal memuat pengajuan');
           setPending(toArray(p.value) as PendingRequest[]);
         } else {
           logError('loadData.pending', p.status === 'rejected' ? p.reason : new Error('empty response'));
         }
 
         if (h.status === 'fulfilled' && h.value) {
+          if (isRpcError(h.value)) setLoadError((h.value as { msg?: string }).msg || 'Gagal memuat auto-healing');
           setAutoHealing(toArray(h.value) as AutoHealingItem[]);
         } else {
           logError('loadData.autoHealing', h.status === 'rejected' ? h.reason : new Error('empty response'));
         }
 
         if (a.status === 'fulfilled' && a.value) {
+          if (isRpcError(a.value)) setLoadError((a.value as { msg?: string }).msg || 'Gagal memuat anomali');
           setAnomalies(toArray(a.value) as AnomalyItem[]);
         } else {
           logError('loadData.anomalies', a.status === 'rejected' ? a.reason : new Error('empty response'));
         }
       } catch (e) {
         logError('loadData', e);
+        setLoadError(e instanceof Error ? e.message : 'Gagal memuat data admin');
       }
       setLoading(false);
     };
@@ -210,12 +217,20 @@ export default function Admin() {
 
   if (loading) return <LoadingSpinner text="Memuat data admin..." />;
 
+  // inline error state for primary RPCs
+  const inlineError = loadError ? (
+    <div className="mb-4 p-3 rounded bg-red-500/20 text-red-300 text-sm border border-red-500/30">
+      {loadError}
+    </div>
+  ) : null;
+
   if (noAccess) return <div className="max-w-7xl mx-auto px-4 py-6 pb-28 flex items-center justify-center min-h-[60vh]"><div className="text-center max-w-sm"><p className="text-4xl mb-4">🔒</p><p className="text-white text-lg font-bold mb-2">Akses Admin Ditolak</p><p className="text-slate-400 text-sm mb-6">Akun worker tidak punya akses admin. Silakan login ulang via tab Admin.</p><button onClick={logout} className="px-6 py-3 bg-red-700 hover:bg-red-800 text-white font-semibold rounded-xl transition-all">Kembali ke Login</button></div></div>;
 
   const quickTiles = ADMIN_TILES[adminRole] || ADMIN_TILES.admin_pusat;
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6 pb-28">
+      {inlineError}
       {/* Header */}
       <div className="flex items-start justify-between mb-6">
         <div>

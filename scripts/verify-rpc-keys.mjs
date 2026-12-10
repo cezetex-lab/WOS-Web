@@ -204,7 +204,7 @@ for (const name of sorted) {
         break;
       }
       if (error.code && error.code.startsWith('23')) {
-        console.warn(`WARN ${name}: data error ${error.code} (dummy params)`);
+        console.log(`DATA ${name}: constraint ${error.code} (dummy params, not drift)`);
         ok = true;
         break;
       }
@@ -250,7 +250,7 @@ for (const name of sorted) {
   }
   if (!ok && lastErr) {
     if (AUTH_ERROR_CODES.has(lastErr.code)) {
-      console.log(`AUTH ${name} (${lastErr.code}) - skipped (permission)`);
+      console.log(`ACCESS-DENIED ${name} (${lastErr.code}) - skipped (expected permission)`);
     } else {
       console.error(`FAIL ${name}: ${lastErr.code} ${lastErr.message}`);
       failures++;

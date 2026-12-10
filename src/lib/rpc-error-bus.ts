@@ -7,6 +7,7 @@ export interface RpcUiError {
   fn: string;
   message: string;
   at: number;
+  accessDenied?: boolean;
 }
 
 type Listener = (errors: RpcUiError[]) => void;
@@ -16,8 +17,18 @@ let errors: RpcUiError[] = [];
 const listeners = new Set<Listener>();
 
 export function emitRpcError(fn: string, message: string): void {
-  errors = [{ fn, message, at: Date.now() }, ...errors].slice(0, MAX);
+  const accessDenied = /akses ditolak/i.test(message) || /42501/.test(message);
+  const err: RpcUiError = { fn, message, at: Date.now(), accessDenied };
+  errors = [err, ...errors].slice(0, MAX);
   listeners.forEach((l) => l(errors));
+  // Auto-dismiss expected permission checks so they don't spam users;
+  // schema/transport errors stay until dismissed.
+  if (accessDenied) {
+    setTimeout(() => {
+      errors = errors.filter((e) => e.at !== err.at);
+      listeners.forEach((l) => l(errors));
+    }, 3000);
+  }
 }
 
 export function clearRpcErrors(): void {
