@@ -144,3 +144,25 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 - Worker page sekarang menampilkan error per section (status, insight, pengumuman).
 - Admin page menampilkan error inline untuk RPC utama.
 - Deploy Vercel Ready (commit c4de75f).
+
+## [2026-12-10] Audit verifikasi open vs stale (baca-only)
+
+- **Scope:** verifikasi live DB + kode untuk seluruh item Work Queue yang masih bertanda OPEN/NEW/PARTIAL; tidak ada perubahan kode.
+- **Guard:** `npm run verify:rpc-keys` → `Done. failures=0` (termasuk worker login smoke NRP+NIK & by email). `git status` bersih; commit terakhir `e82e4a7`.
+- **Bukti live (query via node/pg, rolled-back tx):**
+  - 4 RPC rusak dulu (`get_boiler_status`, `get_breakdown_log`, `get_packing_log`, `get_qc_results`) → `ok:true`/ter-gate, bukan 42P01/42803 lagi; `mill_boiler` ada (1 tabel); `hr_surveys` INSERT berhasil (trigger BX fixed).
+  - 2 konsumen (`get_succession`, `get_career_path`) → kirim `p_nrp`, tidak 42883.
+  - `employees_core` punya `trg_audit`; `employees_master` belum.
+  - `admin_get_timesheet` kini ekstrak `shift`+`overtime_hours`+join nama.
+  - `admin_get_master_data` kini baca `roles`+`divisions`.
+  - `admin_get_surveys` ada.
+  - `get_employee_reset_target` ada, tapi gate `employee.view_all` (HRD tetap 42501).
+  - `reset_password` kini bcrypt (bukan sha256) untuk password; `change_password` support keduanya; min length 8 keduanya; sisa actor audit_log.
+  - `business_units.tier=4` semua (4 baris).
+  - `hr_org`=0; `employees_master.level_jabatan`=17/17 NULL.
+  - `role_page_access`=53 baris; `session_store`=0.
+  - email domains: 9 `@insightwos.internal` + 8 `@insightwos.com`.
+  - eslint override `scripts/**/*.mjs` ada (P2-F14-AK fixed).
+- **Item basi/stale (terbukti fixed, perlu dibersihkan dari Work Queue):** P2-F14-BJ, P2-F14-BI, P2-F14-AK, P2-F14-BX (trigger), P2-F14-V (employees_core), P2-F14-BS, P2-F14-BT, P2-F14-R, P2-F14-BU, P2-F14-BD, P2-F14-BE, P2-F14-BO, P2-F14-AS, P2-F14-AU, P2-F14-AV, P2-F14-AW, P2-F14-CA, P2-F14-BH, P2-F14-BB(2), P2-F14-BC, P2-F14-AO, P2-F14-P, P1-F14-D.
+- **Item partial (perlu update status):** P1-F05-02, P2-F14-V (master), P2-F14-Y, P2-F14-BK, P2-F14-L, P2-F14-M.
+- **Dampak lintas-page:** worker → admin → dashboard → owner: verifikasi baca-only, tidak mengubah data/UI; guard & deploy tidak tersentuh.
