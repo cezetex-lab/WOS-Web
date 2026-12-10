@@ -6,6 +6,7 @@
  */
 
 import { createClient, Session, User } from '@supabase/supabase-js';
+import { emitRpcError } from './rpc-error-bus';
 import { checkRateLimit } from './rate-limiter';
 import type { UserSession, CurrentUserContext, RpcError, RpcErrorKind } from '@/types';
 
@@ -13,6 +14,21 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+
+// Surface RPC transport errors globally so pages don't fail silently.
+const _origRpc = supabase.rpc.bind(supabase);
+(supabase as any).rpc = (...args: any[]) => {
+  const fn = args[0];
+  const res = (_origRpc as any)(...args);
+  // res is a thenable in supabase-js v2
+  if (res && typeof res.then === 'function') {
+    return res.then((r: any) => {
+      if (r && r.error) emitRpcError(String(fn), r.error.message || 'RPC error');
+      return r;
+    });
+  }
+  return res;
+};
 
 // ─── RPC with rate limiting ───────────────────────────────────
 
@@ -54,7 +70,9 @@ export async function rpc<T = any>(
 ): Promise<T | RpcError> {
   const { allowed, retryAfter } = checkRateLimit(fn);
   if (!allowed) {
-    return rpcError(fn, 'rate_limited', `Rate limited. Retry in ${retryAfter}s.`);
+    const msg = `Rate limited. Retry in ${retryAfter}s.`;
+    emitRpcError(fn, msg);
+    return rpcError(fn, 'rate_limited', msg);
   }
 
   // OPS-11: get_branding tanpa parameter → jalur cache + dedupe in-flight (lihat blok di atas).
@@ -82,11 +100,15 @@ export async function rpc<T = any>(
   }
 
   const { data, error } = await supabase.rpc(fn, params);
-  if (error) return rpcError(fn, 'transport', error.message);
+  if (error) {
+    emitRpcError(fn, error.message || 'RPC error');
+    return rpcError(fn, 'transport', error.message);
+  }
   // Hanya null/undefined yang dianggap "tidak ada respons". Nilai falsy yang SAH
   // (mis. `false` dari check_module_access) adalah hasil sukses — versi lama
   // memakai `data || {...}` sehingga `false` berubah menjadi error palsu.
   if (data === null || data === undefined) {
+    emitRpcError(fn, 'No response');
     return rpcError(fn, 'no_response', 'No response');
   }
   return data;

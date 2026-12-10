@@ -15,6 +15,7 @@ import RoleGuard from './components/RoleGuard';
 import SkipToContent from './components/SkipToContent';
 import ErrorBoundary from './components/ErrorBoundary';
 import DynamicRoutes from './components/DynamicRoutes';
+import RpcErrorBanner from './components/RpcErrorBanner';
 
 // Static pages (not from module_definitions)
 // OPS-03c: Home + OwnerLogin tetap STATIS (jalur login harus instant);
@@ -47,6 +48,7 @@ function AppContent() {
     <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 text-white font-sans antialiased">
       <OfflineIndicator />
       <PrivacyConsent />
+      <RpcErrorBanner />
       <SessionGuard>
         {/* OPS-03c: boundary Suspense untuk seluruh Routes — wajib karena
             OwnerDashboard/CompanyConfig/Admin/Worker/Dashboard kini lazy(). */}
