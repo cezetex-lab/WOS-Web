@@ -74,3 +74,5 @@
   - LearningManagement: get_worker_learning (tanpa param, 404) → admin_get_learning baru (migrasi 320/321)
 - Verifikasi: 6 route sebelumnya bermasalah kini 0 bad.
 - Commit c67ff9d; deploy Vercel Ready.
+## [2026-12-10] Review of audit fixes
+Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: admin_get_badges (awarded_date->awarded_at), admin_get_referrals (referrer_nrp->referrant_nrp). Confirmed overloads and table mappings consistent. Commit f86d42a.
