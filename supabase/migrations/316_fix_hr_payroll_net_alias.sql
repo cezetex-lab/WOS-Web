@@ -1,0 +1,30 @@
+-- 316: align get_hr_payroll field names with frontend (Payroll.tsx)
+CREATE OR REPLACE FUNCTION public.get_hr_payroll(p_nrp text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+DECLARE
+  v_is_owner BOOLEAN;
+BEGIN
+  SELECT EXISTS (SELECT 1 FROM system_owner_identity WHERE auth_id = auth.uid() AND is_active = TRUE) INTO v_is_owner;
+  IF NOT v_is_owner AND NOT authz_in_scope(p_nrp) THEN
+    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak.');
+  END IF;
+  RETURN (SELECT COALESCE(
+    jsonb_build_object('ok', TRUE, 'data', jsonb_agg(p.*)),
+    jsonb_build_object('ok', TRUE, 'data', '[]'::jsonb)
+  ) FROM (
+    SELECT periode AS payroll_period,
+           base_salary AS basic_salary,
+           allowance AS allowances,
+           deduction AS deductions,
+           deduction AS total_potongan,
+           overtime_pay, net_salary, net_salary AS nett_salary, net_salary AS gaji_bersih, created_at
+    FROM hr_payroll
+    WHERE nrp = p_nrp
+    ORDER BY created_at DESC
+    LIMIT 12
+  ) p);
+END; $function$;

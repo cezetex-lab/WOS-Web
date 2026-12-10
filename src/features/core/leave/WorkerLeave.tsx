@@ -25,8 +25,9 @@ export default function WorkerLeave() {
 
   if (loading) return <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center"><LoadingSpinner text="Memuat data cuti..." /></div>;
 
-  const quota = leaveData?.kuota_cuti || 12;
-  const used = leaveData?.cuti_terpakai || 0;
+  const leaveRow = Array.isArray(leaveData?.data) ? leaveData.data[0] : (Array.isArray(leaveData) ? leaveData[0] : leaveData);
+  const quota = leaveRow?.kuota_cuti || 12;
+  const used = leaveRow?.cuti_terpakai || 0;
   const remaining = quota - used;
   const pct = quota > 0 ? Math.round((used / quota) * 100) : 0;
 

@@ -32,9 +32,9 @@ function getOvertimeType(dateStr: string): OvertimeType {
 
 interface OvertimeRow {
   id?: string;
-  created_at?: string;
-  type?: string;
-  detail?: string;
+  date?: string;
+  hours?: string | number;
+  reason?: string;
   status?: string;
 }
 
@@ -104,7 +104,7 @@ export default function WorkerOvertime() {
 
   const columns = [
     {
-      key: 'created_at',
+      key: 'date',
       label: 'Tanggal',
       render: (val: string) => (
         <span className="text-xs text-slate-300">
@@ -113,18 +113,15 @@ export default function WorkerOvertime() {
       ),
     },
     {
-      key: 'type',
-      label: 'Tipe',
-      render: (val: string, row: OvertimeRow) => {
-        const t = (val || '').toLowerCase();
-        const typeKey: OvertimeType = t.includes('sabtu') ? 'saturday' : t.includes('libur') ? 'holiday' : t.includes('malam') ? 'night' : 'weekday';
-        const cfg = RATE_MULTIPLIERS[typeKey];
-        return <Badge status={`${cfg.label} (${cfg.rate}x)`} type="info" />;
-      },
+      key: 'hours',
+      label: 'Jam',
+      render: (val: string | number) => (
+        <span className="text-xs text-slate-300">{val ? `${val} jam` : '-'}</span>
+      ),
     },
     {
-      key: 'detail',
-      label: 'Detail',
+      key: 'reason',
+      label: 'Alasan',
       render: (val: string) => (
         <span className="text-xs text-slate-400 truncate block max-w-[120px]">{val || '-'}</span>
       ),
