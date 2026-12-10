@@ -76,3 +76,7 @@
 - Commit c67ff9d; deploy Vercel Ready.
 ## [2026-12-10] Review of audit fixes
 Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: admin_get_badges (awarded_date->awarded_at), admin_get_referrals (referrer_nrp->referrant_nrp). Confirmed overloads and table mappings consistent. Commit f86d42a.
+## [2026-12-10] RPC key guard added
+- Added scripts/verify-rpc-keys.mjs + rpc-expected-keys.json + npm run verify:rpc-keys.
+- Existence check via pg_proc + key checks for configured RPCs. Guard passes 0 failures.
+- Commit 2f32891.
