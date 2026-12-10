@@ -13,7 +13,7 @@ export default function LearningManagement() {
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const result = await rpc('get_worker_learning');
+      const result = await rpc('admin_get_learning');
       setData(Array.isArray(result) ? result : (result?.data as Record<string, unknown>[] || []));
     } catch (e) { /* ignore */ }
     setLoading(false);
