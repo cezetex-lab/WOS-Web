@@ -64,3 +64,13 @@
 - Ambang level 2/3/4 dipertahankan (Supervisor/Manager/Director) sesuai §5c.
 - Quick-tile level gate diselaraskan: KPI 2→3 (Analytics), Org Tree 3→2 (Saya), Exec Summary 4→3 (selaras card).
 - Deploy Vercel prod Ready (commit 78319e0).
+## [2026-12-10] Audit admin lanjutan
+
+- Full sweep admin: 102 route, 0 error (operasional).
+- Ditemukan & diperbaiki 4 RPC mismatch:
+  - get_incentives: kolom incentive_type/amount/detail → final_amount/status (migrasi 320)
+  - get_workforce_planning: employment_type → status_kerja_internal; period → periode; division → divisi (migrasi 320/322/323)
+  - get_turnover_prediction: p.period → p.periode (migrasi 320)
+  - LearningManagement: get_worker_learning (tanpa param, 404) → admin_get_learning baru (migrasi 320/321)
+- Verifikasi: 6 route sebelumnya bermasalah kini 0 bad.
+- Commit c67ff9d; deploy Vercel Ready.
