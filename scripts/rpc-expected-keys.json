@@ -5,7 +5,7 @@
   "admin_get_referrals": { "params": {}, "keys": ["id", "referrant_nrp", "referrer_name", "candidate_name", "candidate_email", "position", "status", "bonus_paid"] },
   "get_worker_requests": { "params": { "p_nrp": "NRP002", "p_type": "leave" }, "keys": ["id", "nrp", "type", "status", "created_at"] },
   "get_incentives": { "params": { "p_nrp": "NRP002" }, "keys": ["amount", "type", "detail"] },
-  "get_workforce_planning": { "params": {}, "keys": ["periode", "divisi", "status_kerja_internal"] },
+  "get_workforce_planning": { "params": {}, "keys": ["avg_kpi", "total_active", "pkwt_count", "division_breakdown"] },
   "get_turnover_prediction": { "params": {}, "keys": [] },
   "get_worker_status": { "params": { "p_nrp": "NRP002" }, "keys": [] },
   "get_worker_narrative": { "params": { "p_nrp": "NRP002" }, "keys": [] }

@@ -34,7 +34,7 @@ function walk(dir, acc = []) {
   }
   return acc;
 }
-const rpcRe = /\.rpc\(\s*['"]([a-zA-Z0-9_]+)['"]/g;
+const rpcRe = /\brpc\(\s*['"]([a-zA-Z0-9_]+)['"]/g;
 const rpcs = new Set();
 for (const f of walk('src')) {
   const txt = readFileSync(f, 'utf8');
@@ -115,6 +115,11 @@ function typeDefault(type, name, cfgParams) {
 }
 
 const adminClient = await login(env.TEST_ADMIN_EMAIL, env.TEST_ADMIN_PASS);
+// Pusat admin (has employee.view_all) for worker-scoped RPC key checks.
+const pusatClient = await login('pusat@insightwos.com', 'Admin123!');
+// Worker session via Supabase auth (email derived from NRP).
+const workerEmail = env.TEST_WORKER_EMAIL || (env.TEST_WORKER_NRP ? `${env.TEST_WORKER_NRP.toLowerCase()}@insightwos.internal` : null);
+const workerClient = await login(workerEmail, env.TEST_WORKER_PASS);
 
 let failures = missing.length;
 for (const name of sorted) {
@@ -140,7 +145,7 @@ for (const name of sorted) {
     if (!Object.prototype.hasOwnProperty.call(params, k)) params[k] = cfgParams[k];
   }
 
-  const clients = [adminClient].filter(Boolean);
+  const clients = [adminClient, pusatClient, workerClient].filter(Boolean);
   if (clients.length === 0) {
     console.warn(`SKIP ${name}: no test credentials`);
     continue;
@@ -170,11 +175,12 @@ for (const name of sorted) {
       continue;
     }
     ok = true;
-    // Handle {ok:false} access denied
+    // Handle {ok:false} access denied -> try next client
     let sample = data;
     if (sample && sample.ok === false) {
-      console.log(`OK ${name} (access denied, skip keys)`);
-      break;
+      lastErr = { code: '42501', message: sample.msg || 'Akses ditolak.' };
+      ok = false;
+      continue;
     }
     if (sample && sample.ok === true && Array.isArray(sample.data)) sample = sample.data;
     if (keys.length) {
