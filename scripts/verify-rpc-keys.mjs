@@ -41,8 +41,20 @@ for (const f of walk('src')) {
   let m;
   while ((m = rpcRe.exec(txt)) !== null) rpcs.add(m[1]);
 }
-const sorted = [...rpcs].sort();
-console.log(`Found ${sorted.length} unique RPCs in src/`);
+let sorted = [...rpcs].sort();
+// Also exercise worker-scoped RPCs even if not referenced in src/, so schema
+// drift on those is caught by this guard.
+const workerScopedExtras = [
+  'get_worker_activities','get_worker_attendance','get_worker_badges','get_worker_benefits',
+  'get_worker_capability','get_worker_career','get_worker_certifications','get_worker_engagement',
+  'get_worker_exit','get_worker_kpi','get_worker_learning','get_worker_leave','get_worker_medical',
+  'get_worker_narrative','get_worker_notifications','get_worker_overtime','get_worker_payroll',
+  'get_worker_payroll_secure','get_worker_profile','get_worker_referrals','get_worker_relations',
+  'get_worker_requests','get_worker_skills','get_worker_status','get_worker_tasks','submit_voice',
+];
+for (const r of workerScopedExtras) if (!sorted.includes(r)) sorted.push(r);
+sorted.sort();
+console.log(`Found ${sorted.length} unique RPCs in src/ (incl. worker-scoped extras)`);
 
 let expected = {};
 try {
@@ -121,6 +133,22 @@ const pusatClient = await login('pusat@insightwos.com', 'Admin123!');
 const workerEmail = env.TEST_WORKER_EMAIL || (env.TEST_WORKER_NRP ? `${env.TEST_WORKER_NRP.toLowerCase()}@insightwos.internal` : null);
 const workerClient = await login(workerEmail, env.TEST_WORKER_PASS);
 
+// Worker login smoke (anon) via login_worker / login_worker_by_email, so the
+// guard distinguishes a broken worker login from RPC schema drift.
+const anonClient = createClient(url, anon);
+const nikLogin = await anonClient.rpc('login_worker', { p_nrp: env.TEST_WORKER_NRP, p_nik: env.TEST_WORKER_NIK, p_password: env.TEST_WORKER_PASS });
+if (nikLogin.error || !nikLogin.data?.ok) {
+  console.warn('WARN worker login (NRP+NIK):', nikLogin.error?.message || nikLogin.data?.msg);
+} else {
+  console.log('OK worker login (NRP+NIK):', nikLogin.data.nrp);
+}
+const emailLogin = await anonClient.rpc('login_worker_by_email', { p_email: workerEmail, p_password: env.TEST_WORKER_PASS });
+if (emailLogin.error || !emailLogin.data?.ok) {
+  console.warn('WARN worker login (by email):', emailLogin.error?.message || emailLogin.data?.msg);
+} else {
+  console.log('OK worker login (by email):', emailLogin.data.nrp);
+}
+
 let failures = missing.length;
 for (const name of sorted) {
   const cfg = expected[name] || {};
@@ -153,7 +181,13 @@ for (const name of sorted) {
   let ok = false;
   let lastErr = null;
   for (const c of clients) {
-    const { data, error } = await c.rpc(name, params);
+    // Worker client exercises its own row (self), so access-denied is not
+    // confused with schema drift.
+    const callParams = { ...params };
+    if (c === workerClient && Object.prototype.hasOwnProperty.call(callParams, 'p_nrp')) {
+      callParams.p_nrp = env.TEST_WORKER_NRP || callParams.p_nrp;
+    }
+    const { data, error } = await c.rpc(name, callParams);
     if (error) {
       lastErr = error;
       if (SCHEMA_ERROR_CODES.has(error.code)) {
