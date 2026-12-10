@@ -17,7 +17,9 @@ export default function Worker() {
   const [status, setStatus] = useState<Record<string, any>>({});
   const [narrative, setNarrative] = useState<any>(null);
   const [announcements, setAnnouncements] = useState<any[]>([]);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [narrativeError, setNarrativeError] = useState<string | null>(null);
+  const [announcementsError, setAnnouncementsError] = useState<string | null>(null);
 
   useEffect(() => {
     // Isolasi 3 page: worker HANYA menerima sesi dari tab login worker
@@ -32,20 +34,22 @@ export default function Worker() {
     if (s.role && s.role !== 'worker' && s.role !== 'owner') { setNoAccess(true); setLoading(false); return; }
     const fetchData = async () => {
       setLoading(true);
-      setLoadError(null);
+      setStatusError(null);
+      setNarrativeError(null);
+      setAnnouncementsError(null);
       // 1. Status Worker
       const { data: statusData, error: statusErr } = await supabase.rpc('get_worker_status', { p_nrp: nrp });
-      if (statusErr) setLoadError(statusErr.message);
+      if (statusErr) setStatusError(statusErr.message);
       setStatus(statusData || {});
       
       // 2. NARRATIVE ENGINE (get_worker_narrative)
       const { data: narrativeData, error: narrativeErr } = await supabase.rpc('get_worker_narrative', { p_nrp: nrp });
-      if (narrativeErr) setLoadError(narrativeErr.message);
+      if (narrativeErr) setNarrativeError(narrativeErr.message);
       setNarrative(narrativeData);
       
       // 3. Pengumuman
       const { data: annData, error: annErr } = await supabase.rpc('get_announcements');
-      if (annErr) setLoadError(annErr.message);
+      if (annErr) setAnnouncementsError(annErr.message);
       setAnnouncements(annData?.data || []);
       setLoading(false);
     };
@@ -59,11 +63,6 @@ export default function Worker() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6 pb-28">
-      {loadError && (
-        <div className="mb-4 p-3 rounded bg-red-500/20 text-red-300 text-sm border border-red-500/30">
-          {loadError}
-        </div>
-      )}
       {/* Header */}
       <div className="flex items-start justify-between mb-6">
         <div>
@@ -80,6 +79,11 @@ export default function Worker() {
       </div>
 
       {/* 1. METRIC CARDS */}
+      {statusError && (
+        <div className="mb-4 p-3 rounded bg-red-500/20 text-red-300 text-sm border border-red-500/30">
+          {statusError}
+        </div>
+      )}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
         <MetricCard icon="✅" value={`${status.attendance_hadir || 0}/${status.attendance_total || 0}`} label="Kehadiran" trend={`${status.attendance_total || 0} Hari`} color="teal" />
         <MetricCard icon="📋" value={status.pending_requests || 0} label="Pengajuan" trend="Menunggu" color="blue" />
@@ -96,7 +100,9 @@ export default function Worker() {
 
       {/* 3. INSIGHT (NARRATIVE ENGINE) - CORE DARI HARI INI */}
       <GlassCard title="Insight Hari Ini" icon="💬" accent="teal" className="mb-6">
-        {narrative ? (
+        {narrativeError ? (
+          <p className="text-red-300 text-sm">{narrativeError}</p>
+        ) : narrative ? (
           <div className="space-y-2">
             <p className="text-base font-semibold text-white">{narrative.sapaan || 'Halo, selamat datang!'}</p>
             <p className="text-slate-300 leading-relaxed">{narrative.analisis || 'Silakan cek performa terbaru Anda.'}</p>
@@ -120,7 +126,9 @@ export default function Worker() {
       {/* 4. PENGUMUMAN */}
       <SectionHeader title="Pengumuman Terbaru" icon="📢" />
       <GlassCard accent="blue">
-        {announcements.length === 0 ? (
+        {announcementsError ? (
+          <p className="text-red-300 text-sm">{announcementsError}</p>
+        ) : announcements.length === 0 ? (
           <p className="text-slate-400 text-sm text-center py-4">📭 Tidak ada pengumuman</p>
         ) : (
           announcements.slice(0, 2).map((item) => (
