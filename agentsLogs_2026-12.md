@@ -93,3 +93,8 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 - Fixed missing hr_requests_id_seq (migration 330).
 - Guard passes 0 failures.
 - Commit a0c81bf.
+## [2026-12-10] Worker session added to guard
+- verify-rpc-keys now logs in as worker (derived email) plus pusat admin.
+- Created hr_certifications table (331) and replaced deprecated helper in certifications (332).
+- Guard passes 0 failures.
+- Commit db09ba5.
