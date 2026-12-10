@@ -80,3 +80,7 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 - Added scripts/verify-rpc-keys.mjs + rpc-expected-keys.json + npm run verify:rpc-keys.
 - Existence check via pg_proc + key checks for configured RPCs. Guard passes 0 failures.
 - Commit 2f32891.
+## [2026-12-10] Deprecated helpers replaced
+- Migration 328: get_worker_badges & get_worker_referrals now use authz_current_nrp + authz_check_admin('employee.view_all') OR authz_is_owner().
+- Guard verify:rpc-keys passes 0 failures.
+- Commit 1108311.
