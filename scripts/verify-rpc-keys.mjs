@@ -128,7 +128,9 @@ function typeDefault(type, name, cfgParams) {
 
 const adminClient = await login(env.TEST_ADMIN_EMAIL, env.TEST_ADMIN_PASS);
 // Pusat admin (has employee.view_all) for worker-scoped RPC key checks.
-const pusatClient = await login('pusat@insightwos.com', 'Admin123!');
+const pusatEmail = env.TEST_ADMIN_PUSAT_EMAIL || env.E2E_ADMIN_PUSAT_EMAIL || 'pusat@insightwos.com';
+const pusatPass = env.TEST_ADMIN_PUSAT_PASS || env.E2E_ADMIN_PUSAT_PASS;
+const pusatClient = await login(pusatEmail, pusatPass);
 // Worker session via Supabase auth (email derived from NRP).
 const workerEmail = env.TEST_WORKER_EMAIL || (env.TEST_WORKER_NRP ? `${env.TEST_WORKER_NRP.toLowerCase()}@insightwos.internal` : null);
 const workerClient = await login(workerEmail, env.TEST_WORKER_PASS);
