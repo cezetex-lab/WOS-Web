@@ -130,3 +130,11 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 - tsc --noEmit dan vite build lulus; deploy Vercel Ready.
 - Commit 2280126 pushed; deploy Ready https://insightwos.vercel.app.
 - Dampak lintas-page: worker → admin → dashboard → owner: banner global terlihat di semua halaman.
+## [2026-12-10] Role smoke + broad admin access + guard UX + inline errors
+
+- Role-based smoke (operasional, mining, mill, estate, finance, HRD, pusat, CEO) menemukan regresi: 5 RPC admin-only (estate blocks, facility requests, surveys, anomaly, auto-healing) 42501 untuk non-pusat karena view_all.
+- Migrasi 337 mengembalikan akses admin broad (authz_current_nrp admin_% OR owner) untuk 5 RPC tersebut; worker-scoped tetap view_all.
+- verify-rpc-keys: pesan access-denied dan dummy-param data diperjelas (ACCESS-DENIED, DATA).
+- RPC error bus: access-denied (42501/Akses ditolak) auto-dismiss 3s; schema/transport tetap.
+- Inline error states ditambahkan di Worker.tsx dan Admin.tsx.
+- tsc/build/guard lulus; deploy Vercel Ready (commit 19a37f6).
