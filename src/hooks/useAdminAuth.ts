@@ -56,8 +56,8 @@ export default function useAdminAuth(arg: string[] | { permission: string } = []
     }
     // Mode permission tanpa `permissions` (sesi lama/fetch gagal) → fallback longgar.
     if (!isArrayMode) return;
-    if (allowedRoles.length === 0) return; // legacy: izinkan
-    if (!allowedRoles.includes(role)) {
+    // Fail-closed: empty allowedRoles no longer grants access (S8).
+    if (allowedRoles.length === 0 || !allowedRoles.includes(role)) {
       navigate('/admin', { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- deps distabilkan via *Key (lihat di atas)
@@ -68,7 +68,9 @@ export default function useAdminAuth(arg: string[] | { permission: string } = []
       ? true
       : permission && permissions !== undefined
         ? permissions.includes(permission)
-        : allowedRoles.length === 0 || allowedRoles.includes(role);
+        : isArrayMode
+          ? allowedRoles.length > 0 && allowedRoles.includes(role)
+          : true; // permission mode tanpa permissions → fallback longgar (270C–D)
 
   return { role, isAllowed };
 }

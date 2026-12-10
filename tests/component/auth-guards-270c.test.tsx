@@ -79,6 +79,12 @@ function renderUseAdminAuth(opts: { session: UserSession | null; arg: string[] |
 describe('270C: RoleGuard permission branch', () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it('allowedRoles kosong → redirect (deny, fail-closed) meskipun role admin', async () => {
+    renderRoleGuard({ session: sess({ role: 'admin_hrd' }), allowedRoles: [] });
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).toBe('/'));
+    expect(screen.queryByTestId('child')).toBeNull();
+  });
+
   it('permissions ADA + cocok → authorized (allowedRoles diabaikan)', async () => {
     renderRoleGuard({ session: sess({ permissions: ['payroll.view'] }), permission: 'payroll.view', allowedRoles: ['admin_finance'] });
     await waitFor(() => expect(screen.getByTestId('child')).toBeTruthy());
@@ -144,10 +150,10 @@ describe('270C: useAdminAuth dual mode', () => {
     expect(screen.getByTestId('allowed').textContent).toBe('false');
   });
 
-  it('mode array kosong (legacy gate murni) → tetap diizinkan', async () => {
+  it('mode array kosong (default-open ditutup) → bounce ke /admin, isAllowed false', async () => {
     renderUseAdminAuth({ session: sess({ role: 'admin_finance' }), arg: [] });
-    await waitFor(() => expect(screen.getByTestId('child')).toBeTruthy());
-    expect(screen.getByTestId('allowed').textContent).toBe('true');
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).toBe('/admin'));
+    expect(screen.getByTestId('allowed').textContent).toBe('false');
   });
 
   it('owner bypass tetap berlaku di kedua mode', async () => {
