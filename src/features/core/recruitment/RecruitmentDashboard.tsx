@@ -30,11 +30,13 @@ export default function RecruitmentDashboard() {
   const { data: vacancies, isLoading: l1 } = useRpcQuery<Vacancy[]>({
     fn: 'admin_get_vacancies',
     defaultValue: [],
+    select: (r) => Array.isArray(r) ? r : (Array.isArray((r as any)?.data) ? (r as any).data : []),
   });
 
   const { data: candidates, isLoading: l2 } = useRpcQuery<Candidate[]>({
     fn: 'get_candidate_pipeline',
     defaultValue: [],
+    select: (r) => Array.isArray(r) ? r : (Array.isArray((r as any)?.data) ? (r as any).data : []),
   });
 
   const loading = l1 || l2;

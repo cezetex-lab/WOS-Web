@@ -33,6 +33,7 @@ export default function WhistleblowingPage() {
   const { data, isLoading: loading, refetch: refetchData } = useRpcQuery<WhistleblowRow[]>({
     fn: 'get_whistleblowers',
     defaultValue: [],
+    select: (r) => Array.isArray(r) ? r : (Array.isArray((r as any)?.data) ? (r as any).data : []),
   });
 
   const statuses = [...new Set(data.map(r => r.status || 'Open'))];
