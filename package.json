@@ -34,6 +34,7 @@
     "verify:numeric": "node scripts/verify-numeric-claims.mjs",
     "verify:encoding": "node scripts/verify-text-encoding.mjs",
     "verify:test-freshness": "node scripts/verify-test-freshness.mjs",
+    "verify:rpc-keys": "node scripts/verify-rpc-keys.mjs",
     "verify:test-logged": "node scripts/run-vitest-with-log.mjs",
     "verify:no-local-db-client": "node scripts/verify-no-local-db-client.mjs",
     "verify:acl-dependencies": "node scripts/verify-acl-dependencies.mjs"

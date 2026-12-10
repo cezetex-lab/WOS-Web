@@ -1,0 +1,12 @@
+{
+  "get_worker_badges": { "params": { "p_nrp": "NRP002" }, "keys": ["id", "nrp", "badge_name", "badge_type", "points", "awarded_at"] },
+  "get_worker_referrals": { "params": { "p_nrp": "NRP002" }, "keys": ["id", "candidate_name", "position", "status", "created_at", "referrant_nrp"] },
+  "admin_get_badges": { "params": {}, "keys": ["id", "nrp", "nama", "badge_name", "badge_type", "points", "awarded_at"] },
+  "admin_get_referrals": { "params": {}, "keys": ["id", "referrant_nrp", "referrer_name", "candidate_name", "candidate_email", "position", "status", "bonus_paid"] },
+  "get_worker_requests": { "params": { "p_nrp": "NRP002", "p_type": "leave" }, "keys": ["id", "nrp", "type", "status", "created_at"] },
+  "get_incentives": { "params": { "p_nrp": "NRP002" }, "keys": ["amount", "type", "detail"] },
+  "get_workforce_planning": { "params": {}, "keys": ["periode", "divisi", "status_kerja_internal"] },
+  "get_turnover_prediction": { "params": {}, "keys": [] },
+  "get_worker_status": { "params": { "p_nrp": "NRP002" }, "keys": [] },
+  "get_worker_narrative": { "params": { "p_nrp": "NRP002" }, "keys": [] }
+}
