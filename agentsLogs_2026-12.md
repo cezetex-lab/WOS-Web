@@ -59,3 +59,8 @@
 - Catatan 1 (ambang level dashboard): ambang level 2/3/4 (level 2=Saya, 3=Analytics, 4=Eksekutif) adalah usulan; sesuaikan jika perlu.
 - Catatan 2 (modul industri): modul mining/mill/estate masih tampil untuk worker Korporat (BU04) karena business_unit_modules BU04 mengaktifkan semua modul — terpisah dari masalah level. Beri tahu jika ingin dibatasi.
 - Dampak lintas-page: worker → admin → dashboard → owner: level-gating hanya menyentuh Dashboard.tsx; modul industri menyangkut menu-builder + business_unit_modules.
+## [2026-12-10] Dashboard level gating disesuaikan
+
+- Ambang level 2/3/4 dipertahankan (Supervisor/Manager/Director) sesuai §5c.
+- Quick-tile level gate diselaraskan: KPI 2→3 (Analytics), Org Tree 3→2 (Saya), Exec Summary 4→3 (selaras card).
+- Deploy Vercel prod Ready (commit 78319e0).
