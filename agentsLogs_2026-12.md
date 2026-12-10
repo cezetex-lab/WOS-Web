@@ -84,3 +84,7 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 - Migration 328: get_worker_badges & get_worker_referrals now use authz_current_nrp + authz_check_admin('employee.view_all') OR authz_is_owner().
 - Guard verify:rpc-keys passes 0 failures.
 - Commit 1108311.
+## [2026-12-10] Deprecated helpers replaced (attendance/activities)
+- Migration 329: get_worker_attendance & get_worker_activities now use authz_current_nrp + authz_check_admin('employee.view_all') OR authz_is_owner().
+- Guard passes 0 failures.
+- Commit 59845d4.
