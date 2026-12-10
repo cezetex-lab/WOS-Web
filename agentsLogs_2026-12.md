@@ -53,3 +53,9 @@
 
 ### C-P2-04 — CLOSED (commit berikutnya)
 - `tests/unit/db-fk-role-code-guard.test.ts` (2 test). RED proof: 1 fail saat expected FK name salah → GREEN 2/2. Gate: tsc 0, lint 0.
+## [2026-12-10] Catatan terbuka (deploy + 2 item)
+
+- Deploy Vercel prod: READY https://insightwos.vercel.app (commit 439116c).
+- Catatan 1 (ambang level dashboard): ambang level 2/3/4 (level 2=Saya, 3=Analytics, 4=Eksekutif) adalah usulan; sesuaikan jika perlu.
+- Catatan 2 (modul industri): modul mining/mill/estate masih tampil untuk worker Korporat (BU04) karena business_unit_modules BU04 mengaktifkan semua modul — terpisah dari masalah level. Beri tahu jika ingin dibatasi.
+- Dampak lintas-page: worker → admin → dashboard → owner: level-gating hanya menyentuh Dashboard.tsx; modul industri menyangkut menu-builder + business_unit_modules.
