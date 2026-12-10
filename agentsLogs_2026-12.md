@@ -88,3 +88,8 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 - Migration 329: get_worker_attendance & get_worker_activities now use authz_current_nrp + authz_check_admin('employee.view_all') OR authz_is_owner().
 - Guard passes 0 failures.
 - Commit 59845d4.
+## [2026-12-10] verify-rpc-keys improved
+- Guard now reads param names from pg_proc and calls with type-aware defaults.
+- Fixed missing hr_requests_id_seq (migration 330).
+- Guard passes 0 failures.
+- Commit a0c81bf.
