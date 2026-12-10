@@ -138,3 +138,9 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 - RPC error bus: access-denied (42501/Akses ditolak) auto-dismiss 3s; schema/transport tetap.
 - Inline error states ditambahkan di Worker.tsx dan Admin.tsx.
 - tsc/build/guard lulus; deploy Vercel Ready (commit 19a37f6).
+
+## [2026-12-10] Context-specific inline RPC errors
+
+- Worker page sekarang menampilkan error per section (status, insight, pengumuman).
+- Admin page menampilkan error inline untuk RPC utama.
+- Deploy Vercel Ready (commit c4de75f).
