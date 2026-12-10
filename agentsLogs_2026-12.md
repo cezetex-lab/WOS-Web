@@ -56,8 +56,8 @@
 ## [2026-12-10] Catatan terbuka (deploy + 2 item)
 
 - Deploy Vercel prod: READY https://insightwos.vercel.app (commit 439116c).
-- Catatan 1 (ambang level dashboard): ambang level 2/3/4 (level 2=Saya, 3=Analytics, 4=Eksekutif) adalah usulan; sesuaikan jika perlu.
-- Catatan 2 (modul industri): modul mining/mill/estate masih tampil untuk worker Korporat (BU04) karena business_unit_modules BU04 mengaktifkan semua modul — terpisah dari masalah level. Beri tahu jika ingin dibatasi.
+- Catatan 1 (ambang level dashboard): RESOLVED — ambang level 2/3/4 dipertahankan; quick-tile diselaraskan (KPI 3, Org Tree 2, Exec Summary 4). Deploy Ready (commit 78319e0).
+- Catatan 2 (modul industri): RESOLVED — 21 baris industry module BU04 dinonaktifkan (migrasi 319, commit 709acc5).
 - Dampak lintas-page: worker → admin → dashboard → owner: level-gating hanya menyentuh Dashboard.tsx; modul industri menyangkut menu-builder + business_unit_modules.
 ## [2026-12-10] Dashboard level gating disesuaikan
 

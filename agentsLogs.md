@@ -9,7 +9,7 @@
 |---|---|---|
 | 2026-09 | `agentsLogs_2026-09.md` | 69 |
 | 2026-09-25 | `agentsLogs_2026-09-25.md` | 1 entri (E2E DONE ALL) |
-| 2026-12 | `agentsLogs_2026-12.md` | 2 (audit no-decision batch + migrasi 286) |
+| 2026-12 | `agentsLogs_2026-12.md` | 6 (audit no-decision batch + migrasi 286; dashboard level gating; admin audit 320-323; review 320-327) |
 
 ## Cara mencatat pekerjaan baru
 
