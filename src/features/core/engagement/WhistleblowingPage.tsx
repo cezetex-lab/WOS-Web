@@ -19,7 +19,7 @@ interface WhistleblowRow {
 
 export default function WhistleblowingPage() {
   const toast = useToast();
-  useAdminAuth(["admin_pusat", "admin_hrd"]);
+  useAdminAuth(["admin_pusat", "admin_hrd", "worker"]);
   const session = getSession();
   const role = session?.role || 'worker';
   const isAdmin = isAdminRole(role);

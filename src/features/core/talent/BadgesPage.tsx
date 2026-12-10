@@ -14,7 +14,7 @@ function toArray(result: unknown): Record<string, unknown>[] {
 }
 
 export default function BadgesPage() {
-  useAdminAuth(["admin_pusat", "admin_hrd"]);
+  useAdminAuth(["admin_pusat", "admin_hrd", "worker"]);
   const session = getSession();
   const role = session?.role || 'worker';
   const nrp = session?.nrp || '';

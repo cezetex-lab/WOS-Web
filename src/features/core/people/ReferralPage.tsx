@@ -6,7 +6,7 @@ import useAdminAuth from '@/hooks/useAdminAuth';
 import { isAdminRole } from '@/lib/role-utils';
 
 export default function ReferralPage() {
-  useAdminAuth(["admin_pusat", "admin_hrd"]);
+  useAdminAuth(["admin_pusat", "admin_hrd", "worker"]);
   const session = getSession();
   const role = session?.role || 'worker';
   const nrp = session?.nrp || '';

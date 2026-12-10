@@ -96,7 +96,7 @@ function getModulePath(code: string): string {
     leave: '/worker/leave',
     overtime: '/worker/overtime',
     payroll: '/worker/payroll',
-    self_service: '/worker/self-service',
+    self_service: '/worker/tasks',
     kpi: '/admin/kpi',
     performance: '/admin/performance',
     learning: '/worker/learning',
