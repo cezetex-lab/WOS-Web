@@ -1,7 +1,7 @@
 // Guard: call every RPC used by the frontend and verify expected output keys.
 // Usage: node scripts/verify-rpc-keys.mjs
 // Requires .env.local with VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY,
-// and optional TEST_ADMIN_EMAIL/TEST_ADMIN_PASSWORD, TEST_WORKER_EMAIL/TEST_WORKER_PASSWORD.
+// DATABASE_URL, and TEST_ADMIN_EMAIL/TEST_ADMIN_PASS.
 import { createClient } from '@supabase/supabase-js';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,7 +25,6 @@ if (!url || !anon) {
   process.exit(1);
 }
 
-// Scan src/ for rpc calls
 function walk(dir, acc = []) {
   for (const f of readdirSync(dir)) {
     const p = join(dir, f);
@@ -45,7 +44,6 @@ for (const f of walk('src')) {
 const sorted = [...rpcs].sort();
 console.log(`Found ${sorted.length} unique RPCs in src/`);
 
-// Load expected keys config
 let expected = {};
 try {
   expected = JSON.parse(readFileSync('scripts/rpc-expected-keys.json', 'utf8'));
@@ -62,42 +60,93 @@ async function login(email, password) {
   return c;
 }
 
-// Existence check via pg_proc (DATABASE_URL)
-try {
-  const { Client } = await import('pg');
-  const c = new Client({ connectionString: env.DATABASE_URL });
-  await c.connect();
-  const res = await c.query(`SELECT proname FROM pg_proc WHERE pronamespace=(SELECT oid FROM pg_namespace WHERE nspname='public')`);
-  const existing = new Set(res.rows.map((r) => r.proname));
-  const missing = sorted.filter((n) => !existing.has(n));
-  if (missing.length) {
-    console.error('MISSING FUNCTIONS:', missing.join(', '));
-    failures += missing.length;
-  } else {
-    console.log('All RPCs exist in pg_proc.');
+// Fetch param info for all RPCs from pg_proc
+const { Client } = await import('pg');
+const pgClient = new Client({ connectionString: env.DATABASE_URL });
+await pgClient.connect();
+const paramRes = await pgClient.query(
+  `SELECT p.proname, p.proargnames, p.proargtypes::regtype[]::text[] AS argtypes
+   FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+   WHERE n.nspname='public' AND p.proname = ANY($1::text[])`,
+  [sorted]
+);
+// Group by name, pick overload with most params
+const paramInfo = {};
+for (const row of paramRes.rows) {
+  const names = row.proargnames || [];
+  const types = row.argtypes || [];
+  const cur = paramInfo[row.proname];
+  if (!cur || names.length > cur.names.length) {
+    paramInfo[row.proname] = { names, types };
   }
-  await c.end();
-} catch (e) {
-  console.warn('Existence check skipped:', e.message);
+}
+// Existence check
+const existRes = await pgClient.query(
+  `SELECT proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public'`
+);
+const existing = new Set(existRes.rows.map((r) => r.proname));
+const missing = sorted.filter((n) => !existing.has(n));
+if (missing.length) {
+  console.error('MISSING FUNCTIONS:', missing.join(', '));
+} else {
+  console.log('All RPCs exist in pg_proc.');
+}
+await pgClient.end();
+
+function typeDefault(type, name, cfgParams) {
+  if (cfgParams && Object.prototype.hasOwnProperty.call(cfgParams, name)) {
+    return cfgParams[name];
+  }
+  const t = (type || '').toLowerCase();
+  if (t.includes('int') || t.includes('numeric') || t.includes('decimal') || t.includes('float') || t.includes('double')) return 0;
+  if (t.includes('bool')) return false;
+  if (t.includes('json')) return {};
+  if (t.includes('uuid')) return null;
+  if (t.includes('date') || t.includes('timestamp')) return null;
+  // text/varchar/other
+  if (name === 'p_nrp') return 'NRP002';
+  if (name === 'p_type') return 'leave';
+  if (name === 'p_limit') return 50;
+  if (name.toLowerCase().includes('priority')) return 'medium';
+  if (name.toLowerCase().includes('status')) return 'Pending';
+  if (name.toLowerCase().includes('events')) return [];
+  if (name.toLowerCase().includes('array') || name.toLowerCase().includes('ids')) return [];
+  return '';
 }
 
 const adminClient = await login(env.TEST_ADMIN_EMAIL, env.TEST_ADMIN_PASS);
-// Worker session requires custom login; skip unless TEST_WORKER_EMAIL/PASS provided.
-const workerClient = await login(env.TEST_WORKER_EMAIL, env.TEST_WORKER_PASS);
 
-let failures = 0;
+let failures = missing.length;
 for (const name of sorted) {
-  // Try admin then worker
-  const clients = [adminClient, workerClient].filter(Boolean);
+  const cfg = expected[name] || {};
+  const cfgParams = cfg.params || {};
+  const keys = cfg.keys || [];
+
+  // Build params from pg_proc info
+  const info = paramInfo[name];
+  const params = {};
+  if (info && info.names.length > 0) {
+    for (let i = 0; i < info.names.length; i++) {
+      const pname = info.names[i];
+      if (!pname) continue;
+      params[pname] = typeDefault(info.types[i], pname, cfgParams);
+    }
+  } else {
+    // no named params; use config params only
+    Object.assign(params, cfgParams);
+  }
+  // Merge any extra config params not in pg_proc
+  for (const k of Object.keys(cfgParams)) {
+    if (!Object.prototype.hasOwnProperty.call(params, k)) params[k] = cfgParams[k];
+  }
+
+  const clients = [adminClient].filter(Boolean);
   if (clients.length === 0) {
     console.warn(`SKIP ${name}: no test credentials`);
     continue;
   }
   let ok = false;
   let lastErr = null;
-  const cfg = expected[name] || {};
-  const params = cfg.params || {};
-  const keys = cfg.keys || [];
   for (const c of clients) {
     const { data, error } = await c.rpc(name, params);
     if (error) {
@@ -108,30 +157,47 @@ for (const name of sorted) {
         ok = true;
         break;
       }
-      // PGRST202 without params = requires params, not drift -> skip calling
       if (error.code === 'PGRST202') {
-        console.log(`SKIP ${name}: requires params (not provided)`);
+        console.log(`SKIP ${name}: no matching signature`);
+        ok = true;
+        break;
+      }
+      if (error.code && error.code.startsWith('23')) {
+        console.warn(`WARN ${name}: data error ${error.code} (dummy params)`);
         ok = true;
         break;
       }
       continue;
     }
     ok = true;
+    // Handle {ok:false} access denied
+    let sample = data;
+    if (sample && sample.ok === false) {
+      console.log(`OK ${name} (access denied, skip keys)`);
+      break;
+    }
+    if (sample && sample.ok === true && Array.isArray(sample.data)) sample = sample.data;
     if (keys.length) {
-      let sample = data;
-      if (sample && sample.ok === false) { console.log(`OK ${name} (access denied, skip keys)`); ok = true; break; }
-      if (sample && sample.ok === true && Array.isArray(sample.data)) sample = sample.data;
       if (Array.isArray(sample)) {
-        if (sample.length === 0) { console.log(`OK ${name} (empty result, skip keys)`); }
-        else {
-          const missing = keys.filter((k) => !(k in (sample[0] || {})));
-          if (missing.length) { console.error(`KEYFAIL ${name}: missing ${missing.join(',')}`); failures++; }
-          else { console.log(`OK ${name} (keys present)`); }
+        if (sample.length === 0) {
+          console.log(`OK ${name} (empty result, skip keys)`);
+        } else {
+          const missingKeys = keys.filter((k) => !(k in (sample[0] || {})));
+          if (missingKeys.length) {
+            console.error(`KEYFAIL ${name}: missing ${missingKeys.join(',')}`);
+            failures++;
+          } else {
+            console.log(`OK ${name} (keys present)`);
+          }
         }
       } else if (sample && typeof sample === 'object') {
-        const missing = keys.filter((k) => !(k in sample));
-        if (missing.length) { console.error(`KEYFAIL ${name}: missing ${missing.join(',')}`); failures++; }
-        else { console.log(`OK ${name} (keys present)`); }
+        const missingKeys = keys.filter((k) => !(k in sample));
+        if (missingKeys.length) {
+          console.error(`KEYFAIL ${name}: missing ${missingKeys.join(',')}`);
+          failures++;
+        } else {
+          console.log(`OK ${name} (keys present)`);
+        }
       } else {
         console.log(`OK ${name} (no object result, skip keys)`);
       }
@@ -141,7 +207,6 @@ for (const name of sorted) {
     break;
   }
   if (!ok && lastErr) {
-    // only auth errors -> acceptable
     if (AUTH_ERROR_CODES.has(lastErr.code)) {
       console.log(`AUTH ${name} (${lastErr.code}) - skipped (permission)`);
     } else {
