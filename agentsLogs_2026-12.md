@@ -145,6 +145,22 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 - Admin page menampilkan error inline untuk RPC utama.
 - Deploy Vercel Ready (commit c4de75f).
 
+## [2026-12-10] Batch tuntas item Work Queue (migrasi 338-347)
+
+- Migrasi diterapkan + terdaftar + checksum verified:
+  - 338: admin_set_role diimplementasi (UPDATE user_roles) + admin_set_employee_role mapping level 1-5 + whitelist lengkap.
+  - 339: actor audit_log di reset_password & change_password (P1-F05-02).
+  - 341: get_owner_email baca system_owner_identity (P2-F14-AQ).
+  - 342: get_employee_reset_target gate sempit [admin_pusat, admin_hrd] + owner (P2-F14-BK).
+  - 343: get_employee_reset_targets list RPC + ResetPassword.tsx swap (P2-F14-BB).
+  - 344: seed level_jabatan dari user_roles (P2-F14-AR parsial).
+  - 345: drop request_password_reset (P3-F05-05).
+  - 346: drop role_page_access + session_store + 4 session functions (P3-F14-CB/CC).
+  - 347: get_enabled_modules hapus filter role_page_access (akibat 346).
+- Dropped/decided: P3-F05-04 sudah tidak ada file; P3-F05-06 pesan sudah generik; P2-F14-G tier=4 didokumentasikan unlimited; P2-F05-03 accepted risk (9 email internal); P2-22-01 accepted risk; P2-F14-AR hr_org tetap kosong (tidak ada sumber hierarki).
+- Guard verify:rpc-keys: failures=0. tsc --noEmit: 0 error.
+- Dampak lintas-page: worker → admin → dashboard → owner: menu builder tidak lagi filter role_page_access (semua role lihat modul sesuai tier/role_level); ResetPassword HRD kini bisa akses list target.
+
 ## [2026-12-10] Audit verifikasi open vs stale (baca-only)
 
 - **Scope:** verifikasi live DB + kode untuk seluruh item Work Queue yang masih bertanda OPEN/NEW/PARTIAL; tidak ada perubahan kode.

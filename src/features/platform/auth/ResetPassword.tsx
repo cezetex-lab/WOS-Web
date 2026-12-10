@@ -32,7 +32,7 @@ export default function ResetPassword() {
     (async () => {
       setLoading(true);
       try {
-        const data = await rpc('admin_get_employees');
+        const data = await rpc('get_employee_reset_targets');
         const list = Array.isArray(data) ? data : data?.data || [];
         setEmployees(list);
       } catch (e) { }
