@@ -98,3 +98,35 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 - Created hr_certifications table (331) and replaced deprecated helper in certifications (332).
 - Guard passes 0 failures.
 - Commit db09ba5.
+## [2026-12-10] Deprecated helpers replaced (remaining worker RPCs)
+
+- Migrasi 333: get_worker_capability, get_worker_career, get_worker_exit, get_worker_leave.
+- Migrasi 334: get_worker_narrative, get_worker_overtime, get_worker_relations, submit_voice.
+- Semua sekarang memakai authz_current_nrp() + authz_check_admin('employee.view_all') OR authz_is_owner().
+- Guard verify:rpc-keys pass 0 failures.
+- Commit 1cf85c8 pushed.
+
+## [2026-12-10] verify-rpc-keys extended
+
+- Probe semua get_worker_* / submit_voice (termasuk yang tidak dipakai src/).
+- Override p_nrp ke worker sendiri untuk worker client agar access-denied terpisah dari drift skema.
+- Smoke login worker via login_worker (NRP+NIK) dan login_worker_by_email.
+- Ditemukan bug get_worker_certifications (42803 ORDER BY) → migrasi 335 (ORDER BY di dalam jsonb_agg).
+- Guard pass 0 failures.
+- Commit 653b76a pushed; deploy Vercel Ready.
+
+## [2026-12-10] Guard hygiene + standardisasi authz
+
+- Pusat test password dihapus dari guard; dibaca dari env (TEST_ADMIN_PUSAT_* / E2E_ADMIN_PUSAT_*).
+- Migrasi 336: 11 RPC yang memakai is_admin_or_owner() diganti ke authz_check_admin('employee.view_all') (industry stats pakai broad admin check).
+- Tidak ada RPC (selain helper deprecated) yang memakai is_admin_or_owner().
+- Guard pass 0 failures.
+- Commit 8a51917 pushed.
+
+## [2026-12-10] RPC errors surfaced in UI
+
+- Ditambahkan rpc-error-bus global + pembungkus supabase.rpc dan rpc() untuk emit error.
+- RpcErrorBanner dipasang di App.tsx.
+- tsc --noEmit dan vite build lulus; deploy Vercel Ready.
+- Commit 2280126 pushed; deploy Ready https://insightwos.vercel.app.
+- Dampak lintas-page: worker → admin → dashboard → owner: banner global terlihat di semua halaman.
