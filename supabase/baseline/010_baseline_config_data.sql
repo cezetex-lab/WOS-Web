@@ -2178,6 +2178,16 @@ BEGIN
     VALUES ('358', '358_drop_cleanup_circuit_breakers_fix_force_role_codes.sql', '5d0b659956b4cc8b6993eac6129ebe60b356091fba69633f97ee72b2b2ed997f', 'baseline install (schema dari DB live)');
     v_n := v_n + 1;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '359_drop_dead_estate_mill_mining_getters.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('359', '359_drop_dead_estate_mill_mining_getters.sql', 'be92c554b4d74cce6ee4aea76c70054a3829adb3f603688d0c29cb7f468e0dac', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '360_drop_dead_get_safety_summary.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('360', '360_drop_dead_get_safety_summary.sql', '7276285f6eb8438ec5d9d711784bc27d00ecdf4bd724e1d72b83209e44571c5a', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
   RAISE NOTICE 'schema_migrations: % baris baru dicap', v_n;
 END $$;
 

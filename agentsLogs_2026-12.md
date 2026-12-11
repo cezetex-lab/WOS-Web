@@ -318,3 +318,29 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 - Worker: data scoped (fatigue/safety/simper direct + RPC). Admin: tetap lihat semua (authz_check_admin). Dashboard/Owner: agregat tidak berubah (service_role bypass). Tidak ada perubahan halaman frontend; guard area admin tetap.
 
 **Commit:** migrasi 355-358 + ARCHITECTURE.md + AGENTS.md.
+## [2026-12-11] P3-F14-BZ batch 3+4, P2-F14-BQ sisa mining/safety, P1-TABLE-AUDIT (tanpa keputusan produk)
+
+### P3-F14-BZ — batch 3 (migrasi 359)
+- **Status: DITERAPKAN.** `359_drop_dead_estate_mill_mining_getters.sql` → `DITERAPKAN + terdaftar + checksum terverifikasi (648ms)`, checksum `be92c554…`.
+- **Drop 21 getter dead-code**: estate (6), mill (8), mining (7).
+- **Verifikasi 7 sumber (live, 2026-12-11)**: src/ 0 hit · edge 0 · cron 0 · pg_views 0 · pg_matviews 0 · pg_policy 0 · pg_trigger 0 · pg_depend body 0 · prosrc fungsi lain 0. Semua `secdef=true`, `auth_exec=false`.
+- **Post-check**: 21 nama tersisa di DB = **0**; public functions 650 → 629.
+
+### P3-F14-BZ — batch 4 (migrasi 360)
+- **Status: DITERAPKAN.** `360_drop_dead_get_safety_summary.sql` → `DITERAPKAN + terdaftar + checksum terverifikasi (650ms)`, checksum `7276285f…`.
+- **Drop** `get_safety_summary()`. Verifikasi 6 sumber = 0. `get_safety_incidents(text)` TETAP (dipakai `SafetyK3.tsx`, scoped migrasi 355).
+- **Public functions** 629 → **628**.
+
+### P2-F14-BQ — sisa mining/safety
+- `get_mining_fatigue`, `get_mining_safety` DROP (359); `get_safety_summary` DROP (360); `get_safety_incidents` tetap + scoped (355). Tidak ada RPC mining/safety tanpa scope yang tersisa.
+
+### P1-TABLE-AUDIT
+- Tidak ada perubahan. 62 tabel tanpa SELECT sudah explicit deny/drop (353/356/358). Keputusan per tabel (buka SELECT vs deny) **belum ada permintaan produk** → tetap OPEN, menunggu keputusan user.
+
+### Verifikasi
+- Sisa P3-F14-BZ: 228 − 22 = **206** fungsi.
+- Baseline diregenerasi (`npm run db:baseline`, EXIT 0): fungsi 510, cap migrasi 283.
+- gate: check:types 0; build EXIT 0; verify:rpc-keys failures=0; verify:artifacts 0 drift 0 warning.
+
+### Dampak lintas-page: worker → admin → dashboard → owner
+- Frontend tidak berubah. Fungsí yang di-drop adalah dead-code tanpa pemanggil (0 rujukan 7 sumber), jadi tidak ada halaman yang kehilangan data. `get_safety_incidents` (dipakai worker SafetyK3) tetap dan tetap scoped.

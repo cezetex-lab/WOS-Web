@@ -4,7 +4,7 @@
 --
 -- Sumber     : DB live (host, project ref & password sengaja TIDAK ditulis)
 -- Generator  : supabase/scripts/generate-baseline.mjs (FULL)
--- Objek      : 202 tabel, 532 fungsi, 1 view,
+-- Objek      : 202 tabel, 510 fungsi, 1 view,
 --               92 sequence, trigger/policy sesuai tabel
 --
 -- JANGAN disunting tangan. Regenerate dengan generator di atas.
@@ -9313,130 +9313,6 @@ AS $function$
 BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
   jsonb_build_object('id',id,'name',block_name,'area',area_hectare,'terrain',terrain,'division',division,'status',status)),'[]'::jsonb))
 FROM estate_blocks WHERE status='ACTIVE'); END; $function$;
--- get_estate_field(p_date date)
-CREATE OR REPLACE FUNCTION public.get_estate_field(p_date date DEFAULT CURRENT_DATE)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_ctx JSONB := get_current_user_context();
-  v_bu_id TEXT;
-  v_result JSONB;
-BEGIN
-  IF v_ctx IS NULL THEN RETURN '[]'::JSONB; END IF;
-  IF NOT check_module_access('estate_field', 1) THEN RETURN '[]'::JSONB; END IF;
-  v_bu_id := (v_ctx->>'business_unit_id')::TEXT;
-  SELECT jsonb_agg(jsonb_build_object('id', t.id, 'date', t.date, 'activity_type', t.activity_type, 'block_name', t.block_name, 'worker_count', t.worker_count, 'description', t.description, 'supervisor_nama', t.supervisor_nama)) INTO v_result
-  FROM (SELECT id, date, activity_type, block_name, worker_count, description, supervisor_nama FROM estate_field
-  WHERE business_unit_id = v_bu_id
-  ORDER BY created_at DESC NULLS LAST
-  LIMIT p_limit OFFSET (p_page - 1) * p_limit) t;
-  RETURN COALESCE(v_result, '[]'::JSONB);
-END; $function$;
--- get_estate_harvest(p_date date)
-CREATE OR REPLACE FUNCTION public.get_estate_harvest(p_date date DEFAULT CURRENT_DATE)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v_bu TEXT := authz_get_bu(); v_result JSONB;
-BEGIN
-  IF NOT authz_check_admin('estate.harvest_view') THEN RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak.'); END IF;
-  SELECT jsonb_agg(jsonb_build_object('block_name', t.block_name, 'harvest_date', t.harvest_date, 'tonnage', t.tonnage, 'harvester_nrp', t.harvester_nrp, 'harvester_nama', t.harvester_nama, 'quality', t.quality, 'status', t.status)) INTO v_result FROM estate_harvest t WHERE harvest_date = p_date AND (business_unit_id = v_bu OR v_bu IS NULL);
-  RETURN COALESCE(v_result, '[]'::jsonb);
-END;
-$function$;
--- get_estate_irrigation(p_date date)
-CREATE OR REPLACE FUNCTION public.get_estate_irrigation(p_date date DEFAULT CURRENT_DATE)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_ctx JSONB := get_current_user_context();
-  v_bu_id TEXT;
-  v_result JSONB;
-BEGIN
-  IF v_ctx IS NULL THEN RETURN '[]'::JSONB; END IF;
-  IF NOT check_module_access('estate_irrigation', 1) THEN RETURN '[]'::JSONB; END IF;
-  v_bu_id := (v_ctx->>'business_unit_id')::TEXT;
-  SELECT jsonb_agg(jsonb_build_object('id', t.id, 'date', t.date, 'block_name', t.block_name, 'water_level', t.water_level, 'ph_level', t.ph_level, 'status', t.status, 'operator_nama', t.operator_nama)) INTO v_result
-  FROM (SELECT id, date, block_name, water_level, ph_level, status, operator_nama FROM estate_irrigation
-  WHERE business_unit_id = v_bu_id
-  ORDER BY created_at DESC NULLS LAST
-  LIMIT p_limit OFFSET (p_page - 1) * p_limit) t;
-  RETURN COALESCE(v_result, '[]'::JSONB);
-END; $function$;
--- get_estate_nursery(p_page integer, p_limit integer)
-CREATE OR REPLACE FUNCTION public.get_estate_nursery(p_page integer DEFAULT 1, p_limit integer DEFAULT 20)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_ctx JSONB := get_current_user_context();
-  v_bu_id TEXT;
-  v_result JSONB;
-BEGIN
-  IF v_ctx IS NULL THEN RETURN '[]'::JSONB; END IF;
-  IF NOT check_module_access('estate_nursery', 1) THEN RETURN '[]'::JSONB; END IF;
-  v_bu_id := (v_ctx->>'business_unit_id')::TEXT;
-  SELECT jsonb_agg(jsonb_build_object('id', t.id, 'nursery_name', t.nursery_name, 'seedling_type', t.seedling_type, 'quantity', t.quantity, 'age_weeks', t.age_weeks, 'health_status', t.health_status, 'target_date', t.target_date)) INTO v_result
-  FROM (SELECT id, nursery_name, seedling_type, quantity, age_weeks, health_status, target_date FROM estate_nursery
-  WHERE business_unit_id = v_bu_id
-  ORDER BY created_at DESC NULLS LAST
-  LIMIT p_limit OFFSET (p_page - 1) * p_limit) t;
-  RETURN COALESCE(v_result, '[]'::JSONB);
-END; $function$;
--- get_estate_transport(p_date date)
-CREATE OR REPLACE FUNCTION public.get_estate_transport(p_date date DEFAULT CURRENT_DATE)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_ctx JSONB := get_current_user_context();
-  v_bu_id TEXT;
-  v_result JSONB;
-BEGIN
-  IF v_ctx IS NULL THEN RETURN '[]'::JSONB; END IF;
-  IF NOT check_module_access('estate_transport', 1) THEN RETURN '[]'::JSONB; END IF;
-  v_bu_id := (v_ctx->>'business_unit_id')::TEXT;
-  SELECT jsonb_agg(jsonb_build_object('id', t.id, 'date', t.date, 'vehicle_code', t.vehicle_code, 'driver_nama', t.driver_nama, 'tonnage', t.tonnage, 'origin', t.origin, 'destination', t.destination, 'status', t.status)) INTO v_result
-  FROM (SELECT id, date, vehicle_code, driver_nama, tonnage, origin, destination, status FROM estate_transport
-  WHERE business_unit_id = v_bu_id
-  ORDER BY created_at DESC NULLS LAST
-  LIMIT p_limit OFFSET (p_page - 1) * p_limit) t;
-  RETURN COALESCE(v_result, '[]'::JSONB);
-END; $function$;
--- get_estate_yield(p_month text)
-CREATE OR REPLACE FUNCTION public.get_estate_yield(p_month text DEFAULT NULL::text)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_ctx JSONB := get_current_user_context();
-  v_bu_id TEXT;
-  v_result JSONB;
-BEGIN
-  IF v_ctx IS NULL THEN RETURN '[]'::JSONB; END IF;
-  IF NOT check_module_access('estate_yield', 1) THEN RETURN '[]'::JSONB; END IF;
-  v_bu_id := (v_ctx->>'business_unit_id')::TEXT;
-  SELECT jsonb_agg(jsonb_build_object('id', t.id, 'month', t.month, 'block_name', t.block_name, 'actual_tonnage', t.actual_tonnage, 'target_tonnage', t.target_tonnage, 'achievement_pct', t.achievement_pct, 'status', t.status)) INTO v_result
-  FROM (SELECT id, month, block_name, actual_tonnage, target_tonnage, achievement_pct, status FROM estate_yield
-  WHERE business_unit_id = v_bu_id
-  ORDER BY created_at DESC NULLS LAST
-  LIMIT p_limit OFFSET (p_page - 1) * p_limit) t;
-  RETURN COALESCE(v_result, '[]'::JSONB);
-END; $function$;
 -- get_executive_brief()
 CREATE OR REPLACE FUNCTION public.get_executive_brief()
  RETURNS jsonb
@@ -10168,100 +10044,6 @@ BEGIN
                          'expiry_date', expiry_date) ORDER BY checkup_date DESC), '[]'::jsonb))
     FROM (SELECT * FROM hr_medical_checkup WHERE p_nrp IS NULL OR nrp = p_nrp ORDER BY checkup_date DESC LIMIT 10) hr_medical_checkup);
 END; $function$;
--- get_mill_boiler(p_date date)
-CREATE OR REPLACE FUNCTION public.get_mill_boiler(p_date date DEFAULT CURRENT_DATE)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v_bu TEXT := authz_get_bu(); v_result JSONB;
-BEGIN
-  IF NOT authz_check_admin('mill.boiler_view') THEN RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak.'); END IF;
-  SELECT jsonb_agg(jsonb_build_object('boiler_code', t.boiler_code, 'boiler_name', t.boiler_name, 'capacity_kg_hr', t.capacity_kg_hr, 'temperature_c', t.temperature_c, 'pressure_bar', t.pressure_bar, 'steam_flow_kg_hr', t.steam_flow_kg_hr, 'fuel_type', t.fuel_type, 'fuel_consumption_kg_hr', t.fuel_consumption_kg_hr, 'efficiency_pct', t.efficiency_pct, 'status', t.status, 'site_code', t.site_code)) INTO v_result FROM mill_boiler t WHERE site_code = v_bu OR v_bu IS NULL;
-  RETURN COALESCE(v_result, '[]'::jsonb);
-END;
-$function$;
--- get_mill_breakdown(p_page integer, p_limit integer)
-CREATE OR REPLACE FUNCTION public.get_mill_breakdown(p_page integer DEFAULT 1, p_limit integer DEFAULT 20)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_ctx JSONB := get_current_user_context();
-  v_bu_id TEXT;
-  v_result JSONB;
-BEGIN
-  IF v_ctx IS NULL THEN RETURN '[]'::JSONB; END IF;
-  IF NOT check_module_access('mill_breakdown', 1) THEN RETURN '[]'::JSONB; END IF;
-  v_bu_id := (v_ctx->>'business_unit_id')::TEXT;
-  SELECT jsonb_agg(jsonb_build_object('id', t.id, 'equipment_id', t.equipment_id, 'equipment_name', t.equipment_name, 'breakdown_type', t.breakdown_type, 'severity', t.severity, 'start_time', t.start_time, 'end_time', t.end_time, 'status', t.status)) INTO v_result
-  FROM (SELECT id, equipment_id, equipment_name, breakdown_type, severity, start_time, end_time, status FROM mill_breakdown
-  WHERE business_unit_id = v_bu_id
-  ORDER BY created_at DESC NULLS LAST
-  LIMIT p_limit OFFSET (p_page - 1) * p_limit) t;
-  RETURN COALESCE(v_result, '[]'::JSONB);
-END; $function$;
--- get_mill_maintenance(p_page integer, p_limit integer)
-CREATE OR REPLACE FUNCTION public.get_mill_maintenance(p_page integer DEFAULT 1, p_limit integer DEFAULT 20)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_ctx JSONB := get_current_user_context();
-  v_bu_id TEXT;
-  v_result JSONB;
-BEGIN
-  IF v_ctx IS NULL THEN RETURN '[]'::JSONB; END IF;
-  IF NOT check_module_access('mill_maintenance', 1) THEN RETURN '[]'::JSONB; END IF;
-  v_bu_id := (v_ctx->>'business_unit_id')::TEXT;
-  SELECT jsonb_agg(jsonb_build_object('id', t.id, 'equipment_id', t.equipment_id, 'equipment_name', t.equipment_name, 'maintenance_type', t.maintenance_type, 'scheduled_date', t.scheduled_date, 'completed_date', t.completed_date, 'technician_nama', t.technician_nama, 'status', t.status)) INTO v_result
-  FROM (SELECT id, equipment_id, equipment_name, maintenance_type, scheduled_date, completed_date, technician_nama, status FROM mill_maintenance
-  WHERE business_unit_id = v_bu_id
-  ORDER BY created_at DESC NULLS LAST
-  LIMIT p_limit OFFSET (p_page - 1) * p_limit) t;
-  RETURN COALESCE(v_result, '[]'::JSONB);
-END; $function$;
--- get_mill_packing(p_date date)
-CREATE OR REPLACE FUNCTION public.get_mill_packing(p_date date DEFAULT CURRENT_DATE)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_ctx JSONB := get_current_user_context();
-  v_bu_id TEXT;
-  v_result JSONB;
-BEGIN
-  IF v_ctx IS NULL THEN RETURN '[]'::JSONB; END IF;
-  IF NOT check_module_access('mill_packing', 1) THEN RETURN '[]'::JSONB; END IF;
-  v_bu_id := (v_ctx->>'business_unit_id')::TEXT;
-  SELECT jsonb_agg(jsonb_build_object('id', t.id, 'date', t.date, 'product_type', t.product_type, 'quantity_kg', t.quantity_kg, 'pallet_count', t.pallet_count, 'warehouse', t.warehouse, 'status', t.status)) INTO v_result
-  FROM (SELECT id, date, product_type, quantity_kg, pallet_count, warehouse, status FROM mill_packing
-  WHERE business_unit_id = v_bu_id
-  ORDER BY created_at DESC NULLS LAST
-  LIMIT p_limit OFFSET (p_page - 1) * p_limit) t;
-  RETURN COALESCE(v_result, '[]'::JSONB);
-END; $function$;
--- get_mill_press(p_date date)
-CREATE OR REPLACE FUNCTION public.get_mill_press(p_date date DEFAULT CURRENT_DATE)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v_bu TEXT := authz_get_bu(); v_result JSONB;
-BEGIN
-  IF NOT authz_check_admin('mill.press_view') THEN RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak.'); END IF;
-  SELECT jsonb_agg(jsonb_build_object('press_code', t.press_code, 'press_name', t.press_name, 'capacity_tph', t.capacity_tph, 'rpm', t.rpm, 'torque_nm', t.torque_nm, 'temperature_c', t.temperature_c, 'vibration_mm_s', t.vibration_mm_s, 'oil_quality', t.oil_quality, 'status', t.status, 'site_code', t.site_code)) INTO v_result FROM mill_press t WHERE site_code = v_bu OR v_bu IS NULL;
-  RETURN COALESCE(v_result, '[]'::jsonb);
-END;
-$function$;
 -- get_mill_production(p_site_code text)
 CREATE OR REPLACE FUNCTION public.get_mill_production(p_site_code text DEFAULT NULL::text)
  RETURNS jsonb
@@ -10281,220 +10063,6 @@ BEGIN
     FROM mill_shift ms
     ORDER BY ms.date DESC
   ) sub);
-END;
-$function$;
--- get_mill_qc(p_date date)
-CREATE OR REPLACE FUNCTION public.get_mill_qc(p_date date DEFAULT CURRENT_DATE)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v_bu TEXT := authz_get_bu(); v_result JSONB;
-BEGIN
-  IF NOT authz_check_admin('mill.qc_view') THEN RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak.'); END IF;
-  SELECT jsonb_agg(jsonb_build_object('batch_id', t.batch_id, 'sample_date', t.sample_date, 'ffa_pct', t.ffa_pct, 'moisture_pct', t.moisture_pct, 'dobi', t.dobi, 'color', t.color, 'dirt_pct', t.dirt_pct, 'result', t.result, 'tested_by', t.tested_by, 'site_code', t.site_code)) INTO v_result FROM mill_qc_results t WHERE site_code = v_bu OR v_bu IS NULL;
-  RETURN COALESCE(v_result, '[]'::jsonb);
-END;
-$function$;
--- get_mill_shift(p_date date)
-CREATE OR REPLACE FUNCTION public.get_mill_shift(p_date date DEFAULT CURRENT_DATE)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_ctx JSONB := get_current_user_context();
-  v_bu_id TEXT;
-  v_result JSONB;
-BEGIN
-  IF v_ctx IS NULL THEN RETURN '[]'::JSONB; END IF;
-  IF NOT check_module_access('mill_shift', 1) THEN RETURN '[]'::JSONB; END IF;
-  v_bu_id := (v_ctx->>'business_unit_id')::TEXT;
-  SELECT jsonb_agg(jsonb_build_object('id', t.id, 'date', t.date, 'shift_name', t.shift_name, 'start_time', t.start_time, 'end_time', t.end_time, 'headcount', t.headcount, 'supervisor_nama', t.supervisor_nama, 'status', t.status)) INTO v_result
-  FROM (SELECT id, date, shift_name, start_time, end_time, headcount, supervisor_nama, status FROM mill_shift
-  WHERE business_unit_id = v_bu_id
-  ORDER BY created_at DESC NULLS LAST
-  LIMIT p_limit OFFSET (p_page - 1) * p_limit) t;
-  RETURN COALESCE(v_result, '[]'::JSONB);
-END; $function$;
--- get_mill_summary()
-CREATE OR REPLACE FUNCTION public.get_mill_summary()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v_result JSONB;
-BEGIN
-  SELECT jsonb_build_object(
-    'ok', true,
-    'boilers_running', (SELECT count(*) FROM mill_boiler WHERE status = 'RUNNING'),
-    'boilers_total', (SELECT count(*) FROM mill_boiler),
-    'presses_running', (SELECT count(*) FROM mill_press WHERE status = 'RUNNING'),
-    'presses_total', (SELECT count(*) FROM mill_press),
-    'qc_today', (SELECT count(*) FROM mill_qc_results WHERE sample_date = CURRENT_DATE),
-    'qc_pass', (SELECT count(*) FROM mill_qc_results WHERE sample_date = CURRENT_DATE AND result = 'PASS'),
-    'qc_reject', (SELECT count(*) FROM mill_qc_results WHERE sample_date = CURRENT_DATE AND result = 'REJECT'),
-    'packing_today', (SELECT COALESCE(sum(quantity_kg), 0) FROM mill_packing WHERE pack_date = CURRENT_DATE),
-    'breakdowns_open', (SELECT count(*) FROM mill_breakdowns WHERE status IN ('OPEN','IN_PROGRESS')),
-    'maintenance_overdue', (SELECT count(*) FROM mill_maintenance WHERE status = 'OVERDUE'),
-    'shift_pagi', (SELECT count(*) FROM shift_assignments WHERE shift_date = CURRENT_DATE AND shift_type = 'PAGI'),
-    'shift_sore', (SELECT count(*) FROM shift_assignments WHERE shift_date = CURRENT_DATE AND shift_type = 'SORE'),
-    'shift_malam', (SELECT count(*) FROM shift_assignments WHERE shift_date = CURRENT_DATE AND shift_type = 'MALAM')
-  ) INTO v_result;
-  RETURN v_result;
-END;
-$function$;
--- get_mining_equipment(p_page integer, p_limit integer)
-CREATE OR REPLACE FUNCTION public.get_mining_equipment(p_page integer DEFAULT 1, p_limit integer DEFAULT 20)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v_bu TEXT := authz_get_bu(); v_result JSONB;
-v_offset INT := (p_page - 1) * p_limit;
-BEGIN
-  IF NOT authz_check_admin('mining.equipment_view') THEN RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak.'); END IF;
-  SELECT jsonb_agg(jsonb_build_object('equipment_code', t.equipment_code, 'equipment_name', t.equipment_name, 'category', t.category, 'status', t.status, 'hours_run', t.hours_run, 'fuel_level', t.fuel_level, 'location', t.location)) INTO v_result FROM mining_equipment t WHERE business_unit_id = v_bu OR v_bu IS NULL ORDER BY t.created_at DESC LIMIT p_limit OFFSET v_offset;
-  RETURN COALESCE(v_result, '[]'::jsonb);
-END;
-$function$;
--- get_mining_fatigue(p_page integer, p_limit integer)
-CREATE OR REPLACE FUNCTION public.get_mining_fatigue(p_page integer DEFAULT 1, p_limit integer DEFAULT 20)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_ctx JSONB := get_current_user_context();
-  v_bu_id TEXT;
-  v_result JSONB;
-BEGIN
-  IF v_ctx IS NULL THEN RETURN '[]'::JSONB; END IF;
-  IF NOT check_module_access('mining_fatigue', 1) THEN RETURN '[]'::JSONB; END IF;
-  v_bu_id := (v_ctx->>'business_unit_id')::TEXT;
-  SELECT jsonb_agg(jsonb_build_object(
-    'id', t.id, 'nrp', t.nrp, 'nama', t.nama, 'shift', t.shift, 'fatigue_level', t.fatigue_level, 'hours_worked', t.hours_worked, 'rest_hours', t.rest_hours, 'status', t.status
-  )) INTO v_result
-  FROM (SELECT id, nrp, nama, shift, fatigue_level, hours_worked, rest_hours, status FROM mining_fatigue
-  WHERE business_unit_id = v_bu_id
-  ORDER BY created_at DESC NULLS LAST
-  LIMIT p_limit OFFSET (p_page - 1) * p_limit) t;
-  RETURN COALESCE(v_result, '[]'::JSONB);
-END; $function$;
--- get_mining_fuel(p_date date)
-CREATE OR REPLACE FUNCTION public.get_mining_fuel(p_date date DEFAULT CURRENT_DATE)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_ctx JSONB := get_current_user_context();
-  v_bu_id TEXT;
-  v_result JSONB;
-BEGIN
-  IF v_ctx IS NULL THEN RETURN '[]'::JSONB; END IF;
-  IF NOT check_module_access('mining_fuel', 1) THEN RETURN '[]'::JSONB; END IF;
-  v_bu_id := (v_ctx->>'business_unit_id')::TEXT;
-  SELECT jsonb_agg(jsonb_build_object(
-    'id', t.id, 'date', t.date, 'equipment_code', t.equipment_code, 'fuel_type', t.fuel_type, 'liters', t.liters, 'driver_nrp', t.driver_nrp, 'driver_nama', t.driver_nama
-  )) INTO v_result
-  FROM (SELECT id, date, equipment_code, fuel_type, liters, driver_nrp, driver_nama FROM mining_fuel
-  WHERE business_unit_id = v_bu_id
-  ORDER BY created_at DESC NULLS LAST
-  LIMIT p_limit OFFSET (p_page - 1) * p_limit) t;
-  RETURN COALESCE(v_result, '[]'::JSONB);
-END; $function$;
--- get_mining_jsa(p_page integer, p_limit integer)
-CREATE OR REPLACE FUNCTION public.get_mining_jsa(p_page integer DEFAULT 1, p_limit integer DEFAULT 20)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_ctx JSONB := get_current_user_context();
-  v_bu_id TEXT;
-  v_result JSONB;
-BEGIN
-  IF v_ctx IS NULL THEN RETURN '[]'::JSONB; END IF;
-  IF NOT check_module_access('mining_jsa', 1) THEN RETURN '[]'::JSONB; END IF;
-  v_bu_id := (v_ctx->>'business_unit_id')::TEXT;
-  SELECT jsonb_agg(jsonb_build_object(
-    'id', t.id, 'job_name', t.job_name, 'hazard', t.hazard, 'risk_level', t.risk_level, 'control_measure', t.control_measure, 'prepared_by', t.prepared_by, 'approved_by', t.approved_by, 'status', t.status
-  )) INTO v_result
-  FROM (SELECT id, job_name, hazard, risk_level, control_measure, prepared_by, approved_by, status FROM mining_jsa
-  WHERE business_unit_id = v_bu_id
-  ORDER BY created_at DESC NULLS LAST
-  LIMIT p_limit OFFSET (p_page - 1) * p_limit) t;
-  RETURN COALESCE(v_result, '[]'::JSONB);
-END; $function$;
--- get_mining_production(p_date date)
-CREATE OR REPLACE FUNCTION public.get_mining_production(p_date date DEFAULT CURRENT_DATE)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_ctx JSONB := get_current_user_context();
-  v_bu_id TEXT;
-  v_result JSONB;
-BEGIN
-  IF v_ctx IS NULL THEN RETURN '[]'::JSONB; END IF;
-  IF NOT check_module_access('mining_production', 1) THEN RETURN '[]'::JSONB; END IF;
-  v_bu_id := (v_ctx->>'business_unit_id')::TEXT;
-  SELECT jsonb_agg(jsonb_build_object(
-    'id', t.id, 'date', t.date, 'pit_name', t.pit_name, 'tonnage', t.tonnage, 'truck_count', t.truck_count, 'fuel_used', t.fuel_used, 'status', t.status
-  )) INTO v_result
-  FROM (SELECT id, date, pit_name, tonnage, truck_count, fuel_used, status FROM mining_production
-  WHERE business_unit_id = v_bu_id
-  ORDER BY created_at DESC NULLS LAST
-  LIMIT p_limit OFFSET (p_page - 1) * p_limit) t;
-  RETURN COALESCE(v_result, '[]'::JSONB);
-END; $function$;
--- get_mining_safety(p_date date)
-CREATE OR REPLACE FUNCTION public.get_mining_safety(p_date date DEFAULT CURRENT_DATE)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_ctx JSONB := get_current_user_context();
-  v_bu_id TEXT;
-  v_result JSONB;
-BEGIN
-  IF v_ctx IS NULL THEN RETURN '[]'::JSONB; END IF;
-  IF NOT check_module_access('mining_safety', 1) THEN RETURN '[]'::JSONB; END IF;
-  v_bu_id := (v_ctx->>'business_unit_id')::TEXT;
-  SELECT jsonb_agg(jsonb_build_object(
-    'id', t.id, 'date', t.date, 'incident_type', t.incident_type, 'severity', t.severity, 'location', t.location, 'description', t.description, 'reported_by', t.reported_by, 'status', t.status
-  )) INTO v_result
-  FROM (SELECT id, date, incident_type, severity, location, description, reported_by, status FROM mining_safety
-  WHERE business_unit_id = v_bu_id
-  ORDER BY created_at DESC NULLS LAST
-  LIMIT p_limit OFFSET (p_page - 1) * p_limit) t;
-  RETURN COALESCE(v_result, '[]'::JSONB);
-END; $function$;
--- get_mining_simper(p_page integer, p_limit integer)
-CREATE OR REPLACE FUNCTION public.get_mining_simper(p_page integer DEFAULT 1, p_limit integer DEFAULT 20)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v_bu TEXT := authz_get_bu(); v_result JSONB;
-v_offset INT := (p_page - 1) * p_limit;
-BEGIN
-  IF NOT authz_check_admin('mining.simper_view') THEN RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak.'); END IF;
-  SELECT jsonb_agg(jsonb_build_object('simper_no', t.simper_no, 'applicant_name', t.applicant_name, 'company', t.company, 'commodity', t.commodity, 'area_hectare', t.area_hectare, 'status', t.status, 'issue_date', t.issue_date, 'expiry_date', t.expiry_date)) INTO v_result FROM mining_simper t WHERE business_unit_id = v_bu OR v_bu IS NULL ORDER BY t.created_at DESC LIMIT p_limit OFFSET v_offset;
-  RETURN COALESCE(v_result, '[]'::jsonb);
 END;
 $function$;
 -- get_modules_for_owner()
@@ -11439,19 +11007,6 @@ BEGIN
     ) t
   ), '[]'::jsonb));
 END;
-$function$;
--- get_safety_summary()
-CREATE OR REPLACE FUNCTION public.get_safety_summary()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ DECLARE v_int INT; v_hrs NUMERIC; BEGIN
-  SELECT COUNT(*) INTO v_int FROM hr_safety;
-  SELECT SUM(menit_lembur+480)/60 INTO v_hrs FROM hr_attendance WHERE date>=date_trunc('month',NOW());
-  RETURN jsonb_build_object('ok',true,'total_incidents',COALESCE(v_int,0),
-    'ltifr',CASE WHEN v_hrs>0 THEN ROUND(v_int::NUMERIC/(v_hrs/1000000)*1000000,2) ELSE 0 END,
-    'status',CASE WHEN COALESCE(v_int,0)=0 THEN 'AMAN' ELSE 'PERLU PERHATIAN' END); END;
 $function$;
 -- get_salary_adjustments()
 CREATE OR REPLACE FUNCTION public.get_salary_adjustments()
@@ -17316,12 +16871,6 @@ REVOKE ALL ON FUNCTION public.get_enabled_modules(p_area text) FROM PUBLIC, anon
 REVOKE ALL ON FUNCTION public.get_enabled_modules_legacy_noarg() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_equipment_util(p_machine text, p_from date, p_to date) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_estate_blocks() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_estate_field(p_date date) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_estate_harvest(p_date date) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_estate_irrigation(p_date date) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_estate_nursery(p_page integer, p_limit integer) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_estate_transport(p_date date) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_estate_yield(p_month text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_executive_brief() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_executive_summary() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_exit_clearance(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
@@ -17357,22 +16906,7 @@ REVOKE ALL ON FUNCTION public.get_maintenance_schedule(p_site_code text) FROM PU
 REVOKE ALL ON FUNCTION public.get_manager_command_data(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_master_data() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_medical_checkup(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_mill_boiler(p_date date) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_mill_breakdown(p_page integer, p_limit integer) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_mill_maintenance(p_page integer, p_limit integer) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_mill_packing(p_date date) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_mill_press(p_date date) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_mill_production(p_site_code text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_mill_qc(p_date date) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_mill_shift(p_date date) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_mill_summary() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_mining_equipment(p_page integer, p_limit integer) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_mining_fatigue(p_page integer, p_limit integer) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_mining_fuel(p_date date) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_mining_jsa(p_page integer, p_limit integer) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_mining_production(p_date date) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_mining_safety(p_date date) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_mining_simper(p_page integer, p_limit integer) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_modules_for_owner() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_monthly_snapshot_trend(p_divisi text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_my_admin_modules(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
@@ -17422,7 +16956,6 @@ REVOKE ALL ON FUNCTION public.get_referrals(p_nrp text) FROM PUBLIC, anon, authe
 REVOKE ALL ON FUNCTION public.get_reviews_360(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_role_overview() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_safety_incidents(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_safety_summary() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_salary_adjustments() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_screening_results() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_shift_assignments(p_date date, p_shift text) FROM PUBLIC, anon, authenticated, service_role;
@@ -19246,18 +18779,6 @@ GRANT EXECUTE ON FUNCTION public.get_equipment_util(p_machine text, p_from date,
 GRANT EXECUTE ON FUNCTION public.get_estate_blocks() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_estate_blocks() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_estate_blocks() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_estate_field(p_date date) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_estate_field(p_date date) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_estate_harvest(p_date date) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_estate_harvest(p_date date) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_estate_irrigation(p_date date) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_estate_irrigation(p_date date) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_estate_nursery(p_page integer, p_limit integer) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_estate_nursery(p_page integer, p_limit integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_estate_transport(p_date date) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_estate_transport(p_date date) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_estate_yield(p_month text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_estate_yield(p_month text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_executive_brief() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_executive_brief() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_executive_summary() TO authenticated;
@@ -19344,39 +18865,9 @@ GRANT EXECUTE ON FUNCTION public.get_master_data() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_medical_checkup(p_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_medical_checkup(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_medical_checkup(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_mill_boiler(p_date date) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_mill_boiler(p_date date) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_mill_breakdown(p_page integer, p_limit integer) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_mill_breakdown(p_page integer, p_limit integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_mill_maintenance(p_page integer, p_limit integer) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_mill_maintenance(p_page integer, p_limit integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_mill_packing(p_date date) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_mill_packing(p_date date) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_mill_press(p_date date) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_mill_press(p_date date) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_mill_production(p_site_code text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_mill_production(p_site_code text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_mill_production(p_site_code text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_mill_qc(p_date date) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_mill_qc(p_date date) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_mill_shift(p_date date) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_mill_shift(p_date date) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_mill_summary() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_mill_summary() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_mining_equipment(p_page integer, p_limit integer) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_mining_equipment(p_page integer, p_limit integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_mining_fatigue(p_page integer, p_limit integer) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_mining_fatigue(p_page integer, p_limit integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_mining_fuel(p_date date) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_mining_fuel(p_date date) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_mining_jsa(p_page integer, p_limit integer) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_mining_jsa(p_page integer, p_limit integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_mining_production(p_date date) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_mining_production(p_date date) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_mining_safety(p_date date) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_mining_safety(p_date date) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_mining_simper(p_page integer, p_limit integer) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_mining_simper(p_page integer, p_limit integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_modules_for_owner() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_modules_for_owner() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_modules_for_owner() TO service_role;
@@ -19498,8 +18989,6 @@ GRANT EXECUTE ON FUNCTION public.get_role_overview() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_safety_incidents(p_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_safety_incidents(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_safety_incidents(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_safety_summary() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_safety_summary() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_salary_adjustments() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_salary_adjustments() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_screening_results() TO authenticated;
