@@ -296,3 +296,25 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 **Dampak lintas-page:** worker → admin → dashboard → owner — uji browser smoke 9/9 PASS; B bucket explicit deny tidak mempengaruhi frontend (0 direct .from); C_DEAD drop 0 referensi.
 
 **Commit:** migrasi 353, 354 + ARCHITECTURE.md + AGENTS.md.
+## [2026-12-11] Sesi 2 — P2-F14-BQ B + P1-TABLE-AUDIT E/D + P3-F14-BZ batch 2
+
+### Migrasi diterapkan
+- **355** `355_scope_b_tables_and_safety_incidents.sql` — DITERAPKAN + terdaftar + checksum terverifikasi (647ms) `0f3cc81c…`. RLS fatigue_data/simper_data/safety_incidents scoped (drop all_service+select_auth, buat rls_*_select/write); get_safety_incidents scoped by caller.
+- **356** `356_table_audit_e_latent_d_review_explicit_deny.sql` — DITERAPKAN + terdaftar + checksum terverifikasi (576ms) `99370936…`. Explicit deny SELECT pada admin_roles, system_owner_identity, push_subscriptions; role_codes ENABLE RLS + deny.
+- **357** `357_drop_dead_cleanup_batch2.sql` — DITERAPKAN + terdaftar + checksum terverifikasi (552ms) `3affc7e0…`. Drop 2 fungsi (api/ai rate limits); circuit_breakers gagal (signature beda) → diperbaiki di 358.
+- **358** `358_drop_cleanup_circuit_breakers_fix_force_role_codes.sql` — DITERAPKAN + terdaftar + checksum terverifikasi (574ms) `5d0b6599…`. Drop cleanup_circuit_breakers(integer); FORCE RLS role_codes.
+
+### Verifikasi worker isolation (sintetis, transaction rollback)
+- T1 get_fatigue_data(p_nrp='NRP003') sebagai worker (NRP002) → 1 baris, nrp=NRP002 (p_nrp diabaikan). PASS.
+- T2 get_fatigue_data(NULL) sebagai worker → 1 baris, nrp=NRP002. PASS.
+- T4 get_safety_incidents(NULL) sebagai worker → 1 baris, reporter=NRP002. PASS.
+- Direct SELECT sebagai postgres (BYPASSRLS) → 2 baris (bukan leak; policy sesuai harvest_records pattern).
+
+### Gate
+- check:types 0; build EXIT 0; verify:rpc-keys failures=0; verify:artifacts 0 drift 1 warning (infosional baseline installer).
+- Migrations tracked: 281. Functions: 650. RLS policies: 280.
+
+### Dampak lintas-page: worker → admin → dashboard → owner
+- Worker: data scoped (fatigue/safety/simper direct + RPC). Admin: tetap lihat semua (authz_check_admin). Dashboard/Owner: agregat tidak berubah (service_role bypass). Tidak ada perubahan halaman frontend; guard area admin tetap.
+
+**Commit:** migrasi 355-358 + ARCHITECTURE.md + AGENTS.md.
