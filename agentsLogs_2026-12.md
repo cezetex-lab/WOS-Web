@@ -363,3 +363,18 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 
 ### Dampak lintas-page: worker → admin → dashboard → owner
 - Frontend tidak berubah. Fungsí yang di-drop dead (0 rujukan 7 sumber), tidak ada halaman yang kehilangan data. P1 rekomendasi hanya dokumen keputusan; tidak ada perubahan RLS.
+
+## [2026-12-11] P3-F14-BZ batch 6+7 (duplikat lama + getter lama)
+
+### P3-F14-BZ batch 6+7 (migrasi 362)
+- **Status: DITERAPKAN.** `362_drop_dead_batch6_7.sql` → `DITERAPKAN + terdaftar + checksum terverifikasi (1133ms)`, checksum `1e03a62c…`.
+- **Drop 18 fungsi**: batch 6 (11) = get_hr_leave, get_hr_overtime, get_hr_payroll, admin_reset_password, admin_logout, owner_logout, create_session, check_api_rate_limit, record_failure, reset_circuit_breaker, cache_invalidate. batch 7 (7) = get_badges, get_referrals, get_certifications, get_benefit_data, get_budget_allocation, get_learning_recommendations, get_succession_matrix.
+- **Verifikasi 7 sumber (live)**: src/ 0 · edge 0 · cron 0 · pg_views 0 · pg_matviews 0 · pg_policy 0 · pg_trigger 0 · prosrc fungsi lain 0 · pg_depend 0. Semua `auth_exec=false`.
+- Public functions 614 → **596**. Sisa P3-F14-BZ: 192 − 18 = **174 nama** (169 live).
+
+### Verifikasi
+- Baseline diregenerasi (EXIT 0): fungsi 478, cap migrasi 285.
+- gate: check:types 0; build EXIT 0; verify:rpc-keys failures=0; verify:artifacts 0 drift 0 warning.
+
+### Dampak lintas-page: worker → admin → dashboard → owner
+- Frontend tidak berubah. Fungsí yang di-drop dead (0 rujukan 7 sumber), tidak ada halaman yang kehilangan data. `admin_get_badges`/`admin_get_referrals` (dipakai BadgesPage/ReferralPage) tetap ada dan tidak terdampak.

@@ -2193,6 +2193,11 @@ BEGIN
     VALUES ('361', '361_drop_dead_get_my_family.sql', '31e95755b5f237710e200d124201984932a22acc73dc94840d9be01550b0be29', 'baseline install (schema dari DB live)');
     v_n := v_n + 1;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '362_drop_dead_batch6_7.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('362', '362_drop_dead_batch6_7.sql', '1e03a62cd9a472650916449868677bd38072d5efcd400177080c75224c1d76bf', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
   RAISE NOTICE 'schema_migrations: % baris baru dicap', v_n;
 END $$;
 
