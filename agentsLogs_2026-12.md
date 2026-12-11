@@ -267,3 +267,32 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 **Dampak lintas-page:** worker → admin → dashboard → owner — uji E2E smoke 9/9 PASS (admin_pusat data tampil, worker redirect, 0 bocor). Stubs yang diimplementasi (audit_log, feature_flags, pending, summary) dipakai AuditLog/FeatureFlagsPage/ai-copilot; tidak mengubah kontrak route.
 
 **Commit:** (akan diisi setelah commit) — migrasi 351, 352 + ARCHITECTURE.md + AGENTS.md + FeatureFlagsPage.tsx.
+## [2026-12-11] Lanjutan — P1-TABLE-AUDIT batch + P3-F14-BZ batch 1 + progress P2-F14-BQ
+
+### Bagian A — Migrasi 353 (P1-TABLE-AUDIT: B bucket + C_DEAD)
+
+- **Status: DITERAPKAN.** `353_table_audit_b_bucket_explicit_deny.sql` → DITERAPKAN + terdaftar + checksum terverifikasi (861ms). Checksum `6f66f6b7e22d43eaa93299f64a7c16c234724f09c2ba7a3aec7387f85460172d`.
+- **Perubahan:** 49 tabel B_DEFINER_ONLY mendapat policy SELECT eksplisit `USING (false)` (survey_responses sudah tidak ada → dilewati); 6 tabel C_DEAD di-DROP (0 baris, 0 referensi FK eksternal): approval_instances, idx_nrp, security_audit_log, system_bootstrap, team_budgets, ticket_comments.
+- **Verifikasi:** tidak ada `.from('...')` di src untuk 50 tabel B; verify:artifacts 0 drift setelah update angka (Tables 208→202, Functions 656→653, RLS policies 227→276).
+- **Sisa OPEN:** E_LATENT (admin_roles, system_owner_identity) + D_REVIEW (push_subscriptions, role_codes) tetap default-deny (role_codes RLS off + tanpa grant = tidak terekspos).
+
+### Bagian B — Migrasi 354 (P3-F14-BZ batch 1)
+
+- **Status: DITERAPKAN.** `354_drop_dead_cleanup_batch1.sql` → DITERAPKAN + terdaftar + checksum terverifikasi (582ms). Checksum `9f8ab832cd45c169b2d09522eb16a46f0a2f550fee46f35a1f53efd0eb8c7f37`.
+- **Perubahan:** DROP 3 fungsi cleanup dead-code: cleanup_expired_cache, cleanup_dashboard_cache, cleanup_expired_data (0 rujukan, 7 sumber). Sisa 231 fungsi.
+- **Bukti:** probe exists=1 sebelum; apply OK.
+
+### Bagian C — Progress P2-F14-BQ
+
+- A (GATE-ADMIN): sudah terpenuhi (get_breakdown_log, get_packing_log, add_performance_note sudah bergate).
+- 4 RPC rusak pulih (probe OK): get_boiler_status, get_breakdown_log, get_packing_log, get_qc_results.
+- B (13 scope-by-nrp): BELUM dieksekusi (per-RPC edit) — sesi khusus.
+- C (12 accepted-risk): dibiarkan.
+
+### Gate
+- check:types 0; build EXIT 0; verify:rpc-keys failures=0; verify:artifacts 0 drift 1 warning (infosional).
+- E2E admin-gated-pages-smoke 9/9 PASS (sesi sebelumnya).
+
+**Dampak lintas-page:** worker → admin → dashboard → owner — uji browser smoke 9/9 PASS; B bucket explicit deny tidak mempengaruhi frontend (0 direct .from); C_DEAD drop 0 referensi.
+
+**Commit:** migrasi 353, 354 + ARCHITECTURE.md + AGENTS.md.
