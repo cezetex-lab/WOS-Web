@@ -232,3 +232,38 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 - Admin: `admin_get_learning` 9, `export_attendance` 459 (LIMIT 1000) — sama.
 - Dashboard/Owner: fungsi owner/team (`get_continuous_perf_team` 0, `get_turnover_prediction`/`get_flight_risk_list` jalan tanpa error) — hanya pembatasan baris, tidak ada perubahan kontrak.
 - `get_enabled_modules` pulih untuk admin & worker (99 modul) setelah 347 dijalankan ulang.
+## [2026-12-11] P3-F14-BA + sisa LIMIT get_career_path + uji browser
+
+### Bagian A — Migrasi 351 (get_career_path LIMIT)
+
+- **Status: CLOSED.** Migrasi `351_fix_get_career_path_limit.sql` DITERAPKAN + terdaftar + checksum terverifikasi (636ms). Checksum `ff4e2df23433719eb167f9a5a0adef535ac9a96f4f9aaca6d420cba27c671eb8`.
+- **Perubahan:** `get_career_path` `ARRAY_AGG(...)` dengan `LIMIT 3` dipindah ke subquery (pola migrasi 282). Fungsi lain (logika, gate) tidak berubah.
+- **Bukti:** apply output "DITERAPKAN + terdaftar + checksum terverifikasi"; probe `get_career_path('NRP100')` → ok:true.
+
+### Bagian B — Migrasi 352 (P3-F14-BA: 4 stub → data)
+
+- **Status: CLOSED.** Migrasi `352_fix_admin_get_stubs_data.sql` DITERAPKAN + terdaftar + checksum terverifikasi (663ms). Checksum `c9836bc44da3769dbad7afbd68fb1870544b8ae3c21560adb6ac8f836bb37726`.
+- **Perubahan:**
+  - `admin_get_audit_log`: kirim 100 baris terbaru audit_log (id, created_at=timestamp, actor, action, detail).
+  - `admin_get_feature_flags`: kirim feature_flags (id=flag=name, enabled, description).
+  - `admin_set_feature_flag(p_name, p_enabled)`: persist toggle (UPSERT feature_flags, unique constraint name).
+  - `admin_get_pending`: kirim hr_requests status Pending (LIMIT 50).
+  - `admin_get_summary`: agregat (total/mining/estate/mill/hq/high/low/pending) + izinkan service_role (auth.uid() NULL).
+- **UI:** FeatureFlagsPage.tsx kirim `p_name` (selaras param DB).
+- **Bukti:** probe: admin_get_audit_log data terisi; admin_get_pending data terisi; admin_get_summary angka terisi; verify:rpc-keys failures=0.
+
+### Bagian C — Uji browser
+
+- E2E `tests/e2e/admin-gated-pages-smoke.spec.ts` → **9/9 PASS** (1.7m). Admin_pusat render data (audit chain 50, org 17, subtree 17, divisions 5); worker redirect, 0 bocor.
+- Gate: check:types 0; build EXIT 0; verify:artifacts 0 drift 1 warning (infosional); verify:rpc-keys failures=0.
+
+### Bagian D — Item yang masih OPEN (butuh keputusan user)
+
+- **P2-F14-BQ** (26 RPC bucket C): audit selesai + rekomendasi A (3 GATE-ADMIN), B (11 SCOPE-BY-NRP), C (12 ACCEPTED-RISK). 4 RPC rusak (get_boiler_status 42P01, get_breakdown_log/get_packing_log/get_qc_results 42803) sudah pulih (probe OK). Menunggu approval user untuk eksekusi A+B. Tabel: `.agents/logs/rpc-bq-decisions-2026-10-17.json`.
+- **P1-TABLE-AUDIT** (62 tabel tanpa policy SELECT): 4 bucket — B_DEFINER_ONLY (50), E_LATENT (2), C_DEAD (6), D_REVIEW (4). Menunggu keputusan produk per bucket/tabel. Tabel: `.agents/logs/audit-61-tables-2026-10-18.json`.
+- **P3-F14-BZ** (234 dead-code): daftar tersedia `docs/forensic/dead-functions-234.md`; tidak DROP massal; menunggu sesi pembersihan bertahap.
+- **Migrasi 310**: tetap no-op historis; efek filter menu per role digantikan guard frontend + migrasi 346/347. Tidak ada perubahan.
+
+**Dampak lintas-page:** worker → admin → dashboard → owner — uji E2E smoke 9/9 PASS (admin_pusat data tampil, worker redirect, 0 bocor). Stubs yang diimplementasi (audit_log, feature_flags, pending, summary) dipakai AuditLog/FeatureFlagsPage/ai-copilot; tidak mengubah kontrak route.
+
+**Commit:** (akan diisi setelah commit) — migrasi 351, 352 + ARCHITECTURE.md + AGENTS.md + FeatureFlagsPage.tsx.
