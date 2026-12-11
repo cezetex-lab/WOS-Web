@@ -194,3 +194,41 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 - **P2-F14-AT:** `tests/unit/doc-claims-vs-live.test.ts` tidak lagi membaca `.vitest/test-result.json`; angka total dipindah ke `verify:test-count` (JSON segar run yang sama + `verify:test-freshness`). Guard di test kini hanya memastikan pola klaim ada.
 - **P3-F14-BZ:** daftar 234 fungsi dibuat: `docs/forensic/dead-functions-234.md` (nama, argumen, guna dari nama, bukti 0 rujukan). Tetap jangan DROP massal.
 - **Todo dibersihkan:** P2-F14-AN (MCP read-only; jalur alternatif DATABASE_URL dipakai) dan P2-22-01 (soft delete accepted risk) dihapus dari todo.
+## [2026-12-11] P3-F14-BV (LIMIT no-op) + registrasi 308–318 + sinkron angka dokumen
+
+### A — Registrasi migrasi 308–318 (drift registry)
+- `npm run db:migrate -- <file> --apply` untuk 308, 309, 310, 312, 313, 314, 315, 316, 317, 318.
+- 308/309/312/313/314/315/316/317/318 → `DITERAPKAN + terdaftar + checksum terverifikasi`.
+- **Temuan saat apply 310:** `GAGAL: relation "public.role_page_access" does not exist` — tabel itu sudah di-DROP migrasi **346** (P3-F14-CB), dan filter role-nya dicabut migrasi **347**.
+- **Efek samping yang sempat terjadi dan sudah dipulihkan:** apply 308 sempat memasang lagi `get_enabled_modules()` yang membaca `role_page_access` → probe `get_enabled_modules('admin')` NRP100 & NRP002 = `relation "role_page_access" does not exist`. Migrasi **347 dijalankan ulang** → probe: `NRP100 OK len=99`, `NRP002 OK len=99`.
+- 310 dibuat idempoten dengan guard `to_regclass('public.role_page_access') IS NULL` (no-op bila tabel sudah tidak ada), lalu di-apply + terdaftar. Replay chain lama tidak putus.
+
+### B — Migrasi 349: LIMIT no-op 48 fungsi → subquery (pola 282)
+- **RED (sebelum):** pola `jsonb_agg(...) FROM t [JOIN] [WHERE] LIMIT n` → LIMIT membatasi 1 baris hasil agregat. Terukur `get_my_continuous_performance` mengirim **30** baris padahal `LIMIT 20`; `export_attendance` 459 baris (LIMIT 1000).
+- **48 fungsi** diubah: 41 single-source + 7 join (export_attendance, get_badges_leaderboard, get_continuous_perf_team, get_flight_risk_list, get_turnover_prediction, get_worker_requests, admin_get_learning).
+- Pola 282: `FROM (SELECT ... [ORDER BY] LIMIT n) <alias>`; gate authz, signature, SECURITY DEFINER, `search_path`, ACL, dan bentuk output tidak berubah.
+- Dikecualikan (sudah benar / di luar scope): `admin_get_payroll` + `admin_get_role_matrix` (LIMIT 1 scalar subquery), `get_career_path` (LIMIT 3 pada `ARRAY_AGG`, bukan jsonb_agg).
+- **Uji transaksi ROLLBACK (`.agents/scripts/verify-m349.mjs`): ALL PASS 48/48** — semua hasil ≤ LIMIT; output identik bila pre ≤ LIMIT. 5 fungsi yang sebelumnya error 42803 (`ORDER BY` kolom non-agregat di luar `jsonb_agg`) kini jalan: `get_ai_tasks`, `get_realtime_alerts`, `get_legal_documents`, `get_travel_requests`, `get_near_miss_data`.
+- Apply: `349_fix_limit_noop_49_rpcs.sql` → `DITERAPKAN + terdaftar + checksum 12c55521… (1120ms)`. Rollback: `supabase/migrations/rollback/349_rollback.sql` (pre-image byte-exact).
+- **GREEN setelah apply:** klasifikasi ulang live → `candidates: 100 noop: 3 ok: 97`; 3 sisa = 2 scalar LIMIT 1 (benar) + `get_career_path` (ARRAY_AGG, di luar scope).
+
+### C — Migrasi 350: 3 RPC worker rusak (temuan verify:rpc-keys)
+- `verify:rpc-keys` setelah 309/312: `failures=3` — `get_worker_badges` 42P01 `hr_badges`, `get_worker_referrals` 42P01 `hr_referrals`, `get_worker_certifications` 42803 `ORDER BY` di luar agregat.
+- Fix 350: tabel nyata `badges`/`referrals`, kolom `referrer_nrp`, `ORDER BY` dipindah ke dalam `jsonb_agg`. Key output tetap (`awarded_at`, `referrant_nrp`) sesuai `scripts/rpc-expected-keys.json` + konsumen UI.
+- Apply: `DITERAPKAN + terdaftar + checksum terverifikasi (841ms)`. **`verify:rpc-keys` → `Done. failures=0`.**
+
+### D — Sinkron angka dokumen
+- `verify:artifacts` & `doc-claims-vs-live` MERAH karena angka basi (pra-sesi): tables 209→**208**, functions 657→**656**, overloads 19→**20**, migrations tracked 232→**273**, anon grants 131→**134**, TS total 239→**242** (src 156→158 = 132 `.tsx` + 26 `.ts`; tests 75→76), FuturePlans tables ~210→~209.
+- **Hijau:** `verify:artifacts` → `0 drift, 1 warning`; `doc-claims-vs-live` → **5/5 passed**.
+
+### E — Gate
+- `npm run verify:artifacts` → `0 drift, 1 warning` (warning baseline installer, infosional).
+- `npx vitest run tests/unit/doc-claims-vs-live.test.ts` → 5 passed.
+- `npm run verify:rpc-keys` → `Done. failures=0`.
+- `npx vercel whoami` → `cezetex-lab` (auth CLI pulih; deploy produksi dicoba setelah commit).
+
+### Dampak lintas-page: worker → admin → dashboard → owner
+- Worker: `get_worker_kpi` 3, `get_worker_payroll` 1, `get_worker_tasks` 3, `get_my_continuous_performance` 30→20, `get_worker_requests` 28 — semua ≤ LIMIT dan bentuk output sama.
+- Admin: `admin_get_learning` 9, `export_attendance` 459 (LIMIT 1000) — sama.
+- Dashboard/Owner: fungsi owner/team (`get_continuous_perf_team` 0, `get_turnover_prediction`/`get_flight_risk_list` jalan tanpa error) — hanya pembatasan baris, tidak ada perubahan kontrak.
+- `get_enabled_modules` pulih untuk admin & worker (99 modul) setelah 347 dijalankan ulang.
