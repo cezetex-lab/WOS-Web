@@ -114,6 +114,18 @@ if (suite) {
   check('total tests', doc.total, suite.total);
   check('test files', doc.files, suite.files);
 
+  // SECURITY.md §3.10 "unit N/N" (P2-F14-AT redesign 2026-12-11). Angka total
+  // suite hanya sah dari run yang SEDANG berjalan, jadi pemeriksaannya tinggal
+  // di sini — tempat JSON segar dari run ini dibaca — bukan di dalam vitest.
+  const security = fs.readFileSync('SECURITY.md', 'utf8');
+  const sec = /unit (\d+)\/(\d+)/.exec(security);
+  if (!sec) {
+    failures++;
+    console.log(`  ${W.fail}DRIFT${W.off} ${'SECURITY.md unit'.padEnd(18)} pola "unit N/N" tidak ditemukan`);
+  } else {
+    check('SECURITY.md unit', sec[1], suite.total);
+  }
+
   // Sanity: tidak boleh ada test yang hilang dari accounting. `todo` ikut
   // dihitung karena vitest punya field terpisah untuknya.
   const accounted =

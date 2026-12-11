@@ -296,36 +296,22 @@ describe('jumlah berkas TypeScript di dokumen', () => {
  * tidak tercakup guard mana pun (verify:artifacts + sisa file ini hanya menjaga
  * ARCHITECTURE.md/FuturePlans.md), jadi drift-nya diam-diam: pola Akar A (P1-71-01).
  *
- * Batas kejujuran (§0.16): angka TOTAL hanya bisa dicek bila `.vitest/test-result.json`
- * ada — artefak `vitest run --reporter=json --outputFile=.vitest/test-result.json`.
- * Di CI, JSON itu ditulis step "Unit test" SEBELUM `verify:test-count` jalan (bukan
- * selama suite), jadi di dalam suite guard ini hanya memverifikasi polanya ada;
- * pemeriksaan angka total penuh tetap di `verify:test-count`. Lokal: jalankan vitest
- * dengan flag di atas sekali supaya guard ini benar-benar membandingkan angka.
+ * REDESIGN 2026-12-11 (P2-F14-AT): guard ini TIDAK lagi membaca
+ * `.vitest/test-result.json`. File itu adalah artefak run SEBELUMNYA, jadi hijau di
+ * sini dulu berarti "angka cocok dengan file lama", bukan "suite yang berjalan
+ * sehat". Angka total kini dijaga dua guard yang memakai run yang SEDANG berjalan:
+ * `verify:test-count` membaca JSON segar dari step Unit test pada run yang sama, dan
+ * `verify:test-freshness` menolak JSON basi/tidak lengkap. Di sini cukup pastikan
+ * klaimnya masih ada, supaya klaim yatim tidak lolos tanpa jejak.
  */
 describe('SECURITY.md §3.10 angka unit test', () => {
-  it('klaim "unit N/N" cocok dengan total suite', () => {
+  it('klaim "unit N/N" masih ada (angka dijaga verify:test-count)', () => {
     const security = readDoc('SECURITY.md');
     const claimedTotal = grab(security, /unit (\d+)\/\d+/);
     expect(
       claimedTotal,
       'SECURITY.md §3.10: pola "unit N/N" tidak ketemu lagi — pola guard basi; perbarui guardnya, jangan dihapus.',
     ).toBeDefined();
-
-    const jsonPath = path.join(ROOT, '.vitest', 'test-result.json');
-    if (!fs.existsSync(jsonPath)) {
-      console.warn(
-        '[guard SECURITY.md §3.10] .vitest/test-result.json tidak ada — angka total tidak dicek run ini. ' +
-          'Jalankan: npx vitest run --reporter=json --outputFile=.vitest/test-result.json',
-      );
-      return;
-    }
-    const j = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
-    const actual = Number(j.numTotalTests);
-    expect(
-      claimedTotal,
-      `SECURITY.md §3.10 stale — update ke unit ${actual}/${actual} (dokumen=${claimedTotal}, suite=${actual}).`,
-    ).toBe(actual);
   });
 });
 

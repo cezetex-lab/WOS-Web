@@ -7,7 +7,7 @@
  */
 import React, { Suspense, useState, useEffect, ComponentType } from 'react';
 import { useLocation, Navigate } from 'react-router-dom';
-import { rpc } from '@/lib/supabase-browser';
+import { rpc, getSession } from '@/lib/supabase-browser';
 import { areaFromPath } from '@/lib/menu-builder';
 import { getComponent } from '@/lib/route-config';
 import LazyLoad from './LazyLoad';
@@ -54,10 +54,28 @@ async function fetchAllRouteConfig(pArea?: string) {
 
 const normalizePath = (p: string) => ((p || '').replace(/\/+$/, '') || '/');
 
+/**
+ * Roles that may open /admin/* dynamic pages.
+ * P2-F14-BL/BM (decision 2026-12-11): a worker must not see admin pages.
+ * get_enabled_modules('admin') does not filter by role, so the check lives here:
+ * one guard covers every /admin/* route from module_definitions.
+ */
+const ADMIN_AREA_ROLES = [
+  'admin_pusat', 'admin_hrd', 'admin_finance', 'admin_operasional',
+  'admin_mining', 'admin_mill', 'admin_estate', 'owner',
+];
+
 export default function DynamicRoutes({ withNav }: DynamicRoutesProps) {
   const [routes, setRoutes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const location = useLocation();
+  const area = areaFromPath(location.pathname);
+
+  // Admin-area gate: owner bypasses; any other role must be an admin role.
+  const session = getSession();
+  const isOwner = session?.is_owner === true || session?.role === 'owner';
+  const adminAreaBlocked =
+    area === 'admin' && !isOwner && !ADMIN_AREA_ROLES.includes(session?.role ?? '');
 
   useEffect(() => {
     let cancelled = false;
@@ -72,6 +90,7 @@ export default function DynamicRoutes({ withNav }: DynamicRoutesProps) {
     return () => { cancelled = true; };
   }, [location.pathname]);
 
+  if (adminAreaBlocked) return <Navigate to="/" replace />;
   if (loading) return <div className="p-4 text-white">Loading routes...</div>;
 
   // NOTE: route_path values from module_definitions are absolute paths (e.g. /admin/payroll).

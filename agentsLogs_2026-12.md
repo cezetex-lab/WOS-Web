@@ -182,3 +182,15 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 - **Item basi/stale (terbukti fixed, perlu dibersihkan dari Work Queue):** P2-F14-BJ, P2-F14-BI, P2-F14-AK, P2-F14-BX (trigger), P2-F14-V (employees_core), P2-F14-BS, P2-F14-BT, P2-F14-R, P2-F14-BU, P2-F14-BD, P2-F14-BE, P2-F14-BO, P2-F14-AS, P2-F14-AU, P2-F14-AV, P2-F14-AW, P2-F14-CA, P2-F14-BH, P2-F14-BB(2), P2-F14-BC, P2-F14-AO, P2-F14-P, P1-F14-D.
 - **Item partial (perlu update status):** P1-F05-02, P2-F14-V (master), P2-F14-Y, P2-F14-BK, P2-F14-L, P2-F14-M.
 - **Dampak lintas-page:** worker → admin → dashboard → owner: verifikasi baca-only, tidak mengubah data/UI; guard & deploy tidak tersentuh.
+
+## [2026-12-11] Keputusan user atas item tersisa + eksekusi
+
+- **Keputusan:** (1) P2-F05-03 accepted risk — 9 email `@insightwos.internal` adalah akun simulasi, diganti email asli sebelum uji final launching. (2) P2-F14-BL/BN/BQ/BM — worker TIDAK boleh melihat halaman/RPC admin. (3) P3-F14-BY — hapus jalur survei yang tidak dipakai. (4) P3-F14-BF — pakai pola exit code baru. (5) P2-F14-BG — cek pipeline backup. (6) P2-F14-AT — redesign guard. (7) P2-F14-AN dan P2-22-01 — hapus dari todo.
+- **Kode:** `src/components/DynamicRoutes.tsx` — guard area admin: `areaFromPath === 'admin'` hanya untuk 8 role admin + owner; role lain (worker/manager) diarahkan ke `/`. Satu guard menutup semua route `/admin/*` dari `module_definitions` (P2-F14-BL/BM/BN).
+- **DB:** migrasi **348** DITERAPKAN + terdaftar + checksum `0b08a615…`: `add_performance_note` digate `authz_is_owner() OR authz_check_admin('performance.review')`. Probe transaksi ROLLBACK: worker NRP002 → `{"ok":false,"msg":"Akses ditolak."}`; admin NRP100 → `{"ok":true,...}`.
+- **P3-F14-BY:** jalur B sudah tidak ada di live — `survey_responses` tidak ada, `submit_survey_response`/`get_enps_score` tidak ada (0 fungsi). Jalur A (`hr_survey_responses`) tetap kanonik. Tidak ada migrasi tambahan.
+- **P2-F14-BG:** pipeline backup HIDUP — GitHub Actions `supabase-backup.yml` 5 run terakhir sukses (2026-12-06..10), run terakhir 48587473478; step Verify artifact jalan di run yang sama.
+- **P3-F14-BF:** gate memakai exit code proses sendiri (`out.status` di run-gate.mjs, file `.exit` di gate-status.mjs, `code` close event di run-vitest-with-log.mjs). `run-gate.mjs` dibuat lintas platform (npm vs npm.cmd).
+- **P2-F14-AT:** `tests/unit/doc-claims-vs-live.test.ts` tidak lagi membaca `.vitest/test-result.json`; angka total dipindah ke `verify:test-count` (JSON segar run yang sama + `verify:test-freshness`). Guard di test kini hanya memastikan pola klaim ada.
+- **P3-F14-BZ:** daftar 234 fungsi dibuat: `docs/forensic/dead-functions-234.md` (nama, argumen, guna dari nama, bukti 0 rujukan). Tetap jangan DROP massal.
+- **Todo dibersihkan:** P2-F14-AN (MCP read-only; jalur alternatif DATABASE_URL dipakai) dan P2-22-01 (soft delete accepted risk) dihapus dari todo.
