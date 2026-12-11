@@ -2188,6 +2188,11 @@ BEGIN
     VALUES ('360', '360_drop_dead_get_safety_summary.sql', '7276285f6eb8438ec5d9d711784bc27d00ecdf4bd724e1d72b83209e44571c5a', 'baseline install (schema dari DB live)');
     v_n := v_n + 1;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '361_drop_dead_get_my_family.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('361', '361_drop_dead_get_my_family.sql', '31e95755b5f237710e200d124201984932a22acc73dc94840d9be01550b0be29', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
   RAISE NOTICE 'schema_migrations: % baris baru dicap', v_n;
 END $$;
 

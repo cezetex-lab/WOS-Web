@@ -344,3 +344,22 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 
 ### Dampak lintas-page: worker → admin → dashboard → owner
 - Frontend tidak berubah. Fungsí yang di-drop adalah dead-code tanpa pemanggil (0 rujukan 7 sumber), jadi tidak ada halaman yang kehilangan data. `get_safety_incidents` (dipakai worker SafetyK3) tetap dan tetap scoped.
+## [2026-12-11] P3-F14-BZ batch 5 (get_my_*) + rekomendasi P1-TABLE-AUDIT
+
+### P3-F14-BZ batch 5 (migrasi 361)
+- **Status: DITERAPKAN.** `361_drop_dead_get_my_family.sql` → `DITERAPKAN + terdaftar + checksum terverifikasi (676ms)`, checksum `31e95755…`.
+- **Drop 14 fungsi** `get_my_*`: admin_modules, compensation_intelligence, consents, continuous_performance, documents, letters, pending_syncs, plan, reimbursements, requests, role, tasks, training_requests, travels.
+- **Verifikasi 7 sumber (live)**: src/ 0 · edge 0 · cron 0 · pg_views 0 · pg_matviews 0 · pg_policy 0 · pg_trigger 0 · prosrc fungsi lain 0 · pg_depend 0. Semua `secdef=true`, `auth_exec=false`.
+- Public functions 628 → **614**. Sisa P3-F14-BZ: 206 − 14 = **192**.
+
+### P1-TABLE-AUDIT — rekomendasi per tabel
+- Dokumen: `docs/forensic/p1-table-audit-recommendations.md` (62 baris).
+- Live 2026-12-11: 62 audit → **9 MISSING** (C_DEAD sudah DROP), **53 ada** dan **semua** `deny_select_all`.
+- 0 tabel dibaca frontend via PostgREST; 0 edge JWT. Rekomendasi: **DENY untuk 53**; `schema_migrations` perlu FORCE RLS. Menunggu keputusan user.
+
+### Verifikasi
+- Baseline diregenerasi (EXIT 0): fungsi 496, cap migrasi 284.
+- gate: check:types 0; build EXIT 0; verify:rpc-keys failures=0; verify:artifacts 0 drift 0 warning.
+
+### Dampak lintas-page: worker → admin → dashboard → owner
+- Frontend tidak berubah. Fungsí yang di-drop dead (0 rujukan 7 sumber), tidak ada halaman yang kehilangan data. P1 rekomendasi hanya dokumen keputusan; tidak ada perubahan RLS.

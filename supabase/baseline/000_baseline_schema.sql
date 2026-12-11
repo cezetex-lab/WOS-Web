@@ -4,7 +4,7 @@
 --
 -- Sumber     : DB live (host, project ref & password sengaja TIDAK ditulis)
 -- Generator  : supabase/scripts/generate-baseline.mjs (FULL)
--- Objek      : 202 tabel, 510 fungsi, 1 view,
+-- Objek      : 202 tabel, 496 fungsi, 1 view,
 --               92 sequence, trigger/policy sesuai tabel
 --
 -- JANGAN disunting tangan. Regenerate dengan generator di atas.
@@ -10107,84 +10107,6 @@ CREATE OR REPLACE FUNCTION public.get_monthly_snapshot_trend(p_divisi text DEFAU
 AS $function$
 BEGIN RETURN jsonb_build_object('ok',true,'data',COALESCE((SELECT jsonb_agg(sub) FROM (SELECT ms.periode,ms.total_headcount as headcount,ms.avg_kpi,ms.total_turnover as turnover,ms.total_revenue as revenue,ms.total_profit as profit,ms.total_payroll as payroll FROM hr_monthly_snapshot ms WHERE (p_divisi IS NULL OR ms.divisi=p_divisi) ORDER BY ms.periode DESC LIMIT 12) sub),'[]'::jsonb)); END;
 $function$;
--- get_my_admin_modules(p_nrp text)
-CREATE OR REPLACE FUNCTION public.get_my_admin_modules(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_role TEXT;
-  v_modules JSONB;
-BEGIN
-  SELECT role INTO v_role FROM user_roles WHERE nrp = p_nrp;
-  IF v_role IS NULL OR v_role = 'worker' THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Bukan admin');
-  END IF;
-
-  SELECT jsonb_agg(jsonb_build_object(
-    'key', module_key,
-    'label', module_label
-  ) ORDER BY module_key)
-  INTO v_modules
-  FROM admin_division_access
-  WHERE role = v_role;
-
-  RETURN jsonb_build_object(
-    'ok', true,
-    'role', v_role,
-    'modules', COALESCE(v_modules, '[]'::jsonb)
-  );
-END;
-$function$;
--- get_my_compensation_intelligence(p_nrp text)
-CREATE OR REPLACE FUNCTION public.get_my_compensation_intelligence(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ DECLARE v RECORD; v_avg NUMERIC; BEGIN
-  SELECT * INTO v FROM hr_payroll WHERE nrp=p_nrp ORDER BY created_at DESC LIMIT 1;
-  SELECT AVG(net_salary) INTO v_avg FROM hr_payroll WHERE periode=(SELECT MAX(periode) FROM hr_payroll);
-  RETURN jsonb_build_object('ok',true,'my_salary',COALESCE(v.net_salary,0),'team_avg',COALESCE(v_avg,0)); END;
-$function$;
--- get_my_consents(p_nrp text)
-CREATE OR REPLACE FUNCTION public.get_my_consents(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v_caller TEXT;
-BEGIN
-  v_caller := authz_current_nrp();
-  IF p_nrp != v_caller THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak');
-  END IF;
-  RETURN (SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
-    jsonb_build_object('type', consent_type, 'given', consent_given,
-      'version', consent_version, 'revoked_at', revoked_at, 'created_at', created_at)
-  ), '[]'::jsonb)) FROM user_consents WHERE nrp = p_nrp);
-END;
-$function$;
--- get_my_continuous_performance(p_nrp text)
-CREATE OR REPLACE FUNCTION public.get_my_continuous_performance(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-  jsonb_build_object('author',author_nrp,'type',note_type,'content',content,'created_at',created_at) ORDER BY created_at DESC),'[]'::jsonb))
-FROM (SELECT * FROM performance_notes WHERE nrp=p_nrp ORDER BY created_at DESC LIMIT 20) performance_notes); END; $function$;
--- get_my_documents(p_nrp text)
-CREATE OR REPLACE FUNCTION public.get_my_documents(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ DECLARE v_caller TEXT; BEGIN v_caller := authz_current_nrp(); IF v_caller IS NULL OR (p_nrp != v_caller AND NOT authz_check_admin('employee.view_all')) THEN RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak'); END IF; RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(row_to_json(t)),'[]'::jsonb)) FROM (SELECT * FROM employee_documents WHERE nrp=p_nrp ORDER BY created_at DESC) t); END; $function$;
 -- get_my_facility_requests()
 CREATE OR REPLACE FUNCTION public.get_my_facility_requests()
  RETURNS jsonb
@@ -10212,13 +10134,6 @@ BEGIN
     ) sub);
 END;
 $function$;
--- get_my_letters(p_nrp text)
-CREATE OR REPLACE FUNCTION public.get_my_letters(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ DECLARE v_caller TEXT; BEGIN v_caller := authz_current_nrp(); IF v_caller IS NULL OR (p_nrp != v_caller AND NOT authz_check_admin('employee.view_all')) THEN RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak'); END IF; RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(row_to_json(t)),'[]'::jsonb)) FROM (SELECT * FROM letter_requests WHERE nrp=p_nrp ORDER BY created_at DESC) t); END; $function$;
 -- get_my_okrs(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_my_okrs(p_nrp text)
  RETURNS jsonb
@@ -10231,32 +10146,6 @@ BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
     'key_results',(SELECT COALESCE(jsonb_agg(jsonb_build_object('id',r.id,'kr',r.key_result,'target',r.target_val,'actual',r.actual_val,'unit',r.unit,'pct',CASE WHEN r.target_val>0 THEN ROUND(r.actual_val/r.target_val*100,0) ELSE 0 END)),'[]'::jsonb) FROM hr_okr_results r WHERE r.okr_id=o.id)
   ) ORDER BY o.created_at DESC),'[]'::jsonb))
 FROM hr_okrs o WHERE o.nrp=p_nrp); END;
-$function$;
--- get_my_pending_syncs()
-CREATE OR REPLACE FUNCTION public.get_my_pending_syncs()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_caller TEXT;
-BEGIN
-  v_caller := authz_current_nrp();
-  IF v_caller IS NULL THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak');
-  END IF;
-
-  RETURN jsonb_build_object(
-    'ok', true,
-    'data', COALESCE((SELECT jsonb_agg(jsonb_build_object(
-                       'id', id, 'table_name', table_name, 'operation', operation,
-                       'payload', payload, 'created_at', created_at))
-                      FROM (SELECT id, table_name, operation, payload, created_at
-                            FROM offline_sync WHERE nrp = v_caller AND status = 'PENDING'
-                            ORDER BY created_at ASC LIMIT 100) t), '[]'::jsonb)
-  );
-END;
 $function$;
 -- get_my_permissions()
 CREATE OR REPLACE FUNCTION public.get_my_permissions()
@@ -10284,79 +10173,6 @@ AS $function$
       )
   END;
 $function$;
--- get_my_plan(p_nrp text)
-CREATE OR REPLACE FUNCTION public.get_my_plan(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v RECORD; BEGIN SELECT * INTO v FROM user_roles WHERE nrp=p_nrp;
-RETURN jsonb_build_object('ok',true,'plan',COALESCE(v.scope_divisi,'FREE'),'level',COALESCE(v.role_level,1)); END;
-$function$;
--- get_my_reimbursements(p_nrp text)
-CREATE OR REPLACE FUNCTION public.get_my_reimbursements(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ DECLARE v_caller TEXT; BEGIN v_caller := authz_current_nrp(); IF v_caller IS NULL OR (p_nrp != v_caller AND NOT authz_check_admin('employee.view_all')) THEN RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak'); END IF; RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(row_to_json(t)),'[]'::jsonb)) FROM (SELECT * FROM reimbursements WHERE nrp=p_nrp ORDER BY created_at DESC LIMIT 50) t); END; $function$;
--- get_my_requests(p_nrp text)
-CREATE OR REPLACE FUNCTION public.get_my_requests(p_nrp text)
- RETURNS jsonb
- LANGUAGE sql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-  SELECT COALESCE(jsonb_agg(sub.* ORDER BY sub.created_at DESC), '[]'::jsonb)
-  FROM (
-    SELECT id, nrp, type, status, details_json, approver_nrp, note, created_at
-    FROM hr_requests
-    WHERE nrp = p_nrp
-    ORDER BY created_at DESC
-    LIMIT 50
-  ) sub;
-$function$;
--- get_my_role(p_nrp text)
-CREATE OR REPLACE FUNCTION public.get_my_role(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v RECORD; BEGIN SELECT * INTO v FROM user_roles WHERE nrp=p_nrp;
-IF NOT FOUND THEN RETURN jsonb_build_object('ok',false,'msg','Role not found'); END IF;
-RETURN jsonb_build_object('ok',true,'nrp',p_nrp,'level',v.role_level,'tier',COALESCE(v.scope_divisi,'FREE')); END;
-$function$;
--- get_my_tasks(p_nrp text)
-CREATE OR REPLACE FUNCTION public.get_my_tasks(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-  jsonb_build_object('id',id,'title',title,'description',description,'status',status,'priority',priority,'due_date',due_date,'assigner_nrp',assigner_nrp)
-  ORDER BY CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END, due_date ASC),'[]'::jsonb))
-FROM hr_task_board WHERE nrp=p_nrp); END;
-$function$;
--- get_my_training_requests(p_nrp text)
-CREATE OR REPLACE FUNCTION public.get_my_training_requests(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ BEGIN RETURN (
-  SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-    jsonb_build_object('id',id,'type',type,'title',title,'status',status,'start_date',start_date) ORDER BY created_at DESC),'[]'::jsonb))
-  FROM (SELECT * FROM hr_learning WHERE nrp=p_nrp ORDER BY created_at DESC LIMIT 20) hr_learning); END; $function$;
--- get_my_travels(p_nrp text)
-CREATE OR REPLACE FUNCTION public.get_my_travels(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ DECLARE v_caller TEXT; BEGIN v_caller := authz_current_nrp(); IF v_caller IS NULL OR (p_nrp != v_caller AND NOT authz_check_admin('employee.view_all')) THEN RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak'); END IF; RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(row_to_json(t)),'[]'::jsonb)) FROM (SELECT * FROM travel_requests WHERE nrp=p_nrp ORDER BY created_at DESC LIMIT 50) t); END; $function$;
 -- get_narrative(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_narrative(p_nrp text)
  RETURNS jsonb
@@ -16909,23 +16725,9 @@ REVOKE ALL ON FUNCTION public.get_medical_checkup(p_nrp text) FROM PUBLIC, anon,
 REVOKE ALL ON FUNCTION public.get_mill_production(p_site_code text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_modules_for_owner() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_monthly_snapshot_trend(p_divisi text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_my_admin_modules(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_my_compensation_intelligence(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_my_consents(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_my_continuous_performance(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_my_documents(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_my_facility_requests() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_my_letters(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_my_okrs(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_my_pending_syncs() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_my_permissions() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_my_plan(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_my_reimbursements(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_my_requests(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_my_role(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_my_tasks(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_my_training_requests(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_my_travels(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_narrative(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_near_miss_data(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_notification_config() FROM PUBLIC, anon, authenticated, service_role;
@@ -18873,43 +18675,15 @@ GRANT EXECUTE ON FUNCTION public.get_modules_for_owner() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_modules_for_owner() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_monthly_snapshot_trend(p_divisi text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_monthly_snapshot_trend(p_divisi text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_my_admin_modules(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_my_admin_modules(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_my_compensation_intelligence(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_my_compensation_intelligence(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_my_consents(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_my_consents(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_my_continuous_performance(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_my_continuous_performance(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_my_documents(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_my_documents(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_my_facility_requests() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_my_facility_requests() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_my_facility_requests() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_my_letters(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_my_letters(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_my_okrs(p_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_my_okrs(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_my_okrs(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_my_pending_syncs() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_my_pending_syncs() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_my_permissions() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_my_permissions() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_my_permissions() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_my_plan(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_my_plan(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_my_reimbursements(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_my_reimbursements(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_my_requests(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_my_requests(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_my_role(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_my_role(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_my_tasks(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_my_tasks(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_my_training_requests(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_my_training_requests(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_my_travels(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_my_travels(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_narrative(p_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_narrative(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_narrative(p_nrp text) TO service_role;
