@@ -393,3 +393,18 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 
 ### Dampak lintas-page: worker → admin → dashboard → owner
 - Frontend tidak berubah. Fungsi yang di-drop dead (0 rujukan 7 sumber), tidak ada halaman yang kehilangan data. `get_auto_healing_actions()` (dipakai Admin.tsx) tetap ada dan tidak terdampak.
+## [2026-12-11] P3-F14-BZ batch 8 (calculate_/export_/log_)
+
+### P3-F14-BZ batch 8 (migrasi 364)
+- **Status: DITERAPKAN.** `364_drop_dead_calc_export_log.sql` → `DITERAPKAN + terdaftar + checksum terverifikasi (735ms)`, checksum `b70b0142…`.
+- **Drop 7 fungsi**: `calculate_ltifr`, `calculate_preview_data`, `export_my_data`, `export_sheet`, `log_access_denial`, `log_conversation`, `log_simulation_event`.
+- **Verifikasi 7 sumber (live)**: src/ 0 · edge 0 · cron 0 · pg_views 0 · pg_matviews 0 · pg_policy 0 · pg_trigger 0 · prosrc fungsi lain 0 · pg_depend 0. Semua `auth_exec=false`.
+- `admin_export_sheet` (dipakai ExportPage + test guard) adalah fungsi lain dan tetap ada.
+- Public functions 593 → **586**. Sisa P3-F14-BZ: 171 − 7 = **164 nama** (159 live).
+
+### Verifikasi
+- Baseline diregenerasi (EXIT 0): fungsi 468, cap migrasi 287.
+- gate: check:types 0; build EXIT 0; verify:rpc-keys failures=0; verify:artifacts 0 drift 0 warning.
+
+### Dampak lintas-page: worker → admin → dashboard → owner
+- Frontend tidak berubah. Fungsi yang di-drop dead (0 rujukan 7 sumber), tidak ada halaman yang kehilangan data. `admin_export_sheet` tetap melayani ExportPage.

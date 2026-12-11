@@ -2203,6 +2203,11 @@ BEGIN
     VALUES ('363', '363_drop_dead_auto_coaching.sql', 'f7ca305756e290013c0f0d79ce4d4bf1f45750be48f135fa9ee2e5162f2ce50e', 'baseline install (schema dari DB live)');
     v_n := v_n + 1;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '364_drop_dead_calc_export_log.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('364', '364_drop_dead_calc_export_log.sql', 'b70b0142da6d2cf69b884104bd0cc510160ff632ff8114c3bca78377e67d69ea', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
   RAISE NOTICE 'schema_migrations: % baris baru dicap', v_n;
 END $$;
 

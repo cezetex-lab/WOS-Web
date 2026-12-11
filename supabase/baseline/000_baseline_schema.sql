@@ -4,7 +4,7 @@
 --
 -- Sumber     : DB live (host, project ref & password sengaja TIDAK ditulis)
 -- Generator  : supabase/scripts/generate-baseline.mjs (FULL)
--- Objek      : 202 tabel, 475 fungsi, 1 view,
+-- Objek      : 202 tabel, 468 fungsi, 1 view,
 --               92 sequence, trigger/policy sesuai tabel
 --
 -- JANGAN disunting tangan. Regenerate dengan generator di atas.
@@ -5937,17 +5937,6 @@ BEGIN
   v_final := COALESCE(v_sal,0) * 0.10 * COALESCE(v_kpi,70) / 100;
   RETURN jsonb_build_object('ok',true,'base',COALESCE(v_sal,0),'kpi_factor',COALESCE(v_kpi,70),'incentive',v_final);
 END; $function$;
--- calculate_ltifr(p_periode text)
-CREATE OR REPLACE FUNCTION public.calculate_ltifr(p_periode text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ DECLARE v_int INT; v_hrs NUMERIC; BEGIN
-  SELECT COUNT(*) INTO v_int FROM hr_safety;
-  SELECT SUM(menit_lembur+480)/60 INTO v_hrs FROM hr_attendance WHERE date>=date_trunc('month',NOW());
-  RETURN jsonb_build_object('ok',true,'ltifr',CASE WHEN v_hrs>0 THEN ROUND(v_int::NUMERIC/(v_hrs/1000000)*1000000,2) ELSE 0 END,'incidents',v_int); END;
-$function$;
 -- calculate_monthly_kpi(p_period text)
 CREATE OR REPLACE FUNCTION public.calculate_monthly_kpi(p_period text)
  RETURNS jsonb
@@ -6143,58 +6132,6 @@ BEGIN
     'thr_amount', v_thr,
     'net_salary', v_net
   );
-END;
-$function$;
--- calculate_preview_data()
-CREATE OR REPLACE FUNCTION public.calculate_preview_data()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_sections INT := 0;
-  v_data JSONB;
-BEGIN
-  -- kpi_overview
-  SELECT jsonb_build_object(
-    'avg_kpi', COALESCE(AVG(kpi_score),0),
-    'total_employees', (SELECT COUNT(*) FROM employees_master WHERE is_active=true)
-  ) INTO v_data FROM hr_performance WHERE period = to_char(NOW(), 'YYYY-MM');
-  INSERT INTO hr_preview_data (section, data, calculated_at) VALUES ('kpi_overview', v_data, NOW())
-  ON CONFLICT DO NOTHING;
-  v_sections := v_sections + 1;
-
-  -- attendance
-  SELECT jsonb_build_object(
-    'total_present', SUM(CASE WHEN status='Hadir' THEN 1 ELSE 0 END),
-    'total_absent', SUM(CASE WHEN status!='Hadir' THEN 1 ELSE 0 END),
-    'rate', ROUND(SUM(CASE WHEN status='Hadir' THEN 1 ELSE 0 END)::NUMERIC/NULLIF(COUNT(*),0)*100,1)
-  ) INTO v_data FROM hr_attendance WHERE date >= (NOW()-INTERVAL '30 days')::date;
-  INSERT INTO hr_preview_data (section, data, calculated_at) VALUES ('attendance', v_data, NOW())
-  ON CONFLICT DO NOTHING;
-  v_sections := v_sections + 1;
-
-  -- leave
-  SELECT jsonb_build_object(
-    'total_leave', COUNT(*),
-    'approved', SUM(CASE WHEN status='approved' THEN 1 ELSE 0 END)
-  ) INTO v_data FROM hr_leave WHERE start_date >= (NOW()-INTERVAL '30 days')::date;
-  INSERT INTO hr_preview_data (section, data, calculated_at) VALUES ('leave', v_data, NOW())
-  ON CONFLICT DO NOTHING;
-  v_sections := v_sections + 1;
-
-  -- payroll
-  SELECT jsonb_build_object(
-    'total_net', COALESCE(SUM(net_salary),0),
-    'avg_net', COALESCE(AVG(net_salary),0)
-  ) INTO v_data FROM hr_payroll WHERE period = to_char(NOW(), 'YYYY-MM');
-  INSERT INTO hr_preview_data (section, data, calculated_at) VALUES ('payroll', v_data, NOW())
-  ON CONFLICT DO NOTHING;
-  v_sections := v_sections + 1;
-
-  INSERT INTO audit_log (action,detail,timestamp) VALUES ('PREVIEW_CALC', 'Sections: '||v_sections, NOW());
-  RETURN jsonb_build_object('ok', true, 'sections', v_sections);
 END;
 $function$;
 -- calculate_workforce_health()
@@ -7390,39 +7327,6 @@ BEGIN RETURN (SELECT jsonb_build_object('ok',true,
     ORDER BY l.nrp),'[]'::jsonb))
 FROM hr_leave l LEFT JOIN employees_master e ON e.nrp=l.nrp); END;
 $function$;
--- export_my_data(p_nrp text)
-CREATE OR REPLACE FUNCTION public.export_my_data(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_is_owner BOOLEAN;
-  v_caller TEXT;
-BEGIN
-  v_caller := authz_current_nrp();
-  SELECT EXISTS (SELECT 1 FROM system_owner_identity WHERE auth_id = auth.uid() AND is_active = TRUE) INTO v_is_owner;
-  IF NOT v_is_owner AND p_nrp != v_caller AND NOT authz_has_permission('employee.view_all') THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak');
-  END IF;
-
-  RETURN jsonb_build_object('ok', true,
-    'profile', (SELECT row_to_json(t) FROM (SELECT employee_id, nrp, nik, nama, email, divisi, posisi, status_kerja, tanggal_lahir, jenis_kelamin, tanggal_masuk, no_hp, business_unit, site_id FROM employees_master WHERE nrp = p_nrp) t),
-    'payroll', (SELECT COALESCE(jsonb_agg(row_to_json(t)), '[]'::jsonb) FROM (SELECT nrp, periode, base_salary, allowance, deduction, overtime_pay, net_salary, created_at FROM hr_payroll WHERE nrp = p_nrp ORDER BY created_at DESC LIMIT 24) t),
-    'performance', (SELECT COALESCE(jsonb_agg(row_to_json(t)), '[]'::jsonb) FROM (SELECT nrp, periode, kpi_score, feedback_json, created_at FROM hr_performance WHERE nrp = p_nrp ORDER BY created_at DESC LIMIT 24) t),
-    'attendance', (SELECT COALESCE(jsonb_agg(row_to_json(t)), '[]'::jsonb) FROM (SELECT nrp, date, jam_masuk, jam_keluar, status_hadir, menit_terlambat FROM hr_attendance WHERE nrp = p_nrp ORDER BY date DESC LIMIT 100) t),
-    'leave', (SELECT COALESCE(jsonb_agg(row_to_json(t)), '[]'::jsonb) FROM (SELECT nrp, tahun, kuota_cuti, cuti_terpakai, roster_cycle FROM hr_leave WHERE nrp = p_nrp ORDER BY created_at DESC LIMIT 24) t),
-    'overtime', (SELECT COALESCE(jsonb_agg(row_to_json(t)), '[]'::jsonb) FROM (SELECT nrp, date, hours, reason, status FROM hr_overtime WHERE nrp = p_nrp ORDER BY created_at DESC LIMIT 50) t),
-    'skills', (SELECT COALESCE(jsonb_agg(row_to_json(t)), '[]'::jsonb) FROM (SELECT nrp, skill_name, level, target_level, certified, valid_until FROM hr_skills WHERE nrp = p_nrp) t),
-    'benefits', (SELECT COALESCE(jsonb_agg(row_to_json(t)), '[]'::jsonb) FROM (SELECT nrp, jenis_benefit, nilai, berlaku_mulai, berlaku_sampai FROM hr_benefits WHERE nrp = p_nrp) t),
-    'learning', (SELECT COALESCE(jsonb_agg(row_to_json(t)), '[]'::jsonb) FROM (SELECT nrp, type, title, status, start_date, end_date, score FROM hr_learning WHERE nrp = p_nrp ORDER BY created_at DESC LIMIT 50) t),
-    'requests', (SELECT COALESCE(jsonb_agg(row_to_json(t)), '[]'::jsonb) FROM (SELECT nrp, type, status, details_json, note, created_at FROM hr_requests WHERE nrp = p_nrp ORDER BY created_at DESC LIMIT 50) t),
-    'safety', (SELECT COALESCE(jsonb_agg(row_to_json(t)), '[]'::jsonb) FROM (SELECT nrp, incident_type, severity, description, incident_date, near_miss FROM hr_safety WHERE nrp = p_nrp) t),
-    'exported_at', NOW()::text
-  );
-END;
-$function$;
 -- export_org()
 CREATE OR REPLACE FUNCTION public.export_org()
  RETURNS jsonb
@@ -7456,23 +7360,6 @@ BEGIN RETURN (SELECT jsonb_build_object('ok',true,
     ORDER BY e.nrp),'[]'::jsonb))
 FROM hr_payroll p LEFT JOIN employees_master e ON e.nrp=p.nrp 
 WHERE p.periode=COALESCE(p_periode,(SELECT MAX(periode) FROM hr_payroll))); END;
-$function$;
--- export_sheet(p_sheet text)
-CREATE OR REPLACE FUNCTION public.export_sheet(p_sheet text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN
-  IF p_sheet = 'employees_master' OR p_sheet = 'employees' THEN RETURN export_employees();
-  ELSIF p_sheet = 'hr_payroll' OR p_sheet = 'payroll' THEN RETURN export_payroll(NULL);
-  ELSIF p_sheet = 'hr_attendance' OR p_sheet = 'attendance' THEN RETURN export_attendance(NULL);
-  ELSIF p_sheet = 'hr_leave' OR p_sheet = 'leave' THEN RETURN export_leave();
-  ELSIF p_sheet = 'hr_org' OR p_sheet = 'org' THEN RETURN export_org();
-  ELSE RETURN jsonb_build_object('ok',false,'msg','Sheet tidak dikenali: '||p_sheet);
-  END IF;
-END;
 $function$;
 -- fn_prevent_duplicate_owner()
 CREATE OR REPLACE FUNCTION public.fn_prevent_duplicate_owner()
@@ -11916,37 +11803,6 @@ CREATE OR REPLACE FUNCTION public.list_webhooks()
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$ BEGIN IF NOT authz_check_admin('employee.view_all') THEN RETURN jsonb_build_object('ok', false, 'msg', 'Admin only'); END IF; RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(row_to_json(t)),'[]'::jsonb)) FROM (SELECT id, event_type, target_url, is_active, created_at FROM webhook_subscriptions ORDER BY created_at DESC) t); END; $function$;
--- log_access_denial(p_rpc text, p_reason text)
-CREATE OR REPLACE FUNCTION public.log_access_denial(p_rpc text, p_reason text)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN
-  INSERT INTO audit_log (action, detail, timestamp)
-  VALUES ('ACCESS_DENIED',
-    jsonb_build_object('rpc', p_rpc, 'reason', p_reason,
-      'caller_nrp', authz_current_nrp(), 'caller_auth_id', auth.uid())::text, NOW());
-END;
-$function$;
--- log_conversation(p_user_id uuid, p_user_message text, p_assistant_message text, p_context text, p_tokens_used integer, p_documents_used integer)
-CREATE OR REPLACE FUNCTION public.log_conversation(p_user_id uuid, p_user_message text, p_assistant_message text, p_context text DEFAULT 'general'::text, p_tokens_used integer DEFAULT 0, p_documents_used integer DEFAULT 0)
- RETURNS uuid
- LANGUAGE plpgsql
-AS $function$
-DECLARE
-  conv_id UUID;
-BEGIN
-  INSERT INTO ai_conversations (
-    user_id, user_message, assistant_message, context, tokens_used, documents_used
-  ) VALUES (
-    p_user_id, p_user_message, p_assistant_message, p_context, p_tokens_used, p_documents_used
-  ) RETURNING id INTO conv_id;
-  
-  RETURN conv_id;
-END;
-$function$;
 -- log_owner_override(p_action text, p_target_type text, p_target_id text, p_details jsonb)
 CREATE OR REPLACE FUNCTION public.log_owner_override(p_action text, p_target_type text, p_target_id text, p_details jsonb)
  RETURNS void
@@ -11966,24 +11822,6 @@ BEGIN
     NULL,
     jsonb_build_object('action', p_action, 'details', p_details, 'timestamp', NOW())
   );
-END;
-$function$;
--- log_simulation_event(p_event_type text, p_payload jsonb)
-CREATE OR REPLACE FUNCTION public.log_simulation_event(p_event_type text, p_payload jsonb)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN
-  IF p_event_type IS NULL THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Parameter tidak valid');
-  END IF;
-
-  INSERT INTO simulation_logs (action, details)
-  VALUES (p_event_type, COALESCE(p_payload, '{}'::jsonb)::text);
-
-  RETURN jsonb_build_object('ok', true, 'logged', p_event_type);
 END;
 $function$;
 -- login_worker(p_nrp text, p_nik text, p_password text)
@@ -16211,10 +16049,8 @@ REVOKE ALL ON FUNCTION public.cache_get(p_key text) FROM PUBLIC, anon, authentic
 REVOKE ALL ON FUNCTION public.cache_set(p_key text, p_value text, p_ttl integer) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.calculate_all_payroll(p_period text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.calculate_incentive(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.calculate_ltifr(p_periode text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.calculate_monthly_kpi(p_period text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.calculate_payroll_components(p_nrp text, p_period text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.calculate_preview_data() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.calculate_workforce_health() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.change_password(p_nrp text, p_old_password text, p_new_password text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.check_access_(p_nrp text, p_min_level integer, p_min_tier text) FROM PUBLIC, anon, authenticated, service_role;
@@ -16265,10 +16101,8 @@ REVOKE ALL ON FUNCTION public.encrypt_pii(p_text text) FROM PUBLIC, anon, authen
 REVOKE ALL ON FUNCTION public.export_attendance(p_periode text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.export_employees() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.export_leave() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.export_my_data(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.export_org() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.export_payroll(p_periode text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.export_sheet(p_sheet text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.fn_prevent_duplicate_owner() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.generate_admin_otp() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.generate_attendance_summary(p_date text) FROM PUBLIC, anon, authenticated, service_role;
@@ -16466,10 +16300,7 @@ REVOKE ALL ON FUNCTION public.is_admin_or_owner() FROM PUBLIC, anon, authenticat
 REVOKE ALL ON FUNCTION public.list_ideas() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.list_vendors() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.list_webhooks() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.log_access_denial(p_rpc text, p_reason text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.log_conversation(p_user_id uuid, p_user_message text, p_assistant_message text, p_context text, p_tokens_used integer, p_documents_used integer) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.log_owner_override(p_action text, p_target_type text, p_target_id text, p_details jsonb) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.log_simulation_event(p_event_type text, p_payload jsonb) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.login_worker(p_nrp text, p_nik text, p_password text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.login_worker_by_email(p_email text, p_password text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.mask_pii(p_text text) FROM PUBLIC, anon, authenticated, service_role;
@@ -17889,14 +17720,10 @@ GRANT EXECUTE ON FUNCTION public.calculate_all_payroll(p_period text) TO service
 GRANT EXECUTE ON FUNCTION public.calculate_incentive(p_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.calculate_incentive(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.calculate_incentive(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.calculate_ltifr(p_periode text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.calculate_ltifr(p_periode text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.calculate_monthly_kpi(p_period text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.calculate_monthly_kpi(p_period text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.calculate_payroll_components(p_nrp text, p_period text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.calculate_payroll_components(p_nrp text, p_period text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.calculate_preview_data() TO postgres;
-GRANT EXECUTE ON FUNCTION public.calculate_preview_data() TO service_role;
 GRANT EXECUTE ON FUNCTION public.calculate_workforce_health() TO postgres;
 GRANT EXECUTE ON FUNCTION public.calculate_workforce_health() TO service_role;
 GRANT EXECUTE ON FUNCTION public.change_password(p_nrp text, p_old_password text, p_new_password text) TO authenticated;
@@ -18020,14 +17847,10 @@ GRANT EXECUTE ON FUNCTION public.export_employees() TO postgres;
 GRANT EXECUTE ON FUNCTION public.export_employees() TO service_role;
 GRANT EXECUTE ON FUNCTION public.export_leave() TO postgres;
 GRANT EXECUTE ON FUNCTION public.export_leave() TO service_role;
-GRANT EXECUTE ON FUNCTION public.export_my_data(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.export_my_data(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.export_org() TO postgres;
 GRANT EXECUTE ON FUNCTION public.export_org() TO service_role;
 GRANT EXECUTE ON FUNCTION public.export_payroll(p_periode text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.export_payroll(p_periode text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.export_sheet(p_sheet text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.export_sheet(p_sheet text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.fn_prevent_duplicate_owner() TO postgres;
 GRANT EXECUTE ON FUNCTION public.fn_prevent_duplicate_owner() TO service_role;
 GRANT EXECUTE ON FUNCTION public.generate_admin_otp() TO authenticated;
@@ -18538,14 +18361,8 @@ GRANT EXECUTE ON FUNCTION public.list_vendors() TO postgres;
 GRANT EXECUTE ON FUNCTION public.list_vendors() TO service_role;
 GRANT EXECUTE ON FUNCTION public.list_webhooks() TO postgres;
 GRANT EXECUTE ON FUNCTION public.list_webhooks() TO service_role;
-GRANT EXECUTE ON FUNCTION public.log_access_denial(p_rpc text, p_reason text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.log_access_denial(p_rpc text, p_reason text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.log_conversation(p_user_id uuid, p_user_message text, p_assistant_message text, p_context text, p_tokens_used integer, p_documents_used integer) TO postgres;
-GRANT EXECUTE ON FUNCTION public.log_conversation(p_user_id uuid, p_user_message text, p_assistant_message text, p_context text, p_tokens_used integer, p_documents_used integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.log_owner_override(p_action text, p_target_type text, p_target_id text, p_details jsonb) TO postgres;
 GRANT EXECUTE ON FUNCTION public.log_owner_override(p_action text, p_target_type text, p_target_id text, p_details jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.log_simulation_event(p_event_type text, p_payload jsonb) TO postgres;
-GRANT EXECUTE ON FUNCTION public.log_simulation_event(p_event_type text, p_payload jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.login_worker(p_nrp text, p_nik text, p_password text) TO anon;
 GRANT EXECUTE ON FUNCTION public.login_worker(p_nrp text, p_nik text, p_password text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.login_worker(p_nrp text, p_nik text, p_password text) TO postgres;
