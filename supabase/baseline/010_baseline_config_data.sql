@@ -2198,6 +2198,11 @@ BEGIN
     VALUES ('362', '362_drop_dead_batch6_7.sql', '1e03a62cd9a472650916449868677bd38072d5efcd400177080c75224c1d76bf', 'baseline install (schema dari DB live)');
     v_n := v_n + 1;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '363_drop_dead_auto_coaching.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('363', '363_drop_dead_auto_coaching.sql', 'f7ca305756e290013c0f0d79ce4d4bf1f45750be48f135fa9ee2e5162f2ce50e', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
   RAISE NOTICE 'schema_migrations: % baris baru dicap', v_n;
 END $$;
 

@@ -4,7 +4,7 @@
 --
 -- Sumber     : DB live (host, project ref & password sengaja TIDAK ditulis)
 -- Generator  : supabase/scripts/generate-baseline.mjs (FULL)
--- Objek      : 202 tabel, 478 fungsi, 1 view,
+-- Objek      : 202 tabel, 475 fungsi, 1 view,
 --               92 sequence, trigger/policy sesuai tabel
 --
 -- JANGAN disunting tangan. Regenerate dengan generator di atas.
@@ -5800,61 +5800,6 @@ AS $function$
     ),
     FALSE
   );
-$function$;
--- auto_coaching(p_nrp text, p_topic text, p_reason text)
-CREATE OR REPLACE FUNCTION public.auto_coaching(p_nrp text, p_topic text, p_reason text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN
-  INSERT INTO notifications (nrp,title,message,type,created_at)
-  VALUES (p_nrp,'Auto Coaching: '||p_topic,p_reason,'coaching',NOW());
-  INSERT INTO audit_log (action,detail,timestamp) VALUES ('AUTO_COACHING','NRP: '||p_nrp,NOW());
-  RETURN jsonb_build_object('ok',true);
-END;
-$function$;
--- auto_deactivate_expired_pkwt()
-CREATE OR REPLACE FUNCTION public.auto_deactivate_expired_pkwt()
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN
-  -- Deactivate PKWT yang sudah expired (2 tahun dari tanggal masuk)
-  UPDATE worker_passwords
-  SET is_active = false, updated_at = NOW()
-  WHERE nrp IN (
-    SELECT nrp FROM employees_master
-    WHERE status_kerja = 'PKWT'
-    AND (tanggal_masuk + interval '2 year')::date < NOW()
-  )
-  AND is_active = true;
-
-  -- Log
-  INSERT INTO audit_log (actor, action, detail)
-  SELECT 'SYSTEM', 'AUTO_DEACTIVATE_PKWT', 'Auto-deactivated ' || nrp || ' (expired PKWT)'
-  FROM employees_master
-  WHERE status_kerja = 'PKWT'
-  AND (tanggal_masuk + interval '2 year')::date < NOW()
-  AND nrp IN (SELECT nrp FROM worker_passwords WHERE is_active = true);
-END;
-$function$;
--- auto_learn(p_nrp text, p_skill_code text)
-CREATE OR REPLACE FUNCTION public.auto_learn(p_nrp text, p_skill_code text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN
-  INSERT INTO notifications (nrp,title,message,type,created_at)
-  VALUES (p_nrp,'Auto Training Enrollment','Skill: '||p_skill_code,'training',NOW());
-  INSERT INTO audit_log (action,detail,timestamp) VALUES ('AUTO_LEARN','NRP: '||p_nrp||', Skill: '||p_skill_code,NOW());
-  RETURN jsonb_build_object('ok',true);
-END;
 $function$;
 -- auto_reject_ot()
 CREATE OR REPLACE FUNCTION public.auto_reject_ot()
@@ -16260,9 +16205,6 @@ REVOKE ALL ON FUNCTION public.authz_has_permission(p_permission_code text) FROM 
 REVOKE ALL ON FUNCTION public.authz_has_role(p_role_code text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.authz_in_scope(p_target_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.authz_is_owner() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.auto_coaching(p_nrp text, p_topic text, p_reason text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.auto_deactivate_expired_pkwt() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.auto_learn(p_nrp text, p_skill_code text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.auto_reject_ot() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.billing_module_enabled(p_module_code text, p_bu_id text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.cache_get(p_key text) FROM PUBLIC, anon, authenticated, service_role;
@@ -17932,12 +17874,6 @@ GRANT EXECUTE ON FUNCTION public.authz_in_scope(p_target_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.authz_in_scope(p_target_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.authz_is_owner() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.authz_is_owner() TO postgres;
-GRANT EXECUTE ON FUNCTION public.auto_coaching(p_nrp text, p_topic text, p_reason text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.auto_coaching(p_nrp text, p_topic text, p_reason text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.auto_deactivate_expired_pkwt() TO postgres;
-GRANT EXECUTE ON FUNCTION public.auto_deactivate_expired_pkwt() TO service_role;
-GRANT EXECUTE ON FUNCTION public.auto_learn(p_nrp text, p_skill_code text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.auto_learn(p_nrp text, p_skill_code text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.auto_reject_ot() TO postgres;
 GRANT EXECUTE ON FUNCTION public.auto_reject_ot() TO service_role;
 GRANT EXECUTE ON FUNCTION public.billing_module_enabled(p_module_code text, p_bu_id text) TO postgres;

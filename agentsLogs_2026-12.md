@@ -378,3 +378,18 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 
 ### Dampak lintas-page: worker → admin → dashboard → owner
 - Frontend tidak berubah. Fungsí yang di-drop dead (0 rujukan 7 sumber), tidak ada halaman yang kehilangan data. `admin_get_badges`/`admin_get_referrals` (dipakai BadgesPage/ReferralPage) tetap ada dan tidak terdampak.
+
+## [2026-12-11] P3-F14-BZ batch auto (auto_*)
+
+### P3-F14-BZ batch auto (migrasi 363)
+- **Status: DITERAPKAN.** `363_drop_dead_auto_coaching.sql` → `DITERAPKAN + terdaftar + checksum terverifikasi`, checksum `f7ca3057…`.
+- **Drop 3 fungsi**: `auto_coaching`, `auto_deactivate_expired_pkwt`, `auto_learn`.
+- **Verifikasi 7 sumber (live)**: src/ 0 · edge 0 · cron 0 · pg_views 0 · pg_matviews 0 · pg_policy 0 · pg_trigger 0 · prosrc fungsi lain 0 · pg_depend 0. Satu match di `get_auto_healing_actions()` adalah literal string `AUTO_COACHING`, bukan pemanggilan fungsi. Semua `auth_exec=false`.
+- Public functions 596 → **593**. Sisa P3-F14-BZ: 174 − 3 = **171 nama** (166 live).
+
+### Verifikasi
+- Baseline diregenerasi (EXIT 0): fungsi 475, cap migrasi 286.
+- gate: check:types 0; build EXIT 0; verify:rpc-keys failures=0; verify:artifacts 0 drift 0 warning.
+
+### Dampak lintas-page: worker → admin → dashboard → owner
+- Frontend tidak berubah. Fungsi yang di-drop dead (0 rujukan 7 sumber), tidak ada halaman yang kehilangan data. `get_auto_healing_actions()` (dipakai Admin.tsx) tetap ada dan tidak terdampak.
