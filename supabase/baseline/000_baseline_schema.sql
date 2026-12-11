@@ -4,8 +4,8 @@
 --
 -- Sumber     : DB live (host, project ref & password sengaja TIDAK ditulis)
 -- Generator  : supabase/scripts/generate-baseline.mjs (FULL)
--- Objek      : 210 tabel, 540 fungsi, 1 view,
---               95 sequence, trigger/policy sesuai tabel
+-- Objek      : 202 tabel, 532 fungsi, 1 view,
+--               92 sequence, trigger/policy sesuai tabel
 --
 -- JANGAN disunting tangan. Regenerate dengan generator di atas.
 --
@@ -121,6 +121,7 @@ CREATE SEQUENCE IF NOT EXISTS public.hr_position_skills_id_seq AS bigint START W
 CREATE SEQUENCE IF NOT EXISTS public.hr_production_daily_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1 NO CYCLE;
 CREATE SEQUENCE IF NOT EXISTS public.hr_production_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1 NO CYCLE;
 CREATE SEQUENCE IF NOT EXISTS public.hr_relations_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1 NO CYCLE;
+CREATE SEQUENCE IF NOT EXISTS public.hr_requests_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 CACHE 1 NO CYCLE;
 CREATE SEQUENCE IF NOT EXISTS public.hr_safety_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1 NO CYCLE;
 CREATE SEQUENCE IF NOT EXISTS public.hr_safety_incidents_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1 NO CYCLE;
 CREATE SEQUENCE IF NOT EXISTS public.hr_shift_swaps_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1 NO CYCLE;
@@ -148,16 +149,12 @@ CREATE SEQUENCE IF NOT EXISTS public.permission_set_items_id_seq AS bigint START
 CREATE SEQUENCE IF NOT EXISTS public.production_daily_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1 NO CYCLE;
 CREATE SEQUENCE IF NOT EXISTS public.push_subscriptions_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 CACHE 1 NO CYCLE;
 CREATE SEQUENCE IF NOT EXISTS public.rate_limits_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1 NO CYCLE;
-CREATE SEQUENCE IF NOT EXISTS public.role_page_access_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1 NO CYCLE;
 CREATE SEQUENCE IF NOT EXISTS public.role_permission_sets_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1 NO CYCLE;
 CREATE SEQUENCE IF NOT EXISTS public.schema_migrations_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1 NO CYCLE;
-CREATE SEQUENCE IF NOT EXISTS public.security_audit_log_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1 NO CYCLE;
 CREATE SEQUENCE IF NOT EXISTS public.shift_assignments_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1 NO CYCLE;
 CREATE SEQUENCE IF NOT EXISTS public.simulation_logs_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1 NO CYCLE;
 CREATE SEQUENCE IF NOT EXISTS public.sso_providers_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 CACHE 1 NO CYCLE;
-CREATE SEQUENCE IF NOT EXISTS public.survey_responses_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1 NO CYCLE;
 CREATE SEQUENCE IF NOT EXISTS public.system_owner_identity_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1 NO CYCLE;
-CREATE SEQUENCE IF NOT EXISTS public.team_budgets_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1 NO CYCLE;
 CREATE SEQUENCE IF NOT EXISTS public.timesheets_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1 NO CYCLE;
 CREATE SEQUENCE IF NOT EXISTS public.user_consents_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1 NO CYCLE;
 CREATE SEQUENCE IF NOT EXISTS public.user_role_assignments_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1 NO CYCLE;
@@ -270,16 +267,6 @@ CREATE TABLE IF NOT EXISTS public.approval_config (
   min_days integer DEFAULT 0,
   required_approvers integer DEFAULT 1,
   required_level integer DEFAULT 2,
-  created_at timestamp with time zone DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS public.approval_instances (
-  id text NOT NULL,
-  request_id text,
-  approver_nrp text,
-  level integer DEFAULT 1,
-  status text DEFAULT 'PENDING'::text,
-  note text,
   created_at timestamp with time zone DEFAULT now()
 );
 
@@ -982,6 +969,17 @@ CREATE TABLE IF NOT EXISTS public.hr_capability (
   created_at timestamp with time zone DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS public.hr_certifications (
+  id uuid DEFAULT gen_random_uuid() NOT NULL,
+  nrp text NOT NULL,
+  cert_name text,
+  issuer text,
+  issue_date date,
+  expiry_date date,
+  status text,
+  created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS public.hr_coaching (
   id integer DEFAULT nextval('hr_coaching_id_seq'::regclass) NOT NULL,
   nrp text,
@@ -1460,11 +1458,6 @@ CREATE TABLE IF NOT EXISTS public.hr_work_schedule (
   divisi_code text NOT NULL,
   work_days_per_week integer DEFAULT 5,
   roster_pattern text
-);
-
-CREATE TABLE IF NOT EXISTS public.idx_nrp (
-  nrp text NOT NULL,
-  row_index integer
 );
 
 CREATE TABLE IF NOT EXISTS public.incentives (
@@ -2068,15 +2061,6 @@ CREATE TABLE IF NOT EXISTS public.role_codes (
   created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS public.role_page_access (
-  id integer DEFAULT nextval('role_page_access_id_seq'::regclass) NOT NULL,
-  role_code text NOT NULL,
-  page_pattern text NOT NULL,
-  can_access boolean DEFAULT true,
-  can_action boolean DEFAULT true,
-  created_at timestamp with time zone DEFAULT now()
-);
-
 CREATE TABLE IF NOT EXISTS public.role_permission_sets (
   id integer DEFAULT nextval('role_permission_sets_id_seq'::regclass) NOT NULL,
   role_code text NOT NULL,
@@ -2127,26 +2111,6 @@ CREATE TABLE IF NOT EXISTS public.screening_results (
   status text DEFAULT 'Pending'::text,
   result jsonb,
   notes text,
-  created_at timestamp with time zone DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS public.security_audit_log (
-  id integer DEFAULT nextval('security_audit_log_id_seq'::regclass) NOT NULL,
-  event_type text NOT NULL,
-  identifier text,
-  details jsonb DEFAULT '{}'::jsonb,
-  ip_address text,
-  created_at timestamp with time zone DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS public.session_store (
-  token text NOT NULL,
-  nrp text NOT NULL,
-  role text DEFAULT 'worker'::text NOT NULL,
-  role_level integer DEFAULT 1,
-  business_unit text DEFAULT 'HQ'::text,
-  data jsonb DEFAULT '{}'::jsonb,
-  expires_at timestamp with time zone NOT NULL,
   created_at timestamp with time zone DEFAULT now()
 );
 
@@ -2258,15 +2222,6 @@ CREATE TABLE IF NOT EXISTS public.support_tickets (
   updated_at timestamp with time zone DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS public.survey_responses (
-  id integer DEFAULT nextval('survey_responses_id_seq'::regclass) NOT NULL,
-  survey_id text,
-  nrp text,
-  score integer,
-  response_json text,
-  created_at timestamp with time zone DEFAULT now()
-);
-
 CREATE TABLE IF NOT EXISTS public.system_announcements (
   id text DEFAULT (gen_random_uuid())::text NOT NULL,
   title text NOT NULL,
@@ -2276,14 +2231,6 @@ CREATE TABLE IF NOT EXISTS public.system_announcements (
   start_at timestamp with time zone DEFAULT now(),
   end_at timestamp with time zone,
   created_by text,
-  created_at timestamp with time zone DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS public.system_bootstrap (
-  id integer DEFAULT 1 NOT NULL,
-  is_completed boolean DEFAULT false,
-  completed_at timestamp with time zone,
-  owner_nrp text,
   created_at timestamp with time zone DEFAULT now()
 );
 
@@ -2302,25 +2249,6 @@ CREATE TABLE IF NOT EXISTS public.system_owner_identity (
   auth_id uuid NOT NULL,
   owner_email text NOT NULL,
   is_active boolean DEFAULT true,
-  created_at timestamp with time zone DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS public.team_budgets (
-  id integer DEFAULT nextval('team_budgets_id_seq'::regclass) NOT NULL,
-  manager_nrp text,
-  year integer,
-  training_budget numeric(15,2) DEFAULT 0,
-  operational_budget numeric(15,2) DEFAULT 0,
-  training_used numeric(15,2) DEFAULT 0,
-  operational_used numeric(15,2) DEFAULT 0,
-  created_at timestamp with time zone DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS public.ticket_comments (
-  id text DEFAULT (gen_random_uuid())::text NOT NULL,
-  ticket_id text NOT NULL,
-  commenter_nrp text NOT NULL,
-  comment text NOT NULL,
   created_at timestamp with time zone DEFAULT now()
 );
 
@@ -2542,7 +2470,6 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'api_keys
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'api_rate_limits_pkey' AND conrelid = 'public.api_rate_limits'::regclass) THEN ALTER TABLE public.api_rate_limits ADD CONSTRAINT api_rate_limits_pkey PRIMARY KEY (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'api_rate_limits_api_key_id_window_start_key' AND conrelid = 'public.api_rate_limits'::regclass) THEN ALTER TABLE public.api_rate_limits ADD CONSTRAINT api_rate_limits_api_key_id_window_start_key UNIQUE (api_key_id, window_start); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'approval_config_pkey' AND conrelid = 'public.approval_config'::regclass) THEN ALTER TABLE public.approval_config ADD CONSTRAINT approval_config_pkey PRIMARY KEY (id); END IF; END $$;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'approval_instances_pkey' AND conrelid = 'public.approval_instances'::regclass) THEN ALTER TABLE public.approval_instances ADD CONSTRAINT approval_instances_pkey PRIMARY KEY (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'asset_assignments_pkey' AND conrelid = 'public.asset_assignments'::regclass) THEN ALTER TABLE public.asset_assignments ADD CONSTRAINT asset_assignments_pkey PRIMARY KEY (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'assets_pkey' AND conrelid = 'public.assets'::regclass) THEN ALTER TABLE public.assets ADD CONSTRAINT assets_pkey PRIMARY KEY (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'audit_chain_pkey' AND conrelid = 'public.audit_chain'::regclass) THEN ALTER TABLE public.audit_chain ADD CONSTRAINT audit_chain_pkey PRIMARY KEY (id); END IF; END $$;
@@ -2608,6 +2535,7 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fatigue_
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fatigue_data_level_chk' AND conrelid = 'public.fatigue_data'::regclass) THEN ALTER TABLE public.fatigue_data ADD CONSTRAINT fatigue_data_level_chk CHECK ((fatigue_level = ANY (ARRAY['LOW'::text, 'MEDIUM'::text, 'HIGH'::text, 'CRITICAL'::text]))); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fatigue_data_status_chk' AND conrelid = 'public.fatigue_data'::regclass) THEN ALTER TABLE public.fatigue_data ADD CONSTRAINT fatigue_data_status_chk CHECK ((status = ANY (ARRAY['FIT'::text, 'CAUTION'::text, 'REST REQUIRED'::text]))); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'feature_flags_pkey' AND conrelid = 'public.feature_flags'::regclass) THEN ALTER TABLE public.feature_flags ADD CONSTRAINT feature_flags_pkey PRIMARY KEY (name); END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'feature_flags_name_key' AND conrelid = 'public.feature_flags'::regclass) THEN ALTER TABLE public.feature_flags ADD CONSTRAINT feature_flags_name_key UNIQUE (name); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'final_settlements_pkey' AND conrelid = 'public.final_settlements'::regclass) THEN ALTER TABLE public.final_settlements ADD CONSTRAINT final_settlements_pkey PRIMARY KEY (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'forum_posts_pkey' AND conrelid = 'public.forum_posts'::regclass) THEN ALTER TABLE public.forum_posts ADD CONSTRAINT forum_posts_pkey PRIMARY KEY (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'forum_replies_pkey' AND conrelid = 'public.forum_replies'::regclass) THEN ALTER TABLE public.forum_replies ADD CONSTRAINT forum_replies_pkey PRIMARY KEY (id); END IF; END $$;
@@ -2622,6 +2550,7 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'hr_benef
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'hr_benefits_pkey' AND conrelid = 'public.hr_benefits'::regclass) THEN ALTER TABLE public.hr_benefits ADD CONSTRAINT hr_benefits_pkey PRIMARY KEY (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'hr_calendar_pkey' AND conrelid = 'public.hr_calendar'::regclass) THEN ALTER TABLE public.hr_calendar ADD CONSTRAINT hr_calendar_pkey PRIMARY KEY (date); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'hr_capability_pkey' AND conrelid = 'public.hr_capability'::regclass) THEN ALTER TABLE public.hr_capability ADD CONSTRAINT hr_capability_pkey PRIMARY KEY (id); END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'hr_certifications_pkey' AND conrelid = 'public.hr_certifications'::regclass) THEN ALTER TABLE public.hr_certifications ADD CONSTRAINT hr_certifications_pkey PRIMARY KEY (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'hr_coaching_pkey' AND conrelid = 'public.hr_coaching'::regclass) THEN ALTER TABLE public.hr_coaching ADD CONSTRAINT hr_coaching_pkey PRIMARY KEY (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'hr_coaching_catalog_pkey' AND conrelid = 'public.hr_coaching_catalog'::regclass) THEN ALTER TABLE public.hr_coaching_catalog ADD CONSTRAINT hr_coaching_catalog_pkey PRIMARY KEY (type_code); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'hr_competency_matrix_pkey' AND conrelid = 'public.hr_competency_matrix'::regclass) THEN ALTER TABLE public.hr_competency_matrix ADD CONSTRAINT hr_competency_matrix_pkey PRIMARY KEY (id); END IF; END $$;
@@ -2676,7 +2605,6 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'hr_train
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'hr_voice_pkey' AND conrelid = 'public.hr_voice'::regclass) THEN ALTER TABLE public.hr_voice ADD CONSTRAINT hr_voice_pkey PRIMARY KEY (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'hr_voice_votes_pkey' AND conrelid = 'public.hr_voice_votes'::regclass) THEN ALTER TABLE public.hr_voice_votes ADD CONSTRAINT hr_voice_votes_pkey PRIMARY KEY (voice_id, nrp); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'hr_work_schedule_pkey' AND conrelid = 'public.hr_work_schedule'::regclass) THEN ALTER TABLE public.hr_work_schedule ADD CONSTRAINT hr_work_schedule_pkey PRIMARY KEY (divisi_code); END IF; END $$;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'idx_nrp_pkey' AND conrelid = 'public.idx_nrp'::regclass) THEN ALTER TABLE public.idx_nrp ADD CONSTRAINT idx_nrp_pkey PRIMARY KEY (nrp); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'incentives_pkey' AND conrelid = 'public.incentives'::regclass) THEN ALTER TABLE public.incentives ADD CONSTRAINT incentives_pkey PRIMARY KEY (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'integration_marketplace_pkey' AND conrelid = 'public.integration_marketplace'::regclass) THEN ALTER TABLE public.integration_marketplace ADD CONSTRAINT integration_marketplace_pkey PRIMARY KEY (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'integrations_pkey' AND conrelid = 'public.integrations'::regclass) THEN ALTER TABLE public.integrations ADD CONSTRAINT integrations_pkey PRIMARY KEY (id); END IF; END $$;
@@ -2758,8 +2686,6 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'reimburs
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'resignation_requests_pkey' AND conrelid = 'public.resignation_requests'::regclass) THEN ALTER TABLE public.resignation_requests ADD CONSTRAINT resignation_requests_pkey PRIMARY KEY (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'reviews_360_pkey' AND conrelid = 'public.reviews_360'::regclass) THEN ALTER TABLE public.reviews_360 ADD CONSTRAINT reviews_360_pkey PRIMARY KEY (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'role_codes_pkey' AND conrelid = 'public.role_codes'::regclass) THEN ALTER TABLE public.role_codes ADD CONSTRAINT role_codes_pkey PRIMARY KEY (code); END IF; END $$;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'role_page_access_pkey' AND conrelid = 'public.role_page_access'::regclass) THEN ALTER TABLE public.role_page_access ADD CONSTRAINT role_page_access_pkey PRIMARY KEY (id); END IF; END $$;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'role_page_access_role_code_page_pattern_key' AND conrelid = 'public.role_page_access'::regclass) THEN ALTER TABLE public.role_page_access ADD CONSTRAINT role_page_access_role_code_page_pattern_key UNIQUE (role_code, page_pattern); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'role_permission_sets_pkey' AND conrelid = 'public.role_permission_sets'::regclass) THEN ALTER TABLE public.role_permission_sets ADD CONSTRAINT role_permission_sets_pkey PRIMARY KEY (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'role_permission_sets_role_code_permission_set_key' AND conrelid = 'public.role_permission_sets'::regclass) THEN ALTER TABLE public.role_permission_sets ADD CONSTRAINT role_permission_sets_role_code_permission_set_key UNIQUE (role_code, permission_set); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'safety_incidents_pkey' AND conrelid = 'public.safety_incidents'::regclass) THEN ALTER TABLE public.safety_incidents ADD CONSTRAINT safety_incidents_pkey PRIMARY KEY (id); END IF; END $$;
@@ -2770,8 +2696,6 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'salary_a
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'schema_migrations_pkey' AND conrelid = 'public.schema_migrations'::regclass) THEN ALTER TABLE public.schema_migrations ADD CONSTRAINT schema_migrations_pkey PRIMARY KEY (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'schema_migrations_filename_key' AND conrelid = 'public.schema_migrations'::regclass) THEN ALTER TABLE public.schema_migrations ADD CONSTRAINT schema_migrations_filename_key UNIQUE (filename); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'screening_results_pkey' AND conrelid = 'public.screening_results'::regclass) THEN ALTER TABLE public.screening_results ADD CONSTRAINT screening_results_pkey PRIMARY KEY (id); END IF; END $$;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'security_audit_log_pkey' AND conrelid = 'public.security_audit_log'::regclass) THEN ALTER TABLE public.security_audit_log ADD CONSTRAINT security_audit_log_pkey PRIMARY KEY (id); END IF; END $$;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'session_store_pkey' AND conrelid = 'public.session_store'::regclass) THEN ALTER TABLE public.session_store ADD CONSTRAINT session_store_pkey PRIMARY KEY (token); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'session_tokens_pkey' AND conrelid = 'public.session_tokens'::regclass) THEN ALTER TABLE public.session_tokens ADD CONSTRAINT session_tokens_pkey PRIMARY KEY (session_token); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'settings_pkey' AND conrelid = 'public.settings'::regclass) THEN ALTER TABLE public.settings ADD CONSTRAINT settings_pkey PRIMARY KEY (key); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'shift_assignments_pkey' AND conrelid = 'public.shift_assignments'::regclass) THEN ALTER TABLE public.shift_assignments ADD CONSTRAINT shift_assignments_pkey PRIMARY KEY (id); END IF; END $$;
@@ -2788,16 +2712,12 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'sso_prov
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'support_tickets_pkey' AND conrelid = 'public.support_tickets'::regclass) THEN ALTER TABLE public.support_tickets ADD CONSTRAINT support_tickets_pkey PRIMARY KEY (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'support_tickets_priority_check' AND conrelid = 'public.support_tickets'::regclass) THEN ALTER TABLE public.support_tickets ADD CONSTRAINT support_tickets_priority_check CHECK ((priority = ANY (ARRAY['LOW'::text, 'NORMAL'::text, 'HIGH'::text, 'CRITICAL'::text]))); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'support_tickets_status_check' AND conrelid = 'public.support_tickets'::regclass) THEN ALTER TABLE public.support_tickets ADD CONSTRAINT support_tickets_status_check CHECK ((status = ANY (ARRAY['OPEN'::text, 'IN_PROGRESS'::text, 'RESOLVED'::text, 'CLOSED'::text]))); END IF; END $$;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'survey_responses_pkey' AND conrelid = 'public.survey_responses'::regclass) THEN ALTER TABLE public.survey_responses ADD CONSTRAINT survey_responses_pkey PRIMARY KEY (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'system_announcements_pkey' AND conrelid = 'public.system_announcements'::regclass) THEN ALTER TABLE public.system_announcements ADD CONSTRAINT system_announcements_pkey PRIMARY KEY (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'system_announcements_type_check' AND conrelid = 'public.system_announcements'::regclass) THEN ALTER TABLE public.system_announcements ADD CONSTRAINT system_announcements_type_check CHECK ((type = ANY (ARRAY['info'::text, 'warning'::text, 'critical'::text]))); END IF; END $$;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'system_bootstrap_pkey' AND conrelid = 'public.system_bootstrap'::regclass) THEN ALTER TABLE public.system_bootstrap ADD CONSTRAINT system_bootstrap_pkey PRIMARY KEY (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'system_changelog_pkey' AND conrelid = 'public.system_changelog'::regclass) THEN ALTER TABLE public.system_changelog ADD CONSTRAINT system_changelog_pkey PRIMARY KEY (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'system_owner_identity_pkey' AND conrelid = 'public.system_owner_identity'::regclass) THEN ALTER TABLE public.system_owner_identity ADD CONSTRAINT system_owner_identity_pkey PRIMARY KEY (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'system_owner_identity_auth_id_key' AND conrelid = 'public.system_owner_identity'::regclass) THEN ALTER TABLE public.system_owner_identity ADD CONSTRAINT system_owner_identity_auth_id_key UNIQUE (auth_id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'system_owner_identity_owner_email_key' AND conrelid = 'public.system_owner_identity'::regclass) THEN ALTER TABLE public.system_owner_identity ADD CONSTRAINT system_owner_identity_owner_email_key UNIQUE (owner_email); END IF; END $$;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'team_budgets_pkey' AND conrelid = 'public.team_budgets'::regclass) THEN ALTER TABLE public.team_budgets ADD CONSTRAINT team_budgets_pkey PRIMARY KEY (id); END IF; END $$;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ticket_comments_pkey' AND conrelid = 'public.ticket_comments'::regclass) THEN ALTER TABLE public.ticket_comments ADD CONSTRAINT ticket_comments_pkey PRIMARY KEY (id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'tier_pricing_pkey' AND conrelid = 'public.tier_pricing'::regclass) THEN ALTER TABLE public.tier_pricing ADD CONSTRAINT tier_pricing_pkey PRIMARY KEY (tier); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'tier_pricing_tier_check' AND conrelid = 'public.tier_pricing'::regclass) THEN ALTER TABLE public.tier_pricing ADD CONSTRAINT tier_pricing_tier_check CHECK (((tier >= 0) AND (tier <= 4))); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'timesheets_pkey' AND conrelid = 'public.timesheets'::regclass) THEN ALTER TABLE public.timesheets ADD CONSTRAINT timesheets_pkey PRIMARY KEY (id); END IF; END $$;
@@ -2837,7 +2757,6 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'hr_okr_r
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'hr_survey_responses_survey_id_fkey' AND conrelid = 'public.hr_survey_responses'::regclass) THEN ALTER TABLE public.hr_survey_responses ADD CONSTRAINT hr_survey_responses_survey_id_fkey FOREIGN KEY (survey_id) REFERENCES hr_surveys(id); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'hr_voice_votes_voice_id_fkey' AND conrelid = 'public.hr_voice_votes'::regclass) THEN ALTER TABLE public.hr_voice_votes ADD CONSTRAINT hr_voice_votes_voice_id_fkey FOREIGN KEY (voice_id) REFERENCES hr_voice(id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'reimbursements_travel_id_fkey' AND conrelid = 'public.reimbursements'::regclass) THEN ALTER TABLE public.reimbursements ADD CONSTRAINT reimbursements_travel_id_fkey FOREIGN KEY (travel_id) REFERENCES travel_requests(id); END IF; END $$;
-DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ticket_comments_ticket_id_fkey' AND conrelid = 'public.ticket_comments'::regclass) THEN ALTER TABLE public.ticket_comments ADD CONSTRAINT ticket_comments_ticket_id_fkey FOREIGN KEY (ticket_id) REFERENCES support_tickets(id) ON DELETE CASCADE; END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ura_role_code' AND conrelid = 'public.user_role_assignments'::regclass) THEN ALTER TABLE public.user_role_assignments ADD CONSTRAINT fk_ura_role_code FOREIGN KEY (role_code) REFERENCES role_codes(code); END IF; END $$;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ur_role' AND conrelid = 'public.user_roles'::regclass) THEN ALTER TABLE public.user_roles ADD CONSTRAINT fk_ur_role FOREIGN KEY (role) REFERENCES role_codes(code); END IF; END $$;
 
@@ -2948,23 +2867,17 @@ CREATE INDEX IF NOT EXISTS idx_reimbursements_nrp ON public.reimbursements USING
 CREATE INDEX IF NOT EXISTS idx_reviews_period ON public.reviews_360 USING btree (period);
 CREATE INDEX IF NOT EXISTS idx_reviews_reviewee ON public.reviews_360 USING btree (reviewee_nrp);
 CREATE INDEX IF NOT EXISTS idx_reviews_status ON public.reviews_360 USING btree (status);
-CREATE INDEX IF NOT EXISTS idx_role_page_access_role ON public.role_page_access USING btree (role_code);
 CREATE INDEX IF NOT EXISTS idx_rps_role ON public.role_permission_sets USING btree (role_code);
 CREATE INDEX IF NOT EXISTS idx_schema_migrations_filename ON public.schema_migrations USING btree (filename);
-CREATE INDEX IF NOT EXISTS idx_security_audit_created ON public.security_audit_log USING btree (created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_session_expires ON public.session_store USING btree (expires_at);
-CREATE INDEX IF NOT EXISTS idx_session_nrp ON public.session_store USING btree (nrp);
 CREATE INDEX IF NOT EXISTS idx_session_tokens_expires ON public.session_tokens USING btree (expires_at);
 CREATE INDEX IF NOT EXISTS idx_session_tokens_expires_active ON public.session_tokens USING btree (expires_at);
 CREATE INDEX IF NOT EXISTS idx_st_n ON public.session_tokens USING btree (nrp);
 CREATE INDEX IF NOT EXISTS idx_shift_swaps_date ON public.shift_swaps USING btree (swap_date);
 CREATE INDEX IF NOT EXISTS idx_sites_status ON public.sites USING btree (status);
 CREATE INDEX IF NOT EXISTS idx_support_tickets_status ON public.support_tickets USING btree (status);
-CREATE INDEX IF NOT EXISTS idx_survey_responses_survey ON public.survey_responses USING btree (survey_id);
 CREATE INDEX IF NOT EXISTS idx_system_announcements_active ON public.system_announcements USING btree (start_at, end_at);
 CREATE INDEX IF NOT EXISTS idx_system_changelog_version ON public.system_changelog USING btree (version);
 CREATE INDEX IF NOT EXISTS idx_system_owner_auth ON public.system_owner_identity USING btree (auth_id);
-CREATE INDEX IF NOT EXISTS idx_ticket_comments_ticket ON public.ticket_comments USING btree (ticket_id);
 CREATE INDEX IF NOT EXISTS idx_timesheets_nrp_date ON public.timesheets USING btree (nrp, work_date);
 CREATE INDEX IF NOT EXISTS idx_dispatch_date ON public.transport_dispatch USING btree (dispatch_date);
 CREATE INDEX IF NOT EXISTS idx_dispatch_status ON public.transport_dispatch USING btree (status);
@@ -3060,16 +2973,12 @@ ALTER SEQUENCE public.permission_set_items_id_seq OWNED BY public.permission_set
 ALTER SEQUENCE public.production_daily_id_seq OWNED BY public.production_daily.id;
 ALTER SEQUENCE public.push_subscriptions_id_seq OWNED BY public.push_subscriptions.id;
 ALTER SEQUENCE public.rate_limits_id_seq OWNED BY public.rate_limits.id;
-ALTER SEQUENCE public.role_page_access_id_seq OWNED BY public.role_page_access.id;
 ALTER SEQUENCE public.role_permission_sets_id_seq OWNED BY public.role_permission_sets.id;
 ALTER SEQUENCE public.schema_migrations_id_seq OWNED BY public.schema_migrations.id;
-ALTER SEQUENCE public.security_audit_log_id_seq OWNED BY public.security_audit_log.id;
 ALTER SEQUENCE public.shift_assignments_id_seq OWNED BY public.shift_assignments.id;
 ALTER SEQUENCE public.simulation_logs_id_seq OWNED BY public.simulation_logs.id;
 ALTER SEQUENCE public.sso_providers_id_seq OWNED BY public.sso_providers.id;
-ALTER SEQUENCE public.survey_responses_id_seq OWNED BY public.survey_responses.id;
 ALTER SEQUENCE public.system_owner_identity_id_seq OWNED BY public.system_owner_identity.id;
-ALTER SEQUENCE public.team_budgets_id_seq OWNED BY public.team_budgets.id;
 ALTER SEQUENCE public.timesheets_id_seq OWNED BY public.timesheets.id;
 ALTER SEQUENCE public.user_consents_id_seq OWNED BY public.user_consents.id;
 ALTER SEQUENCE public.user_role_assignments_id_seq OWNED BY public.user_role_assignments.id;
@@ -3428,8 +3337,15 @@ CREATE OR REPLACE FUNCTION public.add_performance_note(p_nrp text, p_author text
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-BEGIN INSERT INTO performance_notes(nrp,author_nrp,note_type,content) VALUES(p_nrp,p_author,p_type,p_content);
-RETURN jsonb_build_object('ok',true,'msg','Catatan ditambahkan.'); END; $function$;
+BEGIN
+  IF NOT (authz_is_owner() OR authz_check_admin('performance.review')) THEN
+    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak.');
+  END IF;
+  INSERT INTO performance_notes(nrp, author_nrp, note_type, content)
+  VALUES (p_nrp, p_author, p_type, p_content);
+  RETURN jsonb_build_object('ok', true, 'msg', 'Catatan ditambahkan.');
+END;
+$function$;
 -- admin_approve_facility_request(p_id text, p_note text)
 CREATE OR REPLACE FUNCTION public.admin_approve_facility_request(p_id text, p_note text DEFAULT NULL::text)
  RETURNS jsonb
@@ -3440,7 +3356,7 @@ AS $function$
 DECLARE v_rows INT := 0;
 BEGIN
   IF NOT authz_check_admin('facility.approve') THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak.');
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   IF p_id IS NULL OR p_id = '' THEN
     RETURN jsonb_build_object('ok', FALSE, 'msg', 'ID tidak valid.');
@@ -3587,7 +3503,7 @@ DECLARE v_caller TEXT;
 BEGIN
   v_caller := authz_current_nrp();
   IF v_caller IS NULL OR NOT authz_check_admin('request.approve') THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak.');
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   UPDATE hr_requests SET status='Approved', note=COALESCE(p_note,'Disetujui admin'),
     approver_nrp = v_caller
@@ -3809,6 +3725,10 @@ CREATE OR REPLACE FUNCTION public.admin_change_password(p_old_password text, p_n
 AS $function$
 DECLARE v_stored TEXT;
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code = 'admin_pusat') AND NOT authz_is_owner() THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
+
   -- Check settings table first, fallback to hardcoded
   SELECT value INTO v_stored FROM settings WHERE key = 'admin_password';
   IF v_stored IS NULL THEN v_stored := 'Admin123'; END IF;
@@ -3842,6 +3762,9 @@ CREATE OR REPLACE FUNCTION public.admin_create_webhook(p_name text, p_url text, 
 AS $function$
 DECLARE v_id BIGINT;
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code = 'admin_pusat') AND NOT authz_is_owner() THEN
+    RAISE EXCEPTION 'Akses ditolak. Hanya admin_pusat.' USING ERRCODE = '42501';
+  END IF;
   INSERT INTO webhook_configs(name, url, events) VALUES(p_name, p_url, p_events) RETURNING id INTO v_id;
   RETURN jsonb_build_object('ok', true, 'id', v_id);
 END;
@@ -3855,6 +3778,10 @@ CREATE OR REPLACE FUNCTION public.admin_deactivate_worker(p_nrp text)
 AS $function$
 DECLARE v_emp RECORD;
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
+
   -- Cek employee
   SELECT * INTO v_emp FROM employees_master WHERE nrp = p_nrp;
   IF NOT FOUND THEN
@@ -3869,8 +3796,7 @@ BEGIN
   VALUES ('admin', 'DEACTIVATE_WORKER', 'Deactivated ' || p_nrp || ' (' || v_emp.nama || ')');
 
   RETURN jsonb_build_object('ok', true, 'msg', 'Akses ' || p_nrp || ' (' || v_emp.nama || ') berhasil dinonaktifkan');
-END;
-$function$;
+END; $function$;
 -- admin_delete_webhook(p_id bigint)
 CREATE OR REPLACE FUNCTION public.admin_delete_webhook(p_id bigint)
  RETURNS jsonb
@@ -3879,6 +3805,9 @@ CREATE OR REPLACE FUNCTION public.admin_delete_webhook(p_id bigint)
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code = 'admin_pusat') AND NOT authz_is_owner() THEN
+    RAISE EXCEPTION 'Akses ditolak. Hanya admin_pusat.' USING ERRCODE = '42501';
+  END IF;
   DELETE FROM webhook_configs WHERE id = p_id;
   RETURN jsonb_build_object('ok', true);
 END;
@@ -3892,7 +3821,7 @@ CREATE OR REPLACE FUNCTION public.admin_export_sheet(p_sheet text)
 AS $function$
 BEGIN
   IF NOT authz_check_admin('export.payroll') THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak.');
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   RETURN jsonb_build_object('ok', TRUE, 'msg', 'RPC executed with role check.');
 END;
@@ -3980,9 +3909,20 @@ CREATE OR REPLACE FUNCTION public.admin_get_audit_log()
 AS $function$
 BEGIN
   IF NOT authz_check_admin('audit.view') THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak.');
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
-  RETURN jsonb_build_object('ok', TRUE, 'msg', 'RPC executed with role check.');
+  RETURN (
+    SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(sub), '[]'::jsonb))
+    FROM (
+      SELECT jsonb_build_object(
+        'id', a.id, 'created_at', a.timestamp, 'actor', a.actor,
+        'action', a.action, 'detail', COALESCE(a.detail, a.message)
+      ) AS sub
+      FROM audit_log a
+      ORDER BY a.timestamp DESC
+      LIMIT 100
+    ) sub
+  );
 END;
 $function$;
 -- admin_get_badges()
@@ -3992,14 +3932,15 @@ CREATE OR REPLACE FUNCTION public.admin_get_badges()
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
   RETURN (
   SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
     jsonb_build_object('id', b.id, 'nrp', b.nrp, 'nama', b.nama,
       'badge_name', b.badge_name, 'badge_type', b.badge_type,
-      'points', b.points, 'awarded_date', b.awarded_date)
+      'points', b.points, 'awarded_at', b.awarded_date)
     ORDER BY b.awarded_date DESC), '[]'::jsonb))
   FROM (
     SELECT b.id, b.nrp, e.nama, b.badge_name, b.badge_type, b.points, b.awarded_date
@@ -4009,7 +3950,6 @@ BEGIN
     LIMIT 50
   ) b);
 END;
-
 $function$;
 -- admin_get_budget()
 CREATE OR REPLACE FUNCTION public.admin_get_budget()
@@ -4075,20 +4015,27 @@ $function$;
 -- admin_get_employee_stats()
 CREATE OR REPLACE FUNCTION public.admin_get_employee_stats()
  RETURNS jsonb
- LANGUAGE sql
+ LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-  SELECT jsonb_build_object(
-    'total', (SELECT COUNT(*) FROM employees_master),
-    'active', (SELECT COUNT(*) FROM employees_master WHERE status_kerja = 'Aktif'),
-    'pkwt', (SELECT COUNT(*) FROM employees_master WHERE status_kerja ILIKE '%PKWT%'),
-    'pkwtt', (SELECT COUNT(*) FROM employees_master WHERE status_kerja ILIKE '%PKWTT%'),
-    'expiring_soon', (SELECT COUNT(*) FROM employees_master
-      WHERE tanggal_masuk IS NOT NULL
-      AND (tanggal_masuk + interval '2 year')::date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '90 days')
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
+
+  RETURN (
+    SELECT jsonb_build_object(
+      'total', (SELECT COUNT(*) FROM employees_master),
+      'active', (SELECT COUNT(*) FROM employees_master WHERE status_kerja = 'Aktif'),
+      'pkwt', (SELECT COUNT(*) FROM employees_master WHERE status_kerja ILIKE '%PKWT%'),
+      'pkwtt', (SELECT COUNT(*) FROM employees_master WHERE status_kerja ILIKE '%PKWTT%'),
+      'expiring_soon', (SELECT COUNT(*) FROM employees_master
+        WHERE tanggal_masuk IS NOT NULL
+        AND (tanggal_masuk + interval '2 year')::date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '90 days')
+    )
   );
-$function$;
+END; $function$;
 -- admin_get_employees(p_search text)
 CREATE OR REPLACE FUNCTION public.admin_get_employees(p_search text DEFAULT NULL::text)
  RETURNS jsonb
@@ -4139,7 +4086,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_estate_blocks()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT is_admin_or_owner() THEN
+  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin_%') OR authz_is_owner()) THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   RETURN (
@@ -4207,22 +4154,22 @@ CREATE OR REPLACE FUNCTION public.admin_get_facility_requests()
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-DECLARE
-  v_is_admin boolean := authz_check_admin('employee.view_all');
-  v_nrp text := authz_current_nrp();
-BEGIN RETURN (
-  SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-    jsonb_build_object('id',sub.id,'nrp',sub.nrp,'type',sub.type,'status',sub.status,'note',sub.note,'created_at',sub.created_at)
-    ORDER BY sub.created_at DESC),'[]'::jsonb))
-  FROM (
-    SELECT id, nrp, type, status, note, created_at
-    FROM hr_requests
-    WHERE (type ILIKE '%facility%' OR type ILIKE '%aset%')
-      AND (v_is_admin OR nrp = v_nrp)
-    ORDER BY created_at DESC
-    LIMIT 30
-  ) sub); END;
-
+BEGIN
+  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin_%') OR authz_is_owner()) THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
+  RETURN (
+    SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
+      jsonb_build_object('id',sub.id,'nrp',sub.nrp,'type',sub.type,'status',sub.status,'note',sub.note,'created_at',sub.created_at)
+      ORDER BY sub.created_at DESC),'[]'::jsonb))
+    FROM (
+      SELECT id, nrp, type, status, note, created_at
+      FROM hr_requests
+      WHERE (type ILIKE '%facility%' OR type ILIKE '%aset%')
+      ORDER BY created_at DESC
+      LIMIT 30
+    ) sub);
+END;
 $function$;
 -- admin_get_feature_flags()
 CREATE OR REPLACE FUNCTION public.admin_get_feature_flags()
@@ -4233,9 +4180,19 @@ CREATE OR REPLACE FUNCTION public.admin_get_feature_flags()
 AS $function$
 BEGIN
   IF NOT authz_check_admin('audit.view') THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak.');
+    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak.');
   END IF;
-  RETURN jsonb_build_object('ok', TRUE, 'msg', 'RPC executed with role check.');
+  RETURN (
+    SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(sub), '[]'::jsonb))
+    FROM (
+      SELECT jsonb_build_object(
+        'id', f.name, 'flag', f.name, 'key', f.name, 'name', f.name,
+        'enabled', f.enabled, 'description', f.description
+      ) AS sub
+      FROM feature_flags f
+      ORDER BY f.name
+    ) sub
+  );
 END;
 $function$;
 -- admin_get_headcount_plan()
@@ -4264,44 +4221,62 @@ $function$;
 -- admin_get_kpi_by_division()
 CREATE OR REPLACE FUNCTION public.admin_get_kpi_by_division()
  RETURNS jsonb
- LANGUAGE sql
+ LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-  SELECT COALESCE(jsonb_agg(sub.* ORDER BY sub.avg_kpi DESC), '[]'::jsonb)
-  FROM (
-    SELECT
-      COALESCE(e.divisi, 'Unknown') AS divisi,
-      COALESCE(e.business_unit, 'HQ') AS business_unit,
-      COUNT(DISTINCT e.nrp) AS headcount,
-      ROUND(COALESCE(AVG(p.kpi_score), 0), 1) AS avg_kpi,
-      COUNT(DISTINCT CASE WHEN p.kpi_score >= 80 THEN e.nrp END) AS high_performers,
-      COUNT(DISTINCT CASE WHEN p.kpi_score < 60 THEN e.nrp END) AS low_performers
-    FROM employees_master e
-    LEFT JOIN hr_performance p ON p.nrp = e.nrp
-    WHERE e.status_kerja = 'Aktif'
-    GROUP BY e.divisi, e.business_unit
-    ORDER BY AVG(p.kpi_score) DESC NULLS LAST
-  ) sub;
-$function$;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd','admin_finance','admin_operasional')) AND NOT authz_is_owner() THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
+
+  RETURN (
+    SELECT COALESCE(jsonb_agg(sub.* ORDER BY sub.avg_kpi DESC), '[]'::jsonb)
+    FROM (
+      SELECT
+        COALESCE(e.divisi, 'Unknown') AS divisi,
+        COALESCE(e.business_unit, 'HQ') AS business_unit,
+        COUNT(DISTINCT e.nrp) AS headcount,
+        ROUND(COALESCE(AVG(p.kpi_score), 0), 1) AS avg_kpi,
+        COUNT(DISTINCT CASE WHEN p.kpi_score >= 80 THEN e.nrp END) AS high_performers,
+        COUNT(DISTINCT CASE WHEN p.kpi_score < 60 THEN e.nrp END) AS low_performers
+      FROM employees_master e
+      LEFT JOIN hr_performance p ON p.nrp = e.nrp
+      WHERE e.status_kerja = 'Aktif'
+      GROUP BY e.divisi, e.business_unit
+      ORDER BY AVG(p.kpi_score) DESC NULLS LAST
+    ) sub
+  );
+END; $function$;
 -- admin_get_kpi_overview()
 CREATE OR REPLACE FUNCTION public.admin_get_kpi_overview()
  RETURNS jsonb
- LANGUAGE sql
+ LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-  SELECT jsonb_build_object(
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd','admin_finance','admin_operasional')) AND NOT authz_is_owner() THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
+
+  RETURN jsonb_build_object(
     'ok', true,
     'total_employees', (SELECT COUNT(*) FROM employees_master WHERE status_kerja = 'Aktif'),
     'avg_kpi', COALESCE((SELECT ROUND(AVG(kpi_score), 1) FROM hr_performance), 0),
+    'avg_score', COALESCE((SELECT ROUND(AVG(kpi_score), 1) FROM hr_performance), 0),
     'high_performers', (SELECT COUNT(*) FROM hr_performance WHERE kpi_score >= 80),
     'low_performers', (SELECT COUNT(*) FROM hr_performance WHERE kpi_score < 60),
     'medium_performers', (SELECT COUNT(*) FROM hr_performance WHERE kpi_score >= 60 AND kpi_score < 80),
+    'excellent_count', (SELECT COUNT(*) FROM hr_performance WHERE kpi_score >= 90),
+    'good_count', (SELECT COUNT(*) FROM hr_performance WHERE kpi_score >= 75 AND kpi_score < 90),
+    'improve_count', (SELECT COUNT(*) FROM hr_performance WHERE kpi_score >= 60 AND kpi_score < 75),
+    'risk_count', (SELECT COUNT(*) FROM hr_performance WHERE kpi_score < 60),
     'total_records', (SELECT COUNT(*) FROM hr_performance),
+    'total_evaluated', (SELECT COUNT(DISTINCT nrp) FROM hr_performance),
     'latest_period', COALESCE((SELECT periode FROM hr_performance ORDER BY created_at DESC LIMIT 1), '-')
   );
-$function$;
+END; $function$;
 -- admin_get_kpi_trend()
 CREATE OR REPLACE FUNCTION public.admin_get_kpi_trend()
  RETURNS jsonb
@@ -4327,6 +4302,33 @@ BEGIN
       LIMIT 12
     ) sub
   );
+END;
+$function$;
+-- admin_get_learning()
+CREATE OR REPLACE FUNCTION public.admin_get_learning()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
+
+  RETURN (SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
+    jsonb_build_object(
+      'nrp', hl.nrp,
+      'nama', COALESCE(hl.nama, hl.nrp),
+      'program', hl.title,
+      'category', hl.type,
+      'progress', hl.score,
+      'status', hl.status
+    ) ORDER BY hl.created_at DESC
+  ), '[]'::jsonb))
+  FROM (SELECT hl.nrp, hl.title, hl.type, hl.score, hl.status, hl.created_at, em.nama
+      FROM hr_learning hl LEFT JOIN employees_master em ON em.nrp = hl.nrp
+      ORDER BY hl.created_at DESC LIMIT 200) hl);
 END;
 $function$;
 -- admin_get_leave()
@@ -4493,7 +4495,7 @@ BEGIN
     LIMIT 1;
   END IF;
   IF v_role IS NULL THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak');
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   RETURN COALESCE(
     (SELECT jsonb_build_object('ok', true, 'data', jsonb_agg(
@@ -4502,8 +4504,10 @@ BEGIN
          'nama', c.nama, 'divisi', c.divisi,
          'status_kerja', c.status_kerja, 'jenis', c.status_kerja,
          'base_salary', t.base_salary, 'allowance', t.allowance,
-         'deduction', t.deduction, 'overtime_pay', t.overtime_pay,
-         'net_salary', t.net_salary, 'gross_salary', t.gross_salary,
+         'deduction', t.deduction, 'deductions', t.deduction, 'total_potongan', t.deduction,
+         'overtime_pay', t.overtime_pay,
+         'net_salary', t.net_salary, 'nett_salary', t.net_salary, 'gaji_bersih', t.net_salary,
+         'gross_salary', t.gross_salary,
          'pph21_ter', t.pph21_ter, 'thr_amount', t.thr_amount,
          'nama_bank', e.nama_bank, 'no_rekening', e.no_rekening,
          'nama_rekening', e.nama_rekening,
@@ -4590,9 +4594,18 @@ CREATE OR REPLACE FUNCTION public.admin_get_pending()
 AS $function$
 BEGIN
   IF NOT authz_check_admin('leave.approve') THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak.');
+    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak.');
   END IF;
-  RETURN jsonb_build_object('ok', TRUE, 'msg', 'RPC executed with role check.');
+  RETURN (
+    SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(sub), '[]'::jsonb))
+    FROM (
+      SELECT jsonb_build_object('id', r.id, 'nrp', r.nrp, 'nama', e.nama, 'type', r.type, 'status', r.status, 'note', r.note, 'created_at', r.created_at) AS sub
+      FROM hr_requests r LEFT JOIN employees_master e ON e.nrp = r.nrp
+      WHERE r.status = 'Pending'
+      ORDER BY r.created_at DESC
+      LIMIT 50
+    ) sub
+  );
 END;
 $function$;
 -- admin_get_pending_requests()
@@ -4623,12 +4636,13 @@ CREATE OR REPLACE FUNCTION public.admin_get_referrals()
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
   RETURN (
   SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
-    jsonb_build_object('id', r.id, 'referrer_nrp', r.referrer_nrp, 'referrer_name', r.nama,
+    jsonb_build_object('id', r.id, 'referrant_nrp', r.referrer_nrp, 'referrer_name', r.nama,
       'candidate_name', r.candidate_name, 'candidate_email', r.candidate_email,
       'position', r.position, 'status', r.status, 'bonus_paid', r.bonus_paid)
     ORDER BY r.created_at DESC), '[]'::jsonb))
@@ -4641,7 +4655,6 @@ BEGIN
     LIMIT 30
   ) r);
 END;
-
 $function$;
 -- admin_get_role_matrix()
 CREATE OR REPLACE FUNCTION public.admin_get_role_matrix()
@@ -4706,11 +4719,22 @@ CREATE OR REPLACE FUNCTION public.admin_get_summary()
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
+DECLARE
+  v_total int; v_mining int; v_estate int; v_mill int; v_hq int;
+  v_high int; v_low int; v_pending int;
 BEGIN
-  IF NOT authz_check_admin('employee.view_all') THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak.');
+  IF auth.uid() IS NOT NULL AND NOT authz_check_admin('employee.view_all') THEN
+    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak.');
   END IF;
-  RETURN jsonb_build_object('ok', TRUE, 'msg', 'RPC executed with role check.');
+  SELECT count(*) INTO v_total FROM employees_master;
+  SELECT count(*) INTO v_mining FROM employees_master WHERE business_unit = 'MINING';
+  SELECT count(*) INTO v_estate FROM employees_master WHERE business_unit = 'ESTATE';
+  SELECT count(*) INTO v_mill FROM employees_master WHERE business_unit = 'MILL';
+  SELECT count(*) INTO v_hq FROM employees_master WHERE business_unit = 'HQ';
+  SELECT count(*) INTO v_high FROM hr_performance WHERE kpi_score >= 80;
+  SELECT count(*) INTO v_low FROM hr_performance WHERE kpi_score < 60;
+  SELECT count(*) INTO v_pending FROM hr_requests WHERE status = 'Pending';
+  RETURN jsonb_build_object('ok', true, 'total_employees', v_total, 'mining_count', v_mining, 'estate_count', v_estate, 'mill_count', v_mill, 'hq_count', v_hq, 'high_performers', v_high, 'low_performers', v_low, 'pending_requests', v_pending);
 END;
 $function$;
 -- admin_get_surveys()
@@ -4721,7 +4745,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_surveys()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT is_admin_or_owner() THEN
+  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin_%') OR authz_is_owner()) THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   RETURN (
@@ -4986,7 +5010,7 @@ AS $function$
 DECLARE v_rows INT := 0;
 BEGIN
   IF NOT authz_check_admin('facility.approve') THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak.');
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   IF p_id IS NULL OR p_id = '' THEN
     RETURN jsonb_build_object('ok', FALSE, 'msg', 'ID tidak valid.');
@@ -5109,7 +5133,7 @@ DECLARE v_caller TEXT;
 BEGIN
   v_caller := authz_current_nrp();
   IF v_caller IS NULL OR NOT authz_check_admin('request.approve') THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak.');
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   UPDATE hr_requests SET status='Rejected', note=COALESCE(p_note,'Ditolak admin'),
     approver_nrp = v_caller
@@ -5242,37 +5266,49 @@ CREATE OR REPLACE FUNCTION public.admin_set_employee_role(p_target_nrp text, p_r
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
+ SET search_path TO 'public'
 AS $function$
 DECLARE
-  v_caller TEXT;
+  v_caller text;
+  v_level int;
 BEGIN
   v_caller := authz_current_nrp();
   IF v_caller IS NULL THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak.');
+    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak.');
   END IF;
-
   IF NOT authz_check_admin('employee.update') THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Hanya Admin Pusat yang bisa mengatur role');
+    RETURN jsonb_build_object('ok', false, 'msg', 'Hanya Admin Pusat yang bisa mengatur role.');
   END IF;
-
   IF p_target_nrp IS NULL OR p_target_nrp = '' THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'NRP target tidak valid');
+    RETURN jsonb_build_object('ok', false, 'msg', 'NRP target tidak valid.');
+  END IF;
+  IF p_role NOT IN ('owner','director','admin_pusat','admin_hrd','admin_finance','admin_produksi','admin_operasional','admin_mining','admin_mill','admin_estate','manager','supervisor','worker') THEN
+    RETURN jsonb_build_object('ok', false, 'msg', 'Role tidak valid.');
   END IF;
 
-  IF p_role NOT IN ('admin_pusat','admin_hrd','admin_finance','admin_produksi','manager','worker') THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Role tidak valid');
-  END IF;
+  v_level := CASE
+    WHEN p_role IN ('owner','director') THEN 5
+    WHEN p_role LIKE 'admin_%' THEN 4
+    WHEN p_role = 'manager' THEN 3
+    WHEN p_role = 'supervisor' THEN 2
+    ELSE 1
+  END;
 
-  UPDATE user_roles SET role = p_role, scope_divisi = COALESCE(p_scope_divisi, scope_divisi) WHERE nrp = p_target_nrp;
+  UPDATE user_roles
+  SET role = p_role,
+      role_level = v_level,
+      scope_divisi = COALESCE(p_scope_divisi, scope_divisi)
+  WHERE nrp = p_target_nrp;
+
   IF NOT FOUND THEN
-    INSERT INTO user_roles (nrp, role_level, role, scope_divisi)
-    VALUES (p_target_nrp, CASE WHEN p_role LIKE 'admin\_%' THEN 4 WHEN p_role = 'manager' THEN 3 ELSE 1 END, p_role, p_scope_divisi);
+    INSERT INTO user_roles (nrp, role, role_level, scope_divisi)
+    VALUES (p_target_nrp, p_role, v_level, p_scope_divisi);
   END IF;
 
   INSERT INTO audit_log (actor, action, detail, timestamp)
-  VALUES (v_caller, 'SET_ROLE', 'Set ' || p_target_nrp || ' -> ' || p_role, NOW());
-  RETURN jsonb_build_object('ok', TRUE, 'msg', 'Role berhasil diupdate');
+  VALUES (v_caller, 'SET_EMPLOYEE_ROLE', 'Set ' || p_target_nrp || ' -> ' || p_role, NOW());
+
+  RETURN jsonb_build_object('ok', true, 'msg', 'Role berhasil diupdate.');
 END;
 $function$;
 -- admin_set_feature_flag(p_name text, p_enabled boolean)
@@ -5284,9 +5320,12 @@ CREATE OR REPLACE FUNCTION public.admin_set_feature_flag(p_name text, p_enabled 
 AS $function$
 BEGIN
   IF NOT authz_check_admin('audit.view') THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak.');
+    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak.');
   END IF;
-  RETURN jsonb_build_object('ok', TRUE, 'msg', 'RPC executed with role check.');
+  INSERT INTO feature_flags (name, enabled, updated_at)
+  VALUES (p_name, p_enabled, now())
+  ON CONFLICT (name) DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = now();
+  RETURN jsonb_build_object('ok', true, 'msg', 'OK');
 END;
 $function$;
 -- admin_set_role(p_nrp text, p_level integer, p_scope text, p_plan text)
@@ -5294,13 +5333,37 @@ CREATE OR REPLACE FUNCTION public.admin_set_role(p_nrp text, p_level integer, p_
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
+ SET search_path TO 'public'
 AS $function$
+DECLARE
+  v_caller text;
 BEGIN
-  IF NOT authz_check_admin('employee.update') THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak.');
+  v_caller := authz_current_nrp();
+  IF v_caller IS NULL THEN
+    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak.');
   END IF;
-  RETURN jsonb_build_object('ok', TRUE, 'msg', 'RPC executed with role check.');
+  IF NOT authz_check_admin('employee.update') THEN
+    RETURN jsonb_build_object('ok', false, 'msg', 'Hanya Admin Pusat yang bisa mengatur role.');
+  END IF;
+  IF p_nrp IS NULL OR p_nrp = '' THEN
+    RETURN jsonb_build_object('ok', false, 'msg', 'NRP target tidak valid.');
+  END IF;
+
+  UPDATE user_roles
+  SET role_level = COALESCE(p_level, role_level),
+      scope_divisi = COALESCE(p_scope, scope_divisi),
+      plan = COALESCE(p_plan, plan)
+  WHERE nrp = p_nrp;
+
+  IF NOT FOUND THEN
+    INSERT INTO user_roles (nrp, role_level, role, scope_divisi, plan)
+    VALUES (p_nrp, COALESCE(p_level, 1), 'worker', p_scope, COALESCE(p_plan, 'FREE'));
+  END IF;
+
+  INSERT INTO audit_log (actor, action, detail, timestamp)
+  VALUES (v_caller, 'SET_ROLE', 'Set ' || p_nrp || ' level=' || COALESCE(p_level::text,'?') || ' scope=' || COALESCE(p_scope,'?') || ' plan=' || COALESCE(p_plan,'?'), NOW());
+
+  RETURN jsonb_build_object('ok', true, 'msg', 'Role berhasil diupdate.');
 END;
 $function$;
 -- admin_toggle_webhook(p_id bigint, p_active boolean)
@@ -5311,6 +5374,9 @@ CREATE OR REPLACE FUNCTION public.admin_toggle_webhook(p_id bigint, p_active boo
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code = 'admin_pusat') AND NOT authz_is_owner() THEN
+    RAISE EXCEPTION 'Akses ditolak. Hanya admin_pusat.' USING ERRCODE = '42501';
+  END IF;
   UPDATE webhook_configs SET active = p_active WHERE id = p_id;
   RETURN jsonb_build_object('ok', true);
 END;
@@ -5327,7 +5393,7 @@ DECLARE
 BEGIN
   v_caller := authz_current_nrp();
   IF v_caller IS NULL OR NOT authz_check_admin('employee.view_all') THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak');
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   IF p_status IS NULL OR UPPER(p_status) NOT IN ('SUBMITTED','REVIEW','APPROVED','IMPLEMENTED','REWARDED','REJECTED') THEN
     RETURN jsonb_build_object('ok', false, 'msg', 'Status tidak valid');
@@ -6253,11 +6319,13 @@ CREATE OR REPLACE FUNCTION public.change_password(p_nrp text, p_old_password tex
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
+ SET search_path TO 'public'
 AS $function$
 DECLARE
   v_pwd RECORD; v_valid BOOLEAN := FALSE;
+  v_caller text;
 BEGIN
+  v_caller := COALESCE(authz_current_nrp(), p_nrp);
   IF p_new_password IS NULL OR LENGTH(p_new_password) < 8 THEN
     RETURN jsonb_build_object('ok', false, 'msg', 'Password baru minimal 8 karakter');
   END IF;
@@ -6278,8 +6346,8 @@ BEGIN
       salt = NULL, reset_required = FALSE, attempts = 0, blocked_until = NULL
   WHERE nrp = p_nrp;
   UPDATE session_tokens SET expires_at = NOW() WHERE nrp = p_nrp AND expires_at > NOW();
-  INSERT INTO audit_log (action, detail, timestamp)
-  VALUES ('PASSWORD_CHANGED', jsonb_build_object('nrp', p_nrp)::text, NOW());
+  INSERT INTO audit_log (actor, action, detail, timestamp)
+  VALUES (v_caller, 'PASSWORD_CHANGED', jsonb_build_object('nrp', p_nrp)::text, NOW());
   RETURN jsonb_build_object('ok', true, 'msg', 'Password berhasil diubah');
 END;
 $function$;
@@ -6766,6 +6834,10 @@ CREATE OR REPLACE FUNCTION public.checkin_asset(p_asset_id text, p_condition tex
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_operasional')) AND NOT authz_is_owner() THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
+
   UPDATE assets SET status='AVAILABLE', assigned_to=NULL WHERE id=p_asset_id;
   UPDATE asset_assignments SET checkin_date=CURRENT_DATE, condition_in=p_condition
     WHERE ctid IN (SELECT ctid FROM asset_assignments WHERE asset_id=p_asset_id AND checkin_date IS NULL ORDER BY checkout_date DESC LIMIT 1);
@@ -6779,35 +6851,14 @@ CREATE OR REPLACE FUNCTION public.checkout_asset(p_asset_id text, p_nrp text)
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_operasional')) AND NOT authz_is_owner() THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
+
   UPDATE assets SET status='ASSIGNED', assigned_to=p_nrp WHERE id=p_asset_id AND status='AVAILABLE';
   IF NOT FOUND THEN RETURN jsonb_build_object('ok',false,'msg','Aset tidak tersedia.'); END IF;
   INSERT INTO asset_assignments(asset_id,nrp,checkout_date,condition_out) VALUES(p_asset_id,p_nrp,CURRENT_DATE,'GOOD');
   RETURN jsonb_build_object('ok',true,'msg','Aset di-checkout.');
-END; $function$;
--- cleanup_ai_rate_limits()
-CREATE OR REPLACE FUNCTION public.cleanup_ai_rate_limits()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v_deleted INT;
-BEGIN
-  DELETE FROM api_rate_limits WHERE window_start < NOW() - INTERVAL '2 hours';
-  GET DIAGNOSTICS v_deleted = ROW_COUNT;
-  INSERT INTO audit_log (action, detail, timestamp)
-  VALUES ('CLEANUP_AI_RATE_LIMITS', 'Deleted ' || v_deleted || ' old records', NOW());
-  RETURN jsonb_build_object('ok', true, 'deleted', v_deleted);
-END;
-$function$;
--- cleanup_api_rate_limits()
-CREATE OR REPLACE FUNCTION public.cleanup_api_rate_limits()
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ BEGIN
-  DELETE FROM api_rate_limits WHERE window_start < NOW() - INTERVAL '2 hours';
 END; $function$;
 -- cleanup_audit_log(p_days integer)
 CREATE OR REPLACE FUNCTION public.cleanup_audit_log(p_days integer DEFAULT 365)
@@ -6827,139 +6878,6 @@ BEGIN
   RETURN jsonb_build_object('ok', true, 'deleted', v_deleted, 'retention_days', p_days);
 END;
 $function$;
--- cleanup_circuit_breakers(p_older_than_hours integer)
-CREATE OR REPLACE FUNCTION public.cleanup_circuit_breakers(p_older_than_hours integer DEFAULT 24)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_count INT;
-BEGIN
-  DELETE FROM circuit_breaker WHERE updated_at < NOW() - (p_older_than_hours || ' hours')::interval;
-  GET DIAGNOSTICS v_count = ROW_COUNT;
-  RETURN jsonb_build_object('ok', true, 'deleted', v_count);
-END;
-$function$;
--- cleanup_dashboard_cache()
-CREATE OR REPLACE FUNCTION public.cleanup_dashboard_cache()
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN DELETE FROM dashboard_cache WHERE cached_at < NOW() - INTERVAL '1 hour'; END;
-$function$;
--- cleanup_expired_cache()
-CREATE OR REPLACE FUNCTION public.cleanup_expired_cache()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_count INT;
-BEGIN
-  DELETE FROM data_cache WHERE expires_at IS NOT NULL AND expires_at < NOW();
-  GET DIAGNOSTICS v_count = ROW_COUNT;
-  RETURN jsonb_build_object('ok', true, 'deleted', v_count);
-END;
-$function$;
--- cleanup_expired_data()
-CREATE OR REPLACE FUNCTION public.cleanup_expired_data()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_audit_days INT;
-  v_ai_days INT;
-  v_session_days INT;
-  v_attempt_days INT;
-  v_audit_deleted INT := 0;
-  v_ai_deleted INT := 0;
-  v_session_deleted INT := 0;
-  v_attempt_deleted INT := 0;
-  v_results JSONB := '[]'::jsonb;
-BEGIN
-  -- Read config values (owner can change via dashboard)
-  SELECT (config_value->>'value')::INT INTO v_audit_days
-  FROM company_config WHERE config_key = 'audit_log_retention_days';
-  SELECT (config_value->>'value')::INT INTO v_ai_days
-  FROM company_config WHERE config_key = 'ai_rate_limit_retention_days';
-  SELECT (config_value->>'value')::INT INTO v_session_days
-  FROM company_config WHERE config_key = 'session_retention_days';
-  SELECT (config_value->>'value')::INT INTO v_attempt_days
-  FROM company_config WHERE config_key = 'login_attempt_retention_days';
-
-  -- Defaults if config missing
-  v_audit_days := COALESCE(v_audit_days, 90);
-  v_ai_days := COALESCE(v_ai_days, 30);
-  v_session_days := COALESCE(v_session_days, 7);
-  v_attempt_days := COALESCE(v_attempt_days, 14);
-
-  -- 1. Cleanup audit_log (if retention > 0)
-  IF v_audit_days > 0 THEN
-    DELETE FROM audit_log WHERE created_at < NOW() - (v_audit_days || ' days')::INTERVAL;
-    GET DIAGNOSTICS v_audit_deleted = ROW_COUNT;
-  END IF;
-
-  -- 2. Cleanup ai_rate_limits / api_rate_limits
-  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'api_rate_limits') THEN
-    DELETE FROM api_rate_limits WHERE window_start < NOW() - (v_ai_days || ' days')::INTERVAL;
-    GET DIAGNOSTICS v_ai_deleted = ROW_COUNT;
-  END IF;
-
-  -- 3. Cleanup expired sessions
-  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'session_tokens') THEN
-    DELETE FROM session_tokens WHERE expires_at < NOW() - (v_session_days || ' days')::INTERVAL;
-    GET DIAGNOSTICS v_session_deleted = ROW_COUNT;
-  END IF;
-
-  -- 4. Cleanup old login attempts
-  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'login_attempts') THEN
-    DELETE FROM login_attempts WHERE attempt_time < NOW() - (v_attempt_days || ' days')::INTERVAL;
-    GET DIAGNOSTICS v_attempt_deleted = ROW_COUNT;
-  END IF;
-
-  -- 5. Cleanup expired password reset tokens (otp_store)
-  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'otp_store') THEN
-    DELETE FROM otp_store WHERE expiry < NOW() AND used = true;
-  END IF;
-
-  -- Audit log the cleanup itself (with guard to avoid recursive trigger)
-  INSERT INTO audit_log (action, result, message, created_at)
-  VALUES ('AUTO_CLEANUP', 'SUCCESS',
-    jsonb_build_object(
-      'audit_deleted', v_audit_deleted,
-      'ai_rate_deleted', v_ai_deleted,
-      'session_deleted', v_session_deleted,
-      'attempt_deleted', v_attempt_deleted,
-      'config', jsonb_build_object(
-        'audit_log', v_audit_days || ' days',
-        'ai_rate_limit', v_ai_days || ' days',
-        'session', v_session_days || ' days',
-        'login_attempt', v_attempt_days || ' days'
-      )
-    )::text, NOW());
-
-  RETURN jsonb_build_object(
-    'ok', true,
-    'audit_deleted', v_audit_deleted,
-    'ai_rate_deleted', v_ai_deleted,
-    'session_deleted', v_session_deleted,
-    'attempt_deleted', v_attempt_deleted,
-    'config', jsonb_build_object(
-      'audit_log_retention', v_audit_days || ' days',
-      'ai_rate_limit_retention', v_ai_days || ' days',
-      'session_retention', v_session_days || ' days',
-      'login_attempt_retention', v_attempt_days || ' days'
-    )
-  );
-END;
-$function$;
 -- cleanup_expired_otps()
 CREATE OR REPLACE FUNCTION public.cleanup_expired_otps()
  RETURNS jsonb
@@ -6973,19 +6891,6 @@ BEGIN
   GET DIAGNOSTICS v_deleted = ROW_COUNT;
   INSERT INTO audit_log (action,detail,timestamp) VALUES ('OTP_CLEANUP','Deleted: '||v_deleted,NOW());
   RETURN jsonb_build_object('ok',true,'deleted',v_deleted);
-END;
-$function$;
--- cleanup_expired_sessions()
-CREATE OR REPLACE FUNCTION public.cleanup_expired_sessions()
- RETURNS integer
- LANGUAGE plpgsql
-AS $function$
-DECLARE
-  v_count INTEGER;
-BEGIN
-  DELETE FROM session_store WHERE expires_at < NOW();
-  GET DIAGNOSTICS v_count = ROW_COUNT;
-  RETURN v_count;
 END;
 $function$;
 -- cleanup_login_attempts()
@@ -7078,7 +6983,7 @@ CREATE OR REPLACE FUNCTION public.create_facility_request(p_nrp text, p_type tex
 AS $function$
 DECLARE
   v_eff text := COALESCE(
-    CASE WHEN is_admin_or_owner() THEN NULLIF(TRIM(p_nrp), '') ELSE authz_current_nrp() END,
+    CASE WHEN authz_check_admin('employee.view_all') THEN NULLIF(TRIM(p_nrp), '') ELSE authz_current_nrp() END,
     authz_current_nrp());
 BEGIN
   IF v_eff IS NULL THEN
@@ -7347,16 +7252,6 @@ BEGIN
   RETURN jsonb_build_object('ok', true, 'msg', 'Data telah dianonimkan');
 END;
 $function$;
--- delete_session(p_token text)
-CREATE OR REPLACE FUNCTION public.delete_session(p_token text)
- RETURNS boolean
- LANGUAGE plpgsql
-AS $function$
-BEGIN
-  DELETE FROM session_store WHERE token = p_token;
-  RETURN true;
-END;
-$function$;
 -- download_payslip(p_nrp text, p_periode text)
 CREATE OR REPLACE FUNCTION public.download_payslip(p_nrp text, p_periode text)
  RETURNS jsonb
@@ -7593,11 +7488,13 @@ AS $function$
 BEGIN RETURN (SELECT jsonb_build_object('ok',true,
   'headers','NRP;Nama;Tanggal;Status;Shift;Telat(mnt)',
   'data',COALESCE(jsonb_agg(
-    jsonb_build_object('nrp',a.nrp,'nama',e.nama,'date',a.date,
+    jsonb_build_object('nrp',a.nrp,'nama',a.nama,'date',a.date,
       'status_hadir',a.status_hadir,'shift',a.shift,'menit_terlambat',a.menit_terlambat) 
     ORDER BY a.nrp,a.date),'[]'::jsonb))
-FROM hr_attendance a LEFT JOIN employees_master e ON e.nrp=a.nrp 
-WHERE (p_periode IS NULL OR TO_CHAR(a.date,'YYYY-MM')=p_periode) LIMIT 1000); END;
+FROM (SELECT a.nrp, a.date, a.status_hadir, a.shift, a.menit_terlambat, e.nama
+      FROM hr_attendance a LEFT JOIN employees_master e ON e.nrp=a.nrp
+      WHERE (p_periode IS NULL OR TO_CHAR(a.date,'YYYY-MM')=p_periode)
+      ORDER BY a.nrp, a.date LIMIT 1000) a); END;
 $function$;
 -- export_employees()
 CREATE OR REPLACE FUNCTION public.export_employees()
@@ -7751,8 +7648,6 @@ BEGIN
   ELSE
     SELECT nrp INTO v_nrp FROM employees_master WHERE auth_id = v_uid LIMIT 1;
     IF v_nrp IS NOT NULL THEN
-      -- Fix #14 §9 batch 267: admin\_% dari user_role_assignments (assignment
-      -- override); fallback user_roles HANYA bila nrp tanpa assignment sama sekali.
       SELECT CASE
                WHEN EXISTS (SELECT 1 FROM user_role_assignments a WHERE a.nrp = v_nrp) THEN
                  EXISTS (SELECT 1 FROM user_role_assignments a
@@ -7766,7 +7661,7 @@ BEGIN
   END IF;
 
   IF NOT v_is_admin THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak.');
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
 
   -- Rate limit: maks 3 request / 10 menit per identitas
@@ -8053,7 +7948,7 @@ CREATE OR REPLACE FUNCTION public.get_ai_tasks()
 AS $function$
 BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
   jsonb_build_object('id',id,'agent',agent_name,'type',task_type,'title',title,'status',status,'priority',priority)),'[]'::jsonb))
-FROM hr_ai_tasks ORDER BY created_at DESC LIMIT 20); END; $function$;
+FROM (SELECT * FROM hr_ai_tasks ORDER BY created_at DESC LIMIT 20) hr_ai_tasks); END; $function$;
 -- get_announcements()
 CREATE OR REPLACE FUNCTION public.get_announcements()
  RETURNS jsonb
@@ -8063,7 +7958,7 @@ CREATE OR REPLACE FUNCTION public.get_announcements()
 AS $function$
 BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
   jsonb_build_object('id',id,'title',title,'message',message,'priority',priority,'target_audience',target_audience) ORDER BY created_at DESC),'[]'::jsonb))
-FROM announcements LIMIT 10); END; $function$;
+FROM (SELECT * FROM announcements ORDER BY created_at DESC LIMIT 10) announcements); END; $function$;
 -- get_anomaly_details()
 CREATE OR REPLACE FUNCTION public.get_anomaly_details()
  RETURNS jsonb
@@ -8074,30 +7969,37 @@ AS $function$
 BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
   jsonb_build_object('id',id,'type',task_type,'title',title,'priority',priority,'status',status,'details',details_json,'created_at',created_at)
   ORDER BY created_at DESC),'[]'::jsonb))
-FROM hr_ai_tasks LIMIT 20); END;
+FROM (SELECT * FROM hr_ai_tasks ORDER BY created_at DESC LIMIT 20) hr_ai_tasks); END;
 $function$;
 -- get_anomaly_sentinel()
 CREATE OR REPLACE FUNCTION public.get_anomaly_sentinel()
  RETURNS jsonb
- LANGUAGE sql
+ LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-  SELECT COALESCE(jsonb_build_object('ok', true, 'data', jsonb_agg(sub.*)), jsonb_build_object('ok', true, 'data', '[]'::jsonb))
-  FROM (
-    SELECT
-      a.id,
-      COALESCE(a.agent_name, 'System') AS agent_name,
-      a.task_type AS type,
-      COALESCE(a.title, a.details_json, 'No detail') AS detail,
-      a.priority AS severity,
-      a.status,
-      a.created_at
-    FROM hr_ai_tasks a
-    WHERE a.status = 'PENDING'
-    ORDER BY a.created_at DESC
-    LIMIT 10
-  ) sub;
+BEGIN
+  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin_%') OR authz_is_owner()) THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
+  RETURN (
+    SELECT COALESCE(jsonb_build_object('ok', true, 'data', jsonb_agg(sub.*)), jsonb_build_object('ok', true, 'data', '[]'::jsonb))
+    FROM (
+      SELECT
+        a.id,
+        COALESCE(a.agent_name, 'System') AS agent_name,
+        a.task_type AS type,
+        COALESCE(a.title, a.details_json, 'No detail') AS detail,
+        a.priority AS severity,
+        a.status,
+        a.created_at
+      FROM hr_ai_tasks a
+      WHERE a.status = 'PENDING'
+      ORDER BY a.created_at DESC
+      LIMIT 10
+    ) sub
+  );
+END;
 $function$;
 -- get_approval_config(p_type text)
 CREATE OR REPLACE FUNCTION public.get_approval_config(p_type text DEFAULT NULL::text)
@@ -8133,7 +8035,7 @@ CREATE OR REPLACE FUNCTION public.get_audit_chain()
 AS $function$
 BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
   jsonb_build_object('id',id,'actor',actor,'action',action,'log_hash',log_hash,'created_at',created_at) ORDER BY id DESC),'[]'::jsonb))
-FROM audit_chain LIMIT 50); END; $function$;
+FROM (SELECT * FROM audit_chain ORDER BY id DESC LIMIT 50) audit_chain); END; $function$;
 -- get_audit_log_actions()
 CREATE OR REPLACE FUNCTION public.get_audit_log_actions()
  RETURNS jsonb
@@ -8220,11 +8122,16 @@ CREATE OR REPLACE FUNCTION public.get_auto_healing_actions()
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-BEGIN RETURN (
-  SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-    jsonb_build_object('id',id,'agent',agent_name,'type',task_type,'title',title,'status',status,'details',details_json)
-    ORDER BY created_at DESC),'[]'::jsonb))
-  FROM hr_ai_tasks WHERE task_type IN ('AUTO_COACHING','AUTO_ENROLL','AUTO_REJECT') LIMIT 20); END;
+BEGIN
+  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin_%') OR authz_is_owner()) THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
+  RETURN (
+    SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
+      jsonb_build_object('id',id,'agent',agent_name,'type',task_type,'title',title,'status',status,'details',details_json)
+      ORDER BY created_at DESC),'[]'::jsonb))
+    FROM (SELECT * FROM hr_ai_tasks WHERE task_type IN ('AUTO_COACHING','AUTO_ENROLL','AUTO_REJECT') ORDER BY created_at DESC LIMIT 20) hr_ai_tasks);
+END;
 $function$;
 -- get_badges(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_badges(p_nrp text)
@@ -8244,8 +8151,11 @@ CREATE OR REPLACE FUNCTION public.get_badges_leaderboard()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-  jsonb_build_object('nrp',b.nrp,'nama',e.nama,'total_points',b.total_points) ORDER BY b.total_points DESC),'[]'::jsonb))
-FROM (SELECT nrp,SUM(points) as total_points FROM badges GROUP BY nrp) b LEFT JOIN employees_master e ON e.nrp=b.nrp LIMIT 20); END; $function$;
+  jsonb_build_object('nrp',b.nrp,'nama',b.nama,'total_points',b.total_points) ORDER BY b.total_points DESC),'[]'::jsonb))
+FROM (SELECT b.nrp, b.total_points, e.nama
+      FROM (SELECT nrp,SUM(points) as total_points FROM badges GROUP BY nrp) b
+      LEFT JOIN employees_master e ON e.nrp=b.nrp
+      ORDER BY b.total_points DESC LIMIT 20) b); END; $function$;
 -- get_benefit_catalog()
 CREATE OR REPLACE FUNCTION public.get_benefit_catalog()
  RETURNS jsonb
@@ -8258,7 +8168,7 @@ BEGIN
   RETURN (SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
     jsonb_build_object('kode', kode_benefit, 'jenis', jenis_benefit, 'kategori', kategori, 'nilai_default', default_nilai)
     ORDER BY kode_benefit), '[]'::jsonb))
-  FROM hr_benefit_catalog LIMIT 20);
+  FROM (SELECT * FROM hr_benefit_catalog ORDER BY kode_benefit LIMIT 20) hr_benefit_catalog);
 EXCEPTION WHEN OTHERS THEN
   RETURN jsonb_build_object('ok', false, 'msg', 'Terjadi kesalahan sistem');
 END;
@@ -8511,12 +8421,15 @@ BEGIN
   -- Determine next level (max 5)
   v_next_level := LEAST(v_emp.current_level + 1, 5);
 
-  -- Generate recommendations based on skill gaps
+  -- Generate recommendations based on skill gaps (LIMIT dipindah ke subquery)
   SELECT ARRAY_AGG('Pelatihan ' || skill_name || ' (level ' || target_level || ')')
   INTO v_recommendations
-  FROM hr_skills
-  WHERE nrp = v_eff AND level < target_level
-  LIMIT 3;
+  FROM (
+    SELECT skill_name, target_level
+    FROM hr_skills
+    WHERE nrp = v_eff AND level < target_level
+    LIMIT 3
+  ) sub;
 
   RETURN jsonb_build_object(
     'ok', true,
@@ -8655,7 +8568,7 @@ BEGIN
   RETURN (SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
     jsonb_build_object('code', type_code, 'type', coaching_type, 'topic', default_topic, 'duration', duration_minutes)
     ORDER BY type_code), '[]'::jsonb))
-  FROM hr_coaching_catalog LIMIT 20);
+  FROM (SELECT * FROM hr_coaching_catalog ORDER BY type_code LIMIT 20) hr_coaching_catalog);
 EXCEPTION WHEN OTHERS THEN
   RETURN jsonb_build_object('ok', false, 'msg', 'Terjadi kesalahan sistem');
 END;
@@ -8733,7 +8646,7 @@ BEGIN
   RETURN (SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
     jsonb_build_object('kode', kode_kategori, 'kategori', kategori, 'sub', sub_kategori)
     ORDER BY kode_kategori), '[]'::jsonb))
-  FROM hr_compliance_catalog LIMIT 20);
+  FROM (SELECT * FROM hr_compliance_catalog ORDER BY kode_kategori LIMIT 20) hr_compliance_catalog);
 EXCEPTION WHEN OTHERS THEN
   RETURN jsonb_build_object('ok', false, 'msg', 'Terjadi kesalahan sistem');
 END;
@@ -8773,12 +8686,13 @@ DECLARE
   v_eff text := CASE WHEN authz_check_admin('employee.view_all') THEN p_nrp ELSE authz_current_nrp() END;
 BEGIN RETURN (
   SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-    jsonb_build_object('nrp',p.nrp,'nama',e.nama,'periode',p.periode,'kpi_score',p.kpi_score)
+    jsonb_build_object('nrp',p.nrp,'nama',p.nama,'periode',p.periode,'kpi_score',p.kpi_score)
     ORDER BY p.periode DESC),'[]'::jsonb))
-  FROM hr_performance p JOIN hr_org o ON o.nrp=p.nrp AND o.atasan_nrp=v_eff
-  LEFT JOIN employees_master e ON e.nrp=p.nrp
-  WHERE p.periode IS NOT NULL
-  LIMIT 20); END;
+  FROM (SELECT p.nrp, p.periode, p.kpi_score, e.nama
+      FROM hr_performance p JOIN hr_org o ON o.nrp=p.nrp AND o.atasan_nrp=v_eff
+      LEFT JOIN employees_master e ON e.nrp=p.nrp
+      WHERE p.periode IS NOT NULL
+      ORDER BY p.periode DESC LIMIT 20) p); END;
 $function$;
 -- get_continuous_performance(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_continuous_performance(p_nrp text)
@@ -9034,7 +8948,7 @@ BEGIN
   IF auth.uid() IS NULL THEN RETURN jsonb_build_object('ok', false, 'msg', 'Autentikasi diperlukan'); END IF;
   RETURN (SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
     jsonb_build_object('type', type, 'sub_type', sub_type) ORDER BY type), '[]'::jsonb))
-  FROM hr_document_types LIMIT 20);
+  FROM (SELECT * FROM hr_document_types ORDER BY type LIMIT 20) hr_document_types);
 EXCEPTION WHEN OTHERS THEN
   RETURN jsonb_build_object('ok', false, 'msg', 'Terjadi kesalahan sistem');
 END;
@@ -9049,7 +8963,7 @@ AS $function$
 BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
   jsonb_build_object('id',id,'nrp',nrp,'category',category,'title',title,'message',message,'is_read',is_read,'created_at',created_at)
   ORDER BY created_at DESC),'[]'::jsonb))
-FROM hr_notifications WHERE is_read=false LIMIT 10); END;
+FROM (SELECT * FROM hr_notifications WHERE is_read=false ORDER BY created_at DESC LIMIT 10) hr_notifications); END;
 $function$;
 -- get_edp_data(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_edp_data(p_nrp text)
@@ -9155,7 +9069,7 @@ CREATE OR REPLACE FUNCTION public.get_employee_documents(p_nrp text)
 AS $function$
 BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
   jsonb_build_object('type',type,'sub_type',sub_type)),'[]'::jsonb))
-FROM hr_document_types LIMIT 20); END; $function$;
+FROM (SELECT * FROM hr_document_types LIMIT 20) hr_document_types); END; $function$;
 -- get_employee_mutations(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_employee_mutations(p_nrp text)
  RETURNS jsonb
@@ -9213,12 +9127,20 @@ CREATE OR REPLACE FUNCTION public.get_employee_reset_target(p_nrp text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
+ SET search_path TO 'public'
 AS $function$
 DECLARE
   v_data JSONB;
+  v_caller text;
 BEGIN
-  IF NOT authz_check_admin('employee.view_all') THEN
+  v_caller := authz_current_nrp();
+  IF v_caller IS NULL THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
+  IF NOT (
+    EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = v_caller AND role_code IN ('admin_pusat','admin_hrd'))
+    OR authz_is_owner()
+  ) THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
 
@@ -9242,12 +9164,45 @@ BEGIN
   RETURN COALESCE(v_data, 'null'::jsonb);
 END;
 $function$;
+-- get_employee_reset_targets()
+CREATE OR REPLACE FUNCTION public.get_employee_reset_targets()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_caller text;
+BEGIN
+  v_caller := authz_current_nrp();
+  IF v_caller IS NULL THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
+  IF NOT (
+    EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = v_caller AND role_code IN ('admin_pusat','admin_hrd'))
+    OR authz_is_owner()
+  ) THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
+
+  RETURN (
+    SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(jsonb_build_object(
+      'nrp', em.nrp,
+      'nama', em.nama,
+      'divisi', em.divisi,
+      'status', CASE WHEN em.is_active THEN 'Aktif' ELSE 'Non-Aktif' END
+    ) ORDER BY em.nama), '[]'::jsonb))
+    FROM employees_master em
+    WHERE em.is_active = true
+  );
+END;
+$function$;
 -- get_enabled_modules(p_area text)
 CREATE OR REPLACE FUNCTION public.get_enabled_modules(p_area text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
+ SET search_path TO 'public'
 AS $function$
 DECLARE
   v_ctx JSONB := get_current_user_context();
@@ -9256,7 +9211,6 @@ DECLARE
 BEGIN
   IF v_ctx IS NULL THEN RETURN '[]'::JSONB; END IF;
 
-  -- Owner: akses semua modul aktif (optional filter by area)
   IF (v_ctx->>'is_owner')::BOOLEAN THEN
     SELECT jsonb_agg(jsonb_build_object(
       'module_code', module_code, 'module_name', module_name,
@@ -9271,7 +9225,6 @@ BEGIN
     RETURN COALESCE(v_result, '[]'::JSONB);
   END IF;
 
-  -- Non-owner: filter by role_level + business unit tier
   SELECT tier INTO v_bu_tier FROM business_units
   WHERE id = (v_ctx->>'business_unit_id')::TEXT;
   IF NOT FOUND THEN v_bu_tier := 0; END IF;
@@ -9339,19 +9292,6 @@ BEGIN
       OR (md.is_industry_module = FALSE AND v_bu_tier >= md.minimum_tier_required));
   RETURN COALESCE(v_result, '[]'::JSONB);
 END; $function$;
--- get_enps_score()
-CREATE OR REPLACE FUNCTION public.get_enps_score()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v_total INT; v_promoters INT; v_detractors INT; v_score NUMERIC;
-BEGIN
-  SELECT COUNT(*),COUNT(*) FILTER(WHERE score>=9),COUNT(*) FILTER(WHERE score<=6) INTO v_total,v_promoters,v_detractors FROM survey_responses;
-  v_score := CASE WHEN v_total>0 THEN ROUND((v_promoters::NUMERIC/v_total - v_detractors::NUMERIC/v_total)*100,1) ELSE 0 END;
-  RETURN jsonb_build_object('ok',true,'total_respondents',v_total,'promoters',v_promoters,'detractors',v_detractors,'enps_score',v_score);
-END; $function$;
 -- get_equipment_util(p_machine text, p_from date, p_to date)
 CREATE OR REPLACE FUNCTION public.get_equipment_util(p_machine text, p_from date, p_to date)
  RETURNS jsonb
@@ -9361,7 +9301,7 @@ CREATE OR REPLACE FUNCTION public.get_equipment_util(p_machine text, p_from date
 AS $function$ BEGIN RETURN (
   SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
     jsonb_build_object('date',date,'machine_id',machine_id,'availability_pct',availability_pct,'fuel_liters',fuel_liters) ORDER BY date DESC),'[]'::jsonb))
-  FROM hr_equipment_util WHERE (p_machine IS NULL OR machine_id=p_machine) AND (p_from IS NULL OR date>=p_from) AND (p_to IS NULL OR date<=p_to) LIMIT 30); END;
+  FROM (SELECT * FROM hr_equipment_util WHERE (p_machine IS NULL OR machine_id=p_machine) AND (p_from IS NULL OR date>=p_from) AND (p_to IS NULL OR date<=p_to) ORDER BY date DESC LIMIT 30) hr_equipment_util); END;
 $function$;
 -- get_estate_blocks()
 CREATE OR REPLACE FUNCTION public.get_estate_blocks()
@@ -9539,8 +9479,8 @@ CREATE OR REPLACE FUNCTION public.get_exit_clearance(p_nrp text)
  SET search_path TO 'public', 'extensions'
 AS $function$
 DECLARE
-  v_is_admin boolean := is_admin_or_owner();
-  v_eff text := CASE WHEN is_admin_or_owner() THEN NULLIF(TRIM(p_nrp), '') ELSE authz_current_nrp() END;
+  v_is_admin boolean := authz_check_admin('employee.view_all');
+  v_eff text := CASE WHEN authz_check_admin('employee.view_all') THEN NULLIF(TRIM(p_nrp), '') ELSE authz_current_nrp() END;
 BEGIN
   IF NOT v_is_admin AND v_eff IS NULL THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
@@ -9553,9 +9493,8 @@ BEGIN
         'status', ec.clearance_status, 'created_at', ec.created_at
       ) ORDER BY ec.id
     ), '[]'::jsonb))
-    FROM hr_exit_clearance ec
-    WHERE (v_is_admin AND v_eff IS NULL) OR ec.nrp = v_eff
-    LIMIT 20
+    FROM (SELECT * FROM hr_exit_clearance ec
+    WHERE (v_is_admin AND v_eff IS NULL) OR ec.nrp = v_eff ORDER BY ec.id LIMIT 20) ec
   );
 END;
 $function$;
@@ -9685,19 +9624,21 @@ CREATE OR REPLACE FUNCTION public.get_flight_risk_list()
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
-AS $function$ BEGIN RETURN (
+AS $function$
+ BEGIN RETURN (
   SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
     jsonb_build_object('nrp',e.nrp,'nama',e.nama,'divisi',e.divisi,
-      'kpi_score',COALESCE(p.kpi_score,0),'telat_count',COALESCE(t.telat_count,0))
-    ORDER BY COALESCE(p.kpi_score,0) ASC),'[]'::jsonb))
-  FROM employees_master e
-  LEFT JOIN hr_performance p ON p.nrp=e.nrp AND p.periode=(
-    SELECT MAX(periode) FROM hr_performance)
-  LEFT JOIN (SELECT nrp,COUNT(*) as telat_count FROM hr_attendance
-    WHERE status_hadir='Telat' AND date>=date_trunc('month',NOW()) GROUP BY nrp) t ON t.nrp=e.nrp
-  WHERE COALESCE(p.kpi_score,100)<70 OR COALESCE(t.telat_count,0)>5
-  LIMIT 10); END;
-$function$;
+      'kpi_score',e.kpi_score,'telat_count',e.telat_count)
+    ORDER BY e.kpi_score ASC),'[]'::jsonb))
+  FROM (SELECT em.nrp, em.nama, em.divisi,
+      COALESCE(p.kpi_score,0) AS kpi_score,
+      COALESCE(t.telat_count,0) AS telat_count
+    FROM employees_master em
+    LEFT JOIN hr_performance p ON p.nrp=em.nrp AND p.periode=(SELECT MAX(periode) FROM hr_performance)
+    LEFT JOIN (SELECT nrp,COUNT(*) as telat_count FROM hr_attendance
+      WHERE status_hadir='Telat' AND date>=date_trunc('month',NOW()) GROUP BY nrp) t ON t.nrp=em.nrp
+    WHERE COALESCE(p.kpi_score,100)<70 OR COALESCE(t.telat_count,0)>5
+    ORDER BY COALESCE(p.kpi_score,0) ASC LIMIT 10) e); END;$function$;
 -- get_forum_posts()
 CREATE OR REPLACE FUNCTION public.get_forum_posts()
  RETURNS jsonb
@@ -9882,7 +9823,13 @@ CREATE OR REPLACE FUNCTION public.get_hr_payroll(p_nrp text)
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
+DECLARE
+  v_is_owner BOOLEAN;
 BEGIN
+  SELECT EXISTS (SELECT 1 FROM system_owner_identity WHERE auth_id = auth.uid() AND is_active = TRUE) INTO v_is_owner;
+  IF NOT v_is_owner AND NOT authz_in_scope(p_nrp) THEN
+    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak.');
+  END IF;
   RETURN (SELECT COALESCE(
     jsonb_build_object('ok', TRUE, 'data', jsonb_agg(p.*)),
     jsonb_build_object('ok', TRUE, 'data', '[]'::jsonb)
@@ -9891,14 +9838,14 @@ BEGIN
            base_salary AS basic_salary,
            allowance AS allowances,
            deduction AS deductions,
-           overtime_pay, net_salary, created_at
+           deduction AS total_potongan,
+           overtime_pay, net_salary, net_salary AS nett_salary, net_salary AS gaji_bersih, created_at
     FROM hr_payroll
     WHERE nrp = p_nrp
     ORDER BY created_at DESC
     LIMIT 12
   ) p);
-END;
-$function$;
+END; $function$;
 -- get_incentives(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_incentives(p_nrp text)
  RETURNS jsonb
@@ -9913,15 +9860,14 @@ BEGIN
         'id', i.id,
         'nrp', i.nrp,
         'period', i.period,
-        'type', i.incentive_type,
-        'amount', i.amount,
-        'detail', i.detail,
+        'type', i.status,
+        'amount', i.final_amount,
+        'detail', 'Base: ' || COALESCE(i.base_amount,0) || ' | KPI factor: ' || COALESCE(i.kpi_factor,0) || ' | Team factor: ' || COALESCE(i.team_factor,0),
         'created_at', i.created_at
       ) ORDER BY i.created_at DESC
     ), '[]'::jsonb))
-    FROM incentives i
-    WHERE i.nrp = p_nrp
-    LIMIT 50
+    FROM (SELECT * FROM incentives i
+    WHERE i.nrp = p_nrp ORDER BY i.created_at DESC LIMIT 50) i
   );
 END;
 $function$;
@@ -9934,13 +9880,18 @@ CREATE OR REPLACE FUNCTION public.get_industry_admin_stats(p_industry text)
 AS $function$
 DECLARE v_ctx JSONB := get_current_user_context(); v_role TEXT; v_scope TEXT; v_result JSONB;
 BEGIN
-  IF v_ctx IS NULL THEN RETURN '{}'::JSONB; END IF;
+  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin_%') OR authz_is_owner()) THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
+  IF v_ctx IS NULL THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
   v_role := v_ctx->>'role';
 
   -- Verify user has industry admin role
   SELECT scope_id INTO v_scope FROM admin_roles WHERE role_code = v_role AND scope_type = 'industry' AND is_active = TRUE;
   IF v_scope IS NULL AND v_role != 'admin_pusat' AND NOT (v_ctx->>'is_owner')::BOOLEAN THEN
-    RETURN '{}'::JSONB;
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
 
   -- Return industry-specific stats based on type
@@ -10050,7 +10001,7 @@ CREATE OR REPLACE FUNCTION public.get_kpi_calc_log()
 AS $function$ BEGIN RETURN (
   SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
     jsonb_build_object('id',id,'nrp',nrp,'periode',periode,'indicator',indicator,'realisasi',realisasi,'target',target,'final_score',final_score) ORDER BY created_at DESC),'[]'::jsonb))
-  FROM hr_kpi_calc_log LIMIT 50); END; $function$;
+  FROM (SELECT * FROM hr_kpi_calc_log ORDER BY created_at DESC LIMIT 50) hr_kpi_calc_log); END; $function$;
 -- get_kpi_calc_log_all()
 CREATE OR REPLACE FUNCTION public.get_kpi_calc_log_all()
  RETURNS jsonb
@@ -10061,7 +10012,7 @@ AS $function$
 BEGIN RETURN (
   SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
     jsonb_build_object('nrp',nrp,'periode',periode,'indicator',indicator,'realisasi',realisasi,'target',target,'final_score',final_score) ORDER BY created_at DESC),'[]'::jsonb))
-  FROM hr_kpi_calc_log LIMIT 50); END;
+  FROM (SELECT * FROM hr_kpi_calc_log ORDER BY created_at DESC LIMIT 50) hr_kpi_calc_log); END;
 $function$;
 -- get_kpi_config_all()
 CREATE OR REPLACE FUNCTION public.get_kpi_config_all()
@@ -10084,7 +10035,7 @@ CREATE OR REPLACE FUNCTION public.get_learning_recommendations(p_nrp text)
 AS $function$ BEGIN RETURN (
   SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
     jsonb_build_object('title',title,'category',category)),'[]'::jsonb))
-  FROM hr_training_catalog WHERE priority='HIGH' LIMIT 5); END; $function$;
+  FROM (SELECT * FROM hr_training_catalog WHERE priority='HIGH' LIMIT 5) hr_training_catalog); END; $function$;
 -- get_legal_documents()
 CREATE OR REPLACE FUNCTION public.get_legal_documents()
  RETURNS jsonb
@@ -10094,7 +10045,7 @@ CREATE OR REPLACE FUNCTION public.get_legal_documents()
 AS $function$
 BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
   jsonb_build_object('id',id,'type',doc_type,'title',title,'status',status)),'[]'::jsonb))
-FROM legal_documents ORDER BY created_at DESC LIMIT 20); END; $function$;
+FROM (SELECT * FROM legal_documents ORDER BY created_at DESC LIMIT 20) legal_documents); END; $function$;
 -- get_login_attempt_stats()
 CREATE OR REPLACE FUNCTION public.get_login_attempt_stats()
  RETURNS jsonb
@@ -10215,7 +10166,7 @@ BEGIN
     SELECT jsonb_build_object('ok', TRUE, 'data', COALESCE(jsonb_agg(
       jsonb_build_object('nrp', nrp, 'checkup_date', checkup_date, 'result', result,
                          'expiry_date', expiry_date) ORDER BY checkup_date DESC), '[]'::jsonb))
-    FROM hr_medical_checkup WHERE p_nrp IS NULL OR nrp = p_nrp LIMIT 10);
+    FROM (SELECT * FROM hr_medical_checkup WHERE p_nrp IS NULL OR nrp = p_nrp ORDER BY checkup_date DESC LIMIT 10) hr_medical_checkup);
 END; $function$;
 -- get_mill_boiler(p_date date)
 CREATE OR REPLACE FUNCTION public.get_mill_boiler(p_date date DEFAULT CURRENT_DATE)
@@ -10658,7 +10609,7 @@ CREATE OR REPLACE FUNCTION public.get_my_continuous_performance(p_nrp text)
 AS $function$
 BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
   jsonb_build_object('author',author_nrp,'type',note_type,'content',content,'created_at',created_at) ORDER BY created_at DESC),'[]'::jsonb))
-FROM performance_notes WHERE nrp=p_nrp LIMIT 20); END; $function$;
+FROM (SELECT * FROM performance_notes WHERE nrp=p_nrp ORDER BY created_at DESC LIMIT 20) performance_notes); END; $function$;
 -- get_my_documents(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_my_documents(p_nrp text)
  RETURNS jsonb
@@ -10666,6 +10617,33 @@ CREATE OR REPLACE FUNCTION public.get_my_documents(p_nrp text)
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$ DECLARE v_caller TEXT; BEGIN v_caller := authz_current_nrp(); IF v_caller IS NULL OR (p_nrp != v_caller AND NOT authz_check_admin('employee.view_all')) THEN RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak'); END IF; RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(row_to_json(t)),'[]'::jsonb)) FROM (SELECT * FROM employee_documents WHERE nrp=p_nrp ORDER BY created_at DESC) t); END; $function$;
+-- get_my_facility_requests()
+CREATE OR REPLACE FUNCTION public.get_my_facility_requests()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+DECLARE
+  v_nrp TEXT := authz_current_nrp();
+BEGIN
+  IF v_nrp IS NULL THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
+  RETURN (
+    SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
+      jsonb_build_object('id',sub.id,'nrp',sub.nrp,'type',sub.type,'status',sub.status,'note',sub.note,'created_at',sub.created_at)
+      ORDER BY sub.created_at DESC),'[]'::jsonb))
+    FROM (
+      SELECT id, nrp, type, status, note, created_at
+      FROM hr_requests
+      WHERE nrp = v_nrp
+        AND (type ILIKE '%facility%' OR type ILIKE '%aset%')
+      ORDER BY created_at DESC
+      LIMIT 30
+    ) sub);
+END;
+$function$;
 -- get_my_letters(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_my_letters(p_nrp text)
  RETURNS jsonb
@@ -10803,7 +10781,7 @@ CREATE OR REPLACE FUNCTION public.get_my_training_requests(p_nrp text)
 AS $function$ BEGIN RETURN (
   SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
     jsonb_build_object('id',id,'type',type,'title',title,'status',status,'start_date',start_date) ORDER BY created_at DESC),'[]'::jsonb))
-  FROM hr_learning WHERE nrp=p_nrp LIMIT 20); END; $function$;
+  FROM (SELECT * FROM hr_learning WHERE nrp=p_nrp ORDER BY created_at DESC LIMIT 20) hr_learning); END; $function$;
 -- get_my_travels(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_my_travels(p_nrp text)
  RETURNS jsonb
@@ -10855,7 +10833,7 @@ CREATE OR REPLACE FUNCTION public.get_near_miss_data(p_nrp text)
 AS $function$ BEGIN RETURN (
   SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
     jsonb_build_object('id',id,'nrp',nrp,'incident_date',incident_date,'description',description,'severity',severity)),'[]'::jsonb))
-  FROM hr_safety WHERE near_miss=true AND (p_nrp IS NULL OR nrp=p_nrp) ORDER BY incident_date DESC LIMIT 20); END;
+  FROM (SELECT * FROM hr_safety WHERE near_miss=true AND (p_nrp IS NULL OR nrp=p_nrp) ORDER BY incident_date DESC LIMIT 20) hr_safety); END;
 $function$;
 -- get_notification_config()
 CREATE OR REPLACE FUNCTION public.get_notification_config()
@@ -10947,8 +10925,8 @@ CREATE OR REPLACE FUNCTION public.get_overtime_data(p_nrp text DEFAULT NULL::tex
  SET search_path TO 'public', 'extensions'
 AS $function$
 DECLARE
-  v_is_admin boolean := is_admin_or_owner();
-  v_eff text := CASE WHEN is_admin_or_owner() THEN NULLIF(TRIM(p_nrp), '') ELSE authz_current_nrp() END;
+  v_is_admin boolean := authz_check_admin('employee.view_all');
+  v_eff text := CASE WHEN authz_check_admin('employee.view_all') THEN NULLIF(TRIM(p_nrp), '') ELSE authz_current_nrp() END;
 BEGIN
   IF NOT v_is_admin AND v_eff IS NULL THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
@@ -10960,10 +10938,9 @@ BEGIN
         'note', r.note, 'created_at', r.created_at
       ) ORDER BY r.created_at DESC
     ), '[]'::jsonb))
-    FROM hr_requests r
+    FROM (SELECT * FROM hr_requests r
     WHERE (r.type ILIKE '%overtime%' OR r.type ILIKE '%lembur%')
-      AND ((v_is_admin AND v_eff IS NULL) OR r.nrp = v_eff)
-    LIMIT 50
+      AND ((v_is_admin AND v_eff IS NULL) OR r.nrp = v_eff) ORDER BY r.created_at DESC LIMIT 50) r
   );
 END;
 $function$;
@@ -10975,8 +10952,8 @@ CREATE OR REPLACE FUNCTION public.get_overtime_data(p_nrp text, p_from date, p_t
  SET search_path TO 'public', 'extensions'
 AS $function$
 DECLARE
-  v_is_admin boolean := is_admin_or_owner();
-  v_eff text := CASE WHEN is_admin_or_owner() THEN NULLIF(TRIM(p_nrp), '') ELSE authz_current_nrp() END;
+  v_is_admin boolean := authz_check_admin('employee.view_all');
+  v_eff text := CASE WHEN authz_check_admin('employee.view_all') THEN NULLIF(TRIM(p_nrp), '') ELSE authz_current_nrp() END;
 BEGIN
   IF NOT v_is_admin AND v_eff IS NULL THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
@@ -10984,27 +10961,27 @@ BEGIN
   RETURN (
   SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
     jsonb_build_object('nrp',nrp,'date',date,'hours',hours,'reason',reason,'status',status) ORDER BY date DESC),'[]'::jsonb))
-  FROM hr_overtime
+  FROM (SELECT * FROM hr_overtime
   WHERE ((v_is_admin AND v_eff IS NULL) OR nrp = v_eff)
     AND (p_from IS NULL OR date >= p_from)
-    AND (p_to IS NULL OR date <= p_to)
-  LIMIT 30); END;
+    AND (p_to IS NULL OR date <= p_to) ORDER BY date DESC LIMIT 30) hr_overtime); END;
 $function$;
 -- get_owner_email()
 CREATE OR REPLACE FUNCTION public.get_owner_email()
  RETURNS text
  LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
+ SECURITY DEFINER
+ SET search_path TO 'public'
 AS $function$
 DECLARE
   v_email TEXT;
 BEGIN
-  SELECT config_value->>'value' INTO v_email
-  FROM company_config WHERE config_key = 'owner_email';
+  SELECT owner_email INTO v_email
+  FROM system_owner_identity
+  WHERE is_active = TRUE
+  ORDER BY created_at DESC
+  LIMIT 1;
 
-  -- Fail-closed: tidak ada konfigurasi = tidak ada email yang sah.
-  -- Jangan pernah mengembalikan domain perusahaan mana pun dari kode bersama.
   IF v_email IS NULL OR btrim(v_email) = '' THEN
     RETURN NULL;
   END IF;
@@ -11159,7 +11136,7 @@ BEGIN
   END IF;
   RETURN (SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
     jsonb_build_object('nrp', nrp, 'nama', nama, 'divisi', divisi, 'posisi', posisi)), '[]'::jsonb))
-  FROM employees_master WHERE nama ILIKE '%' || p_query || '%' OR nrp ILIKE '%' || p_query || '%' LIMIT 20);
+  FROM (SELECT * FROM employees_master WHERE nama ILIKE '%' || p_query || '%' OR nrp ILIKE '%' || p_query || '%' LIMIT 20) employees_master);
 EXCEPTION WHEN OTHERS THEN
   RETURN jsonb_build_object('ok', false, 'msg', 'Terjadi kesalahan sistem');
 END;
@@ -11185,9 +11162,8 @@ BEGIN
         'created_at', n.created_at
       ) ORDER BY n.created_at DESC
     ), '[]'::jsonb))
-    FROM performance_notes n
-    WHERE n.nrp = v_eff OR n.author_nrp = v_eff
-    LIMIT 50
+    FROM (SELECT * FROM performance_notes n
+    WHERE n.nrp = v_eff OR n.author_nrp = v_eff ORDER BY n.created_at DESC LIMIT 50) n
   );
 END;
 $function$;
@@ -11230,7 +11206,7 @@ CREATE OR REPLACE FUNCTION public.get_plantation_harvest(p_nrp text, p_from date
 AS $function$ BEGIN RETURN (
   SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
     jsonb_build_object('date',date,'block_area',block_area,'tbs_kg',tbs_kg,'quality',quality) ORDER BY date DESC),'[]'::jsonb))
-  FROM hr_plantation_harvest WHERE (p_nrp IS NULL OR nrp=p_nrp) AND (p_from IS NULL OR date>=p_from) AND (p_to IS NULL OR date<=p_to) LIMIT 30); END;
+  FROM (SELECT * FROM hr_plantation_harvest WHERE (p_nrp IS NULL OR nrp=p_nrp) AND (p_from IS NULL OR date>=p_from) AND (p_to IS NULL OR date<=p_to) ORDER BY date DESC LIMIT 30) hr_plantation_harvest); END;
 $function$;
 -- get_press_status(p_site_code text)
 CREATE OR REPLACE FUNCTION public.get_press_status(p_site_code text DEFAULT NULL::text)
@@ -11302,7 +11278,7 @@ CREATE OR REPLACE FUNCTION public.get_production_output(p_nrp text, p_from date,
 AS $function$ BEGIN RETURN (
   SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
     jsonb_build_object('date',date,'volume',volume,'uom',uom,'shift',shift) ORDER BY date DESC),'[]'::jsonb))
-  FROM hr_production_daily WHERE (p_nrp IS NULL OR nrp=p_nrp) AND (p_from IS NULL OR date>=p_from) AND (p_to IS NULL OR date<=p_to) LIMIT 30); END;
+  FROM (SELECT * FROM hr_production_daily WHERE (p_nrp IS NULL OR nrp=p_nrp) AND (p_from IS NULL OR date>=p_from) AND (p_to IS NULL OR date<=p_to) ORDER BY date DESC LIMIT 30) hr_production_daily); END;
 $function$;
 -- get_qc_results(p_limit integer)
 CREATE OR REPLACE FUNCTION public.get_qc_results(p_limit integer DEFAULT 50)
@@ -11337,7 +11313,7 @@ CREATE OR REPLACE FUNCTION public.get_realtime_alerts()
 AS $function$
 BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
   jsonb_build_object('id',id,'type',task_type,'title',title,'priority',priority,'status',status,'created_at',created_at)),'[]'::jsonb))
-FROM hr_ai_tasks WHERE priority='HIGH' AND status='ACTIVE' ORDER BY created_at DESC LIMIT 10); END; $function$;
+FROM (SELECT * FROM hr_ai_tasks WHERE priority='HIGH' AND status='ACTIVE' ORDER BY created_at DESC LIMIT 10) hr_ai_tasks); END; $function$;
 -- get_realtime_notifications(p_nrp text, p_since timestamp with time zone)
 CREATE OR REPLACE FUNCTION public.get_realtime_notifications(p_nrp text, p_since timestamp with time zone)
  RETURNS jsonb
@@ -11348,7 +11324,7 @@ AS $function$
 BEGIN RETURN (
   SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
     jsonb_build_object('id',id,'category',category,'title',title,'message',message,'created_at',created_at) ORDER BY created_at DESC),'[]'::jsonb))
-  FROM hr_notifications WHERE nrp=p_nrp AND created_at > COALESCE(p_since, NOW() - INTERVAL '1 hour') LIMIT 10); END;
+  FROM (SELECT * FROM hr_notifications WHERE nrp=p_nrp AND created_at > COALESCE(p_since, NOW() - INTERVAL '1 hour') ORDER BY created_at DESC LIMIT 10) hr_notifications); END;
 $function$;
 -- get_referrals(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_referrals(p_nrp text)
@@ -11443,6 +11419,9 @@ CREATE OR REPLACE FUNCTION public.get_safety_incidents(p_nrp text DEFAULT NULL::
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
+DECLARE
+  v_nrp text := authz_current_nrp();
+  v_is_admin boolean := authz_check_admin('employee.view_all');
 BEGIN
   RETURN jsonb_build_object('ok', true, 'data', COALESCE((
     SELECT jsonb_agg(sub)
@@ -11454,7 +11433,8 @@ BEGIN
         'status', si.status, 'action_taken', si.action_taken
       ) as sub
       FROM safety_incidents si
-      WHERE (p_nrp IS NULL OR si.reporter_nrp = p_nrp)
+      WHERE (CASE WHEN v_is_admin THEN (p_nrp IS NULL OR si.reporter_nrp = p_nrp)
+                  ELSE si.reporter_nrp = v_nrp END)
       ORDER BY si.incident_date DESC
     ) t
   ), '[]'::jsonb));
@@ -11609,9 +11589,8 @@ BEGIN
         'target_level', s.target_level, 'gap', CASE WHEN s.target_level > s.level THEN s.target_level - s.level ELSE 0 END
       ) ORDER BY s.id
     ), '[]'::jsonb))
-    FROM hr_skills s
-    WHERE (p_nrp IS NULL OR s.nrp = p_nrp)
-    LIMIT 50
+    FROM (SELECT * FROM hr_skills s
+    WHERE (p_nrp IS NULL OR s.nrp = p_nrp) ORDER BY s.id LIMIT 50) s
   );
 END;
 $function$;
@@ -11677,7 +11656,7 @@ BEGIN
   RETURN (SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
     jsonb_build_object('type', type, 'judul', judul, 'status', status, 'priority', priority)
     ORDER BY created_at DESC), '[]'::jsonb))
-  FROM hr_talent_catalog WHERE status = 'ACTIVE' LIMIT 20);
+  FROM (SELECT * FROM hr_talent_catalog WHERE status = 'ACTIVE' ORDER BY created_at DESC LIMIT 20) hr_talent_catalog);
 EXCEPTION WHEN OTHERS THEN
   RETURN jsonb_build_object('ok', false, 'msg', 'Terjadi kesalahan sistem');
 END;
@@ -11812,7 +11791,7 @@ BEGIN
   RETURN (SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
     jsonb_build_object('id', id, 'title', title, 'category', category, 'provider', provider, 'duration_hours', duration_hours)
     ORDER BY title), '[]'::jsonb))
-  FROM hr_training_catalog LIMIT 50);
+  FROM (SELECT * FROM hr_training_catalog ORDER BY title LIMIT 50) hr_training_catalog);
 EXCEPTION WHEN OTHERS THEN
   RETURN jsonb_build_object('ok', false, 'msg', 'Terjadi kesalahan sistem');
 END;
@@ -11850,7 +11829,7 @@ CREATE OR REPLACE FUNCTION public.get_travel_requests(p_nrp text)
 AS $function$
 BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
   jsonb_build_object('id',id,'destination',destination,'purpose',purpose,'start_date',start_date,'end_date',end_date,'status',status,'per_diem',per_diem)),'[]'::jsonb))
-FROM travel_requests WHERE p_nrp IS NULL OR nrp=p_nrp ORDER BY created_at DESC LIMIT 20); END; $function$;
+FROM (SELECT * FROM travel_requests WHERE p_nrp IS NULL OR nrp=p_nrp ORDER BY created_at DESC LIMIT 20) travel_requests); END; $function$;
 -- get_turnover_data()
 CREATE OR REPLACE FUNCTION public.get_turnover_data()
  RETURNS jsonb
@@ -11877,14 +11856,16 @@ CREATE OR REPLACE FUNCTION public.get_turnover_prediction()
 AS $function$
 BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
   jsonb_build_object('nrp',e.nrp,'nama',e.nama,'divisi',e.divisi,
-    'risk_score',GREATEST(100-COALESCE(p.kpi_score,50)-COALESCE(t.days_present,25)*2,0),
-    'factors',jsonb_build_array(CASE WHEN COALESCE(p.kpi_score,100)<70 THEN 'KPI rendah' ELSE 'OK' END,
-      CASE WHEN COALESCE(t.days_present,25)<20 THEN 'Absensi rendah' ELSE 'OK' END))
-  ORDER BY GREATEST(100-COALESCE(p.kpi_score,50)-COALESCE(t.days_present,25)*2,0) DESC),'[]'::jsonb))
-FROM employees_master e
-LEFT JOIN hr_performance p ON p.nrp=e.nrp AND p.period=(SELECT MAX(period) FROM hr_performance)
-LEFT JOIN (SELECT nrp,COUNT(*) as days_present FROM hr_attendance WHERE status_hadir='Hadir' AND date>=date_trunc('month',NOW()) GROUP BY nrp) t ON t.nrp=e.nrp
-WHERE e.status_kerja='PKWTT' LIMIT 10); END; $function$;
+    'risk_score',GREATEST(100-COALESCE(e.kpi_score,50)-COALESCE(e.days_present,25)*2,0),
+    'factors',jsonb_build_array(CASE WHEN COALESCE(e.kpi_score,100)<70 THEN 'KPI rendah' ELSE 'OK' END,
+      CASE WHEN COALESCE(e.days_present,25)<20 THEN 'Absensi rendah' ELSE 'OK' END))
+  ORDER BY GREATEST(100-COALESCE(e.kpi_score,50)-COALESCE(e.days_present,25)*2,0) DESC),'[]'::jsonb))
+FROM (SELECT em.nrp, em.nama, em.divisi, p.kpi_score, t.days_present
+  FROM employees_master em
+  LEFT JOIN hr_performance p ON p.nrp=em.nrp AND p.periode=(SELECT MAX(periode) FROM hr_performance)
+  LEFT JOIN (SELECT nrp,COUNT(*) as days_present FROM hr_attendance WHERE status_hadir='Hadir' AND date>=date_trunc('month',NOW()) GROUP BY nrp) t ON t.nrp=em.nrp
+  WHERE em.status_kerja='Aktif'
+  ORDER BY GREATEST(100-COALESCE(p.kpi_score,50)-COALESCE(t.days_present,25)*2,0) DESC LIMIT 10) e); END;$function$;
 -- get_user_bu_id()
 CREATE OR REPLACE FUNCTION public.get_user_bu_id()
  RETURNS text
@@ -12005,38 +11986,63 @@ CREATE OR REPLACE FUNCTION public.get_worker_activities(p_nrp text)
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
-AS $function$ BEGIN RETURN (
-  SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-    jsonb_build_object('timestamp',timestamp,'action',action,'detail',detail)
-    ORDER BY timestamp DESC),'[]'::jsonb))
-  FROM audit_log WHERE actor=p_nrp LIMIT 20); END;
+AS $function$
+DECLARE
+  v_caller TEXT := _get_caller_nrp();
+  v_is_admin BOOLEAN := _is_admin_or_owner_caller();
+BEGIN
+  IF NOT v_is_admin AND p_nrp <> v_caller THEN
+    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak.');
+  END IF;
+  IF NOT v_is_admin AND p_nrp IS NULL THEN
+    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak.');
+  END IF;
+  RETURN (
+    SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
+      jsonb_build_object('timestamp', timestamp, 'action', action, 'detail', detail)
+      ORDER BY timestamp DESC), '[]'::jsonb))
+    FROM (SELECT timestamp, action, detail FROM audit_log WHERE actor = p_nrp ORDER BY timestamp DESC LIMIT 20) t
+  );
+END;
 $function$;
 -- get_worker_attendance(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_worker_attendance(p_nrp text DEFAULT NULL::text)
  RETURNS jsonb
- LANGUAGE sql
+ LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-  SELECT COALESCE(jsonb_agg(sub.* ORDER BY sub.date DESC), '[]'::jsonb)
-  FROM (
-    SELECT
-      a.nrp,
-      e.nama,
-      e.divisi,
-      a.date,
-      a.status_hadir,
-      a.jam_masuk,
-      a.menit_terlambat,
-      a.jam_keluar,
-      a.shift,
-      a.menit_lembur
-    FROM hr_attendance a
-    JOIN employees_master e ON e.nrp = a.nrp
-    WHERE (p_nrp IS NULL OR a.nrp = p_nrp)
-    ORDER BY a.date DESC
-    LIMIT 50
-  ) sub;
+DECLARE
+  v_caller TEXT := _get_caller_nrp();
+  v_is_admin BOOLEAN := _is_admin_or_owner_caller();
+  v_target TEXT;
+BEGIN
+  IF NOT v_is_admin THEN
+    -- Pekerja hanya boleh melihat miliknya sendiri (abaikan p_nrp).
+    IF p_nrp IS NOT NULL AND p_nrp <> v_caller THEN
+      RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak.');
+    END IF;
+    v_target := v_caller;
+  ELSE
+    -- Admin/owner: p_nrp NULL → semua baris (untuk analytics/overview).
+    v_target := p_nrp; -- NULL berarti semua
+  END IF;
+  IF NOT v_is_admin AND v_target IS NULL THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
+  RETURN (
+    SELECT COALESCE(jsonb_agg(sub.* ORDER BY sub.date DESC), '[]'::jsonb)
+    FROM (
+      SELECT a.nrp, e.nama, e.divisi, a.date, a.status_hadir, a.jam_masuk,
+             a.menit_terlambat, a.jam_keluar, a.shift, a.menit_lembur
+      FROM hr_attendance a
+      JOIN employees_master e ON e.nrp = a.nrp
+      WHERE (v_target IS NULL OR a.nrp = v_target)
+      ORDER BY a.date DESC
+      LIMIT 100
+    ) sub
+  );
+END;
 $function$;
 -- get_worker_badges(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_worker_badges(p_nrp text)
@@ -12045,16 +12051,19 @@ CREATE OR REPLACE FUNCTION public.get_worker_badges(p_nrp text)
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
+DECLARE v_caller TEXT := _get_caller_nrp(); v_is_admin BOOLEAN := _is_admin_or_owner_caller();
 BEGIN
+  IF NOT v_is_admin AND p_nrp <> v_caller THEN
+    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak.');
+  END IF;
   RETURN (
     SELECT COALESCE(jsonb_agg(jsonb_build_object(
       'id', b.id, 'nrp', b.nrp, 'badge_name', b.badge_name,
       'badge_type', b.badge_type, 'points', b.points,
-      'awarded_at', b.awarded_at
-    )), '[]'::jsonb)
-    FROM hr_badges b
+      'awarded_at', b.awarded_date
+    ) ORDER BY b.awarded_date DESC), '[]'::jsonb)
+    FROM badges b
     WHERE b.nrp = p_nrp
-    ORDER BY b.awarded_at DESC
   );
 END;
 $function$;
@@ -12082,23 +12091,37 @@ CREATE OR REPLACE FUNCTION public.get_worker_capability(p_nrp text)
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-  jsonb_build_object('kompetensi',kompetensi,'level_sekarang',level_sekarang,'level_target',level_target,'gap',gap,'is_mandatory',is_mandatory)),'[]'::jsonb))
-FROM hr_capability WHERE nrp=p_nrp); END; $function$;
+DECLARE v_caller TEXT := _get_caller_nrp(); v_is_admin BOOLEAN := _is_admin_or_owner_caller();
+BEGIN
+  IF NOT v_is_admin AND p_nrp <> v_caller THEN
+    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak.');
+  END IF;
+  RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
+    jsonb_build_object('kompetensi',kompetensi,'level_sekarang',level_sekarang,'level_target',level_target,'gap',gap,'is_mandatory',is_mandatory)),'[]'::jsonb))
+  FROM hr_capability WHERE nrp=p_nrp);
+END;
+$function$;
 -- get_worker_career(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_worker_career(p_nrp text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
-AS $function$ DECLARE v_emp RECORD; v_role RECORD; BEGIN
+AS $function$
+DECLARE v_caller TEXT := _get_caller_nrp(); v_is_admin BOOLEAN := _is_admin_or_owner_caller();
+  v_emp RECORD; v_role RECORD;
+BEGIN
+  IF NOT v_is_admin AND p_nrp <> v_caller THEN
+    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak.');
+  END IF;
   SELECT * INTO v_emp FROM employees_master WHERE nrp=p_nrp;
   SELECT * INTO v_role FROM user_roles WHERE nrp=p_nrp;
   RETURN jsonb_build_object('ok',true,
     'current_position',COALESCE(v_emp.posisi,'-'),
     'current_level',COALESCE(v_role.role_level,1),
     'division',COALESCE(v_emp.divisi,'-'),
-    'data',COALESCE((SELECT jsonb_agg(jsonb_build_object('skill',skill_name,'level',level,'target_level',target_level)) FROM hr_skills WHERE nrp=p_nrp),'[]'::jsonb)); END;
+    'data',COALESCE((SELECT jsonb_agg(jsonb_build_object('skill',skill_name,'level',level,'target_level',target_level)) FROM hr_skills WHERE nrp=p_nrp),'[]'::jsonb));
+END;
 $function$;
 -- get_worker_certifications(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_worker_certifications(p_nrp text)
@@ -12107,16 +12130,21 @@ CREATE OR REPLACE FUNCTION public.get_worker_certifications(p_nrp text)
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
+DECLARE
+  v_caller TEXT := _get_caller_nrp();
+  v_is_admin BOOLEAN := _is_admin_or_owner_caller();
 BEGIN
+  IF NOT v_is_admin AND p_nrp <> v_caller THEN
+    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak.');
+  END IF;
   RETURN (
     SELECT COALESCE(jsonb_agg(jsonb_build_object(
       'id', c.id, 'nrp', c.nrp, 'cert_name', c.cert_name,
       'issuer', c.issuer, 'issue_date', c.issue_date,
       'expiry_date', c.expiry_date, 'status', c.status
-    )), '[]'::jsonb)
+    ) ORDER BY c.issue_date DESC), '[]'::jsonb)
     FROM hr_certifications c
     WHERE c.nrp = p_nrp
-    ORDER BY c.issue_date DESC
   );
 END;
 $function$;
@@ -12128,8 +12156,8 @@ CREATE OR REPLACE FUNCTION public.get_worker_engagement(p_nrp text)
  SET search_path TO 'public', 'extensions'
 AS $function$
 DECLARE
-  v_is_admin BOOLEAN := is_admin_or_owner();
-  v_eff TEXT := CASE WHEN is_admin_or_owner() THEN NULLIF(TRIM(p_nrp), '') ELSE authz_current_nrp() END;
+  v_is_admin BOOLEAN := authz_check_admin('employee.view_all');
+  v_eff TEXT := CASE WHEN authz_check_admin('employee.view_all') THEN NULLIF(TRIM(p_nrp), '') ELSE authz_current_nrp() END;
   v RECORD;
 BEGIN
   IF NOT v_is_admin AND v_eff IS NULL THEN
@@ -12157,9 +12185,16 @@ CREATE OR REPLACE FUNCTION public.get_worker_exit(p_nrp text)
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-  jsonb_build_object('resign_date',resign_date,'last_work_date',last_work_date,'clearance_status',clearance_status)),'[]'::jsonb))
-FROM hr_exit_clearance WHERE nrp=p_nrp); END; $function$;
+DECLARE v_caller TEXT := _get_caller_nrp(); v_is_admin BOOLEAN := _is_admin_or_owner_caller();
+BEGIN
+  IF NOT v_is_admin AND p_nrp <> v_caller THEN
+    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak.');
+  END IF;
+  RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
+    jsonb_build_object('resign_date',resign_date,'last_work_date',last_work_date,'clearance_status',clearance_status)),'[]'::jsonb))
+  FROM hr_exit_clearance WHERE nrp=p_nrp);
+END;
+$function$;
 -- get_worker_kpi(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_worker_kpi(p_nrp text)
  RETURNS jsonb
@@ -12173,7 +12208,7 @@ BEGIN RETURN (
   SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
     jsonb_build_object('periode',periode,'kpi_score',kpi_score,'feedback',feedback_json)
     ORDER BY created_at DESC),'[]'::jsonb))
-  FROM hr_performance WHERE nrp=v_eff LIMIT 12); END;
+  FROM (SELECT * FROM hr_performance WHERE nrp=v_eff ORDER BY created_at DESC LIMIT 12) hr_performance); END;
 $function$;
 -- get_worker_learning(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_worker_learning(p_nrp text)
@@ -12195,7 +12230,7 @@ BEGIN
   RETURN (SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
     jsonb_build_object('id', id, 'type', type, 'title', title, 'status', status, 'start_date', start_date, 'end_date', end_date)
     ORDER BY created_at DESC), '[]'::jsonb))
-  FROM hr_learning WHERE nrp = p_nrp LIMIT 20);
+  FROM (SELECT * FROM hr_learning WHERE nrp = p_nrp ORDER BY created_at DESC LIMIT 20) hr_learning);
 EXCEPTION WHEN OTHERS THEN
   RETURN jsonb_build_object('ok', false, 'msg', 'Terjadi kesalahan sistem');
 END;
@@ -12207,11 +12242,14 @@ CREATE OR REPLACE FUNCTION public.get_worker_leave(p_nrp text)
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-DECLARE v_caller TEXT := _get_caller_nrp(); v_is_admin BOOLEAN := _is_admin_or_owner_caller(); 
+DECLARE
+  v_caller TEXT := authz_current_nrp();
+  v_is_admin BOOLEAN := (authz_check_admin('employee.view_all') OR authz_is_owner());
 BEGIN
   IF NOT v_is_admin AND p_nrp != v_caller THEN RETURN jsonb_build_object('ok',false,'msg','Akses ditolak.'); END IF;
   RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(row_to_json(t)),'[]'::jsonb)) FROM (SELECT * FROM hr_leave WHERE nrp = p_nrp ORDER BY tahun DESC LIMIT 5) t);
-END; $function$;
+END;
+$function$;
 -- get_worker_medical(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_worker_medical(p_nrp text)
  RETURNS jsonb
@@ -12236,10 +12274,14 @@ CREATE OR REPLACE FUNCTION public.get_worker_narrative(p_nrp text)
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-DECLARE v_emp RECORD; v_kpi RECORD; v_att RECORD; v_leave RECORD; v_narrative TEXT;
-DECLARE v_sapaan TEXT; v_analisis TEXT; v_action TEXT; v_outcome TEXT; v_penutup TEXT;
-DECLARE v_kpi_score INT; v_kpi_target INT; v_gap INT;
+DECLARE v_caller TEXT := _get_caller_nrp(); v_is_admin BOOLEAN := _is_admin_or_owner_caller();
+  v_emp RECORD; v_kpi RECORD; v_att RECORD; v_leave RECORD; v_narrative TEXT;
+  v_sapaan TEXT; v_analisis TEXT; v_action TEXT; v_outcome TEXT; v_penutup TEXT;
+  v_kpi_score INT; v_kpi_target INT; v_gap INT;
 BEGIN
+  IF NOT v_is_admin AND p_nrp <> v_caller THEN
+    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak.');
+  END IF;
   SELECT * INTO v_emp FROM employees_master WHERE nrp=p_nrp;
   IF NOT FOUND THEN RETURN jsonb_build_object('ok',false,'msg','Pekerja tidak ditemukan'); END IF;
   SELECT * INTO v_kpi FROM hr_performance WHERE nrp=p_nrp ORDER BY periode DESC LIMIT 1;
@@ -12252,10 +12294,8 @@ BEGIN
   v_kpi_target := 85;
   v_gap := v_kpi_target - v_kpi_score;
 
-  -- Sapaan
   v_sapaan := 'Halo ' || v_emp.nama || ', performa Anda pada periode ' || COALESCE(v_kpi.periode,'-') || ' telah kami evaluasi dengan semangat membangun.';
 
-  -- Analisis
   IF v_gap > 0 THEN
     v_analisis := 'Skor KPI Anda saat ini ' || v_kpi_score || ' dari target ' || v_kpi_target || '. ';
     IF COALESCE(v_att.telat, 0) > 3 THEN
@@ -12268,7 +12308,6 @@ BEGIN
     v_analisis := 'Skor KPI Anda ' || v_kpi_score || ' sudah sesuai target. Pertahankan performa positif ini! ';
   END IF;
 
-  -- Action plan
   IF v_gap > 0 THEN
     v_action := '1. Datang 15 menit lebih awal untuk menghindari keterlambatan. ';
     v_action := v_action || '2. Gunakan fitur Digital Leave Request di WOS jika berhalangan hadir. ';
@@ -12279,21 +12318,20 @@ BEGIN
     v_action := v_action || '3. Bantu rekan tim yang membutuhkan bimbingan.';
   END IF;
 
-  -- Outcome
   IF v_gap > 0 THEN
     v_outcome := 'Jika konsisten selama 1 bulan, skor KPI dipastikan naik ke ' || v_kpi_target || '+. Peluang bonus dan promosi akan terbuka.';
   ELSE
     v_outcome := 'Dengan performa ini, Anda berpeluang menjadi High Performer dan mendapatkan reward tahunan.';
   END IF;
 
-  -- Penutup
   v_penutup := 'Tim HRD siap mendukung. Silakan jadwalkan sesi coaching jika perlu.';
 
   RETURN jsonb_build_object('ok',true,
     'nrp',p_nrp,'nama',v_emp.nama,'period',COALESCE(v_kpi.periode,'-'),
     'kpi_score',v_kpi_score,'kpi_target',v_kpi_target,'gap',v_gap,
     'sapaan',v_sapaan,'analisis',v_analisis,'action_plan',v_action,'outcome',v_outcome,'penutup',v_penutup,
-    'data_source_mode',CASE WHEN v_kpi_score > 0 THEN 'live' ELSE 'dummy' END); END;
+    'data_source_mode',CASE WHEN v_kpi_score > 0 THEN 'live' ELSE 'dummy' END);
+END;
 $function$;
 -- get_worker_notifications(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_worker_notifications(p_nrp text)
@@ -12315,7 +12353,7 @@ BEGIN
   RETURN (SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
     jsonb_build_object('id', id, 'category', category, 'title', title, 'message', message, 'read_flag', is_read, 'created_at', created_at)
     ORDER BY created_at DESC), '[]'::jsonb))
-  FROM hr_notifications WHERE nrp = p_nrp LIMIT 20);
+  FROM (SELECT * FROM hr_notifications WHERE nrp = p_nrp ORDER BY created_at DESC LIMIT 20) hr_notifications);
 EXCEPTION WHEN OTHERS THEN
   RETURN jsonb_build_object('ok', false, 'msg', 'Terjadi kesalahan sistem');
 END;
@@ -12327,10 +12365,10 @@ CREATE OR REPLACE FUNCTION public.get_worker_overtime(p_nrp text)
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-DECLARE v_caller TEXT := _get_caller_nrp(); v_is_admin BOOLEAN := _is_admin_or_owner_caller(); 
+DECLARE v_caller TEXT := _get_caller_nrp(); v_is_admin BOOLEAN := _is_admin_or_owner_caller();
 BEGIN
   IF NOT v_is_admin AND p_nrp != v_caller THEN RETURN jsonb_build_object('ok',false,'msg','Akses ditolak.'); END IF;
-  RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(row_to_json(t)),'[]'::jsonb)) FROM (SELECT * FROM hr_overtime WHERE nrp = p_nrp ORDER BY created_at DESC LIMIT 20) t);
+  RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(row_to_json(t)),'[]'::jsonb)) FROM (SELECT * FROM hr_overtime WHERE nrp = p_nrp ORDER BY updated_at DESC LIMIT 20) t);
 END; $function$;
 -- get_worker_payroll(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_worker_payroll(p_nrp text)
@@ -12353,7 +12391,7 @@ BEGIN
     jsonb_build_object('periode', periode, 'base_salary', base_salary, 'allowance', allowance,
     'deduction', deduction, 'overtime_pay', overtime_pay, 'net_salary', net_salary, 'created_at', created_at)
     ORDER BY created_at DESC), '[]'::jsonb))
-  FROM hr_payroll WHERE nrp = p_nrp LIMIT 12);
+  FROM (SELECT * FROM hr_payroll WHERE nrp = p_nrp ORDER BY created_at DESC LIMIT 12) hr_payroll);
 EXCEPTION WHEN OTHERS THEN
   RETURN jsonb_build_object('ok', false, 'msg', 'Terjadi kesalahan sistem');
 END;
@@ -12387,7 +12425,7 @@ BEGIN
         'overtime_pay', overtime_pay,
         'net_salary', net_salary
       ) ORDER BY periode DESC))
-    FROM hr_payroll WHERE nrp = p_nrp LIMIT 12
+    FROM (SELECT * FROM hr_payroll WHERE nrp = p_nrp ORDER BY periode DESC LIMIT 12) hr_payroll
   ), jsonb_build_object('ok', true, 'data', '[]'::jsonb));
 END;
 $function$;
@@ -12458,16 +12496,19 @@ CREATE OR REPLACE FUNCTION public.get_worker_referrals(p_nrp text)
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
+DECLARE v_caller TEXT := _get_caller_nrp(); v_is_admin BOOLEAN := _is_admin_or_owner_caller();
 BEGIN
+  IF NOT v_is_admin AND p_nrp <> v_caller THEN
+    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak.');
+  END IF;
   RETURN (
     SELECT COALESCE(jsonb_agg(jsonb_build_object(
-      'id', r.id, 'referrant_nrp', r.referrant_nrp,
+      'id', r.id, 'referrant_nrp', r.referrer_nrp,
       'candidate_name', r.candidate_name, 'position', r.position,
       'status', r.status, 'created_at', r.created_at
-    )), '[]'::jsonb)
-    FROM hr_referrals r
-    WHERE r.referrant_nrp = p_nrp
-    ORDER BY r.created_at DESC
+    ) ORDER BY r.created_at DESC), '[]'::jsonb)
+    FROM referrals r
+    WHERE r.referrer_nrp = p_nrp
   );
 END;
 $function$;
@@ -12478,9 +12519,16 @@ CREATE OR REPLACE FUNCTION public.get_worker_relations(p_nrp text)
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-  jsonb_build_object('type',type,'related_nrp',related_nrp,'notes',notes)),'[]'::jsonb))
-FROM hr_relations WHERE nrp=p_nrp); END; $function$;
+DECLARE v_caller TEXT := _get_caller_nrp(); v_is_admin BOOLEAN := _is_admin_or_owner_caller();
+BEGIN
+  IF NOT v_is_admin AND p_nrp <> v_caller THEN
+    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak.');
+  END IF;
+  RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
+    jsonb_build_object('type',type,'related_nrp',related_nrp,'notes',notes)),'[]'::jsonb))
+  FROM hr_relations WHERE nrp=p_nrp);
+END;
+$function$;
 -- get_worker_requests()
 CREATE OR REPLACE FUNCTION public.get_worker_requests()
  RETURNS jsonb
@@ -12496,6 +12544,46 @@ AS $function$
     FROM hr_requests r JOIN employees_master e ON e.nrp = r.nrp
     ORDER BY r.created_at DESC LIMIT 100
   ) sub WHERE COALESCE(authz_check_admin('employee.view_all'), FALSE);
+$function$;
+-- get_worker_requests(p_nrp text, p_type text)
+CREATE OR REPLACE FUNCTION public.get_worker_requests(p_nrp text, p_type text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+DECLARE v_caller TEXT;
+BEGIN
+  v_caller := authz_current_nrp();
+  IF p_nrp IS NULL OR LENGTH(p_nrp) < 3 THEN
+    RETURN jsonb_build_object('ok', false, 'msg', 'NRP tidak valid');
+  END IF;
+  IF p_nrp <> v_caller AND NOT COALESCE(authz_check_admin('employee.view_all'), FALSE) THEN
+    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak');
+  END IF;
+
+  RETURN (
+    SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
+      jsonb_build_object(
+        'id', r.id,
+        'nrp', r.nrp,
+        'nama', COALESCE(r.nama, r.nrp),
+        'divisi', r.divisi,
+        'type', r.type,
+        'sub_type', r.sub_type,
+        'status', r.status,
+        'details_json', r.details_json,
+        'note', r.note,
+        'created_at', r.created_at
+      ) ORDER BY r.created_at DESC
+    ), '[]'::jsonb))
+    FROM (SELECT r.id, r.nrp, r.type, r.sub_type, r.status, r.details_json, r.note, r.created_at, e.nama, e.divisi
+      FROM hr_requests r LEFT JOIN employees_master e ON e.nrp = r.nrp
+      WHERE r.nrp = p_nrp
+        AND (p_type IS NULL OR p_type = '' OR r.type = p_type)
+      ORDER BY r.created_at DESC LIMIT 100) r
+  );
+END;
 $function$;
 -- get_worker_skills(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_worker_skills(p_nrp text)
@@ -12542,8 +12630,8 @@ CREATE OR REPLACE FUNCTION public.get_worker_tasks(p_nrp text)
  SET search_path TO 'public', 'extensions'
 AS $function$
 DECLARE
-  v_is_admin boolean := is_admin_or_owner();
-  v_eff text := CASE WHEN is_admin_or_owner() THEN NULLIF(TRIM(p_nrp), '') ELSE authz_current_nrp() END;
+  v_is_admin boolean := authz_check_admin('employee.view_all');
+  v_eff text := CASE WHEN authz_check_admin('employee.view_all') THEN NULLIF(TRIM(p_nrp), '') ELSE authz_current_nrp() END;
 BEGIN
   IF NOT v_is_admin AND v_eff IS NULL THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
@@ -12552,9 +12640,8 @@ BEGIN
   SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
     jsonb_build_object('id',id,'title',title,'status',status,'due_date',due_date)
     ORDER BY due_date),'[]'::jsonb))
-  FROM hr_tasks
-  WHERE (v_is_admin AND v_eff IS NULL) OR assignee_nrp = v_eff
-  LIMIT 20); END;
+  FROM (SELECT * FROM hr_tasks
+  WHERE (v_is_admin AND v_eff IS NULL) OR assignee_nrp = v_eff ORDER BY due_date LIMIT 20) hr_tasks); END;
 $function$;
 -- get_workforce_health_score()
 CREATE OR REPLACE FUNCTION public.get_workforce_health_score()
@@ -12580,15 +12667,19 @@ CREATE OR REPLACE FUNCTION public.get_workforce_planning()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat')) AND NOT authz_is_owner() THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
+
   RETURN jsonb_build_object(
     'ok', true,
     'total_active', (SELECT COUNT(*) FROM employees_master WHERE is_active=true),
-    'pkwt_count', (SELECT COUNT(*) FROM employees_master WHERE is_active=true AND employment_type='PKWT'),
-    'avg_kpi', (SELECT COALESCE(AVG(kpi_score),0) FROM hr_performance WHERE period=to_char(NOW(), 'YYYY-MM')),
+    'pkwt_count', (SELECT COUNT(*) FROM employees_master WHERE is_active=true AND status_kerja_internal='PKWT'),
+    'avg_kpi', (SELECT COALESCE(AVG(kpi_score),0) FROM hr_performance WHERE periode=to_char(NOW(), 'YYYY-MM')),
     'division_breakdown', (
       SELECT COALESCE(jsonb_agg(jsonb_build_object(
-        'division', division, 'count', cnt)), '[]'::jsonb)
-      FROM (SELECT division, COUNT(*) AS cnt FROM employees_master WHERE is_active=true GROUP BY division ORDER BY cnt DESC) sub
+        'division', divisi, 'count', cnt)), '[]'::jsonb)
+      FROM (SELECT divisi, COUNT(*) AS cnt FROM employees_master WHERE is_active=true GROUP BY divisi ORDER BY cnt DESC) sub
     )
   );
 END;
@@ -12708,8 +12799,7 @@ BEGIN
         'votes', v.votes, 'status', v.status, 'created_at', v.created_at
       ) ORDER BY v.created_at DESC
     ), '[]'::jsonb))
-    FROM hr_voice v
-    LIMIT 50
+    FROM (SELECT * FROM hr_voice v ORDER BY v.created_at DESC LIMIT 50) v
   );
 END;
 $function$;
@@ -13336,7 +13426,7 @@ AS $function$
 DECLARE v_ctx JSONB := get_current_user_context(); v_exists BOOLEAN;
 BEGIN
   IF v_ctx IS NULL OR NOT check_owner_identity() THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Owner only.');
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   SELECT EXISTS(SELECT 1 FROM admin_roles WHERE role_code = p_role_code AND is_active = TRUE) INTO v_exists;
   IF NOT v_exists THEN
@@ -13363,7 +13453,7 @@ AS $function$
 DECLARE v_ctx JSONB := get_current_user_context();
 BEGIN
   IF v_ctx IS NULL OR NOT check_owner_identity() THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Owner only.');
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   IF p_role_code IS NULL OR p_role_name IS NULL OR p_scope_type IS NULL THEN
     RETURN jsonb_build_object('ok', FALSE, 'msg', 'Missing required fields.');
@@ -13716,7 +13806,7 @@ AS $function$
 DECLARE v_ctx JSONB := get_current_user_context();
 BEGIN
   IF v_ctx IS NULL OR NOT check_owner_identity() THEN
-    RETURN '[]'::JSONB;
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   RETURN (
     SELECT COALESCE(jsonb_agg(jsonb_build_object(
@@ -13743,7 +13833,7 @@ AS $function$
 DECLARE v_ctx JSONB := get_current_user_context();
 BEGIN
   IF v_ctx IS NULL OR NOT check_owner_identity() THEN
-    RETURN '[]'::JSONB;
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   RETURN (
     SELECT COALESCE(jsonb_agg(jsonb_build_object(
@@ -14102,7 +14192,7 @@ AS $function$
 DECLARE v_ctx JSONB := get_current_user_context();
 BEGIN
   IF v_ctx IS NULL OR NOT check_owner_identity() THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Owner only.');
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   UPDATE admin_roles SET
     role_name = COALESCE(p_role_name, role_name),
@@ -14426,46 +14516,6 @@ CREATE OR REPLACE FUNCTION public.request_letter(p_nrp text, p_type text, p_purp
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$ DECLARE v_caller TEXT; v_id TEXT; BEGIN v_caller := authz_current_nrp(); IF v_caller IS NULL OR (p_nrp != v_caller AND NOT authz_check_admin('employee.view_all')) THEN RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak'); END IF; v_id := gen_random_uuid()::TEXT; INSERT INTO letter_requests (id, nrp, letter_type, purpose, notes) VALUES (v_id, p_nrp, p_type, p_purpose, p_notes); INSERT INTO audit_log (action, detail, timestamp) VALUES ('REQUEST_LETTER', jsonb_build_object('id',v_id,'nrp',p_nrp,'type',p_type)::text, NOW()); RETURN jsonb_build_object('ok', true, 'id', v_id); END; $function$;
--- request_password_reset(p_nrp text)
-CREATE OR REPLACE FUNCTION public.request_password_reset(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_emp RECORD;
-  v_token TEXT;
-  v_expiry TIMESTAMPTZ;
-BEGIN
-  -- Find employee (don't reveal if NRP exists)
-  SELECT nrp, nama, email INTO v_emp FROM employees_master WHERE nrp = p_nrp;
-  IF NOT FOUND THEN
-    RETURN jsonb_build_object('ok', true, 'msg', 'Jika NRP terdaftar, link reset akan dikirim ke email.');
-  END IF;
-
-  -- Generate reset token (valid 1 hour)
-  v_token := encode(gen_random_bytes(32), 'hex');
-  v_expiry := NOW() + INTERVAL '1 hour';
-
-  -- Store hash in otp_store
-  INSERT INTO otp_store (nrp, code_hash, expiry, used)
-  VALUES (p_nrp, encode(digest(v_token, 'sha256'), 'hex'), v_expiry, false)
-  ON CONFLICT (nrp) DO UPDATE SET
-    code_hash = EXCLUDED.code_hash,
-    expiry = EXCLUDED.expiry,
-    used = false;
-
-  -- Audit log (token NOT included)
-  INSERT INTO audit_log (action, detail, timestamp)
-  VALUES ('PASSWORD_RESET_REQUEST', 'Reset requested for NRP ' || p_nrp, NOW());
-
-  -- SECURITY: Token is NOT returned in response.
-  -- In production, send via email service: send_reset_email(v_emp.email, v_token)
-  RETURN jsonb_build_object('ok', true,
-    'msg', 'Link reset password telah dikirim ke email.');
-END;
-$function$;
 -- request_shift_swap(p_requester text, p_target text, p_req_date date, p_target_date date)
 CREATE OR REPLACE FUNCTION public.request_shift_swap(p_requester text, p_target text, p_req_date date, p_target_date date)
  RETURNS jsonb
@@ -14505,15 +14555,15 @@ CREATE OR REPLACE FUNCTION public.reset_password(p_nrp text, p_token text, p_new
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
+ SET search_path TO 'public'
 AS $function$
 DECLARE
   v_otp RECORD;
-  v_salt TEXT;
-  v_hash TEXT;
+  v_caller text;
 BEGIN
-  IF p_new_password IS NULL OR LENGTH(p_new_password) < 6 THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Password minimal 6 karakter');
+  v_caller := COALESCE(authz_current_nrp(), 'SYSTEM');
+  IF p_new_password IS NULL OR LENGTH(p_new_password) < 8 THEN
+    RETURN jsonb_build_object('ok', false, 'msg', 'Password minimal 8 karakter');
   END IF;
 
   SELECT * INTO v_otp FROM otp_store
@@ -14524,17 +14574,15 @@ BEGIN
 
   UPDATE otp_store SET used = true WHERE nrp = p_nrp AND code_hash = v_otp.code_hash;
 
-  v_salt := encode(gen_random_bytes(8), 'hex');
-  v_hash := encode(digest(p_new_password || v_salt, 'sha256'), 'hex');
-  UPDATE worker_passwords SET password_hash = v_hash, salt = v_salt,
-    attempts = 0, blocked_until = NULL, reset_required = FALSE
+  UPDATE worker_passwords SET password_hash = crypt(p_new_password, gen_salt('bf')),
+    salt = NULL, attempts = 0, blocked_until = NULL, reset_required = FALSE
   WHERE nrp = p_nrp;
 
   UPDATE session_tokens SET expires_at = NOW() WHERE nrp = p_nrp AND expires_at > NOW();
   DELETE FROM active_sessions WHERE nrp = p_nrp;
 
-  INSERT INTO audit_log (action, detail, timestamp)
-  VALUES ('PASSWORD_RESET_COMPLETE', 'SUCCESS', 'Password reset for NRP ' || p_nrp, NOW());
+  INSERT INTO audit_log (actor, action, detail, timestamp)
+  VALUES (v_caller, 'PASSWORD_RESET_COMPLETE', 'Password reset for NRP ' || p_nrp, NOW());
 
   RETURN jsonb_build_object('ok', true, 'msg', 'Password berhasil direset. Silakan login dengan password baru.');
 END;
@@ -14867,15 +14915,6 @@ AS $function$
 BEGIN INSERT INTO hr_survey_responses(survey_id,nrp,answers,score) VALUES(p_survey_id,p_nrp,p_answers,p_score);
 RETURN jsonb_build_object('ok',true,'msg','Survey submitted'); END;
 $function$;
--- submit_survey_response(p_survey_id text, p_nrp text, p_score integer, p_response text)
-CREATE OR REPLACE FUNCTION public.submit_survey_response(p_survey_id text, p_nrp text, p_score integer, p_response text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN INSERT INTO survey_responses(survey_id,nrp,score,response_json) VALUES(p_survey_id,p_nrp,p_score,p_response);
-RETURN jsonb_build_object('ok',true,'msg','Jawaban tersimpan.'); END; $function$;
 -- submit_travel_request(p_nrp text, p_destination text, p_purpose text, p_start_date date, p_end_date date, p_estimated_cost numeric)
 CREATE OR REPLACE FUNCTION public.submit_travel_request(p_nrp text, p_destination text, p_purpose text, p_start_date date, p_end_date date, p_estimated_cost numeric DEFAULT 0)
  RETURNS jsonb
@@ -14890,12 +14929,15 @@ CREATE OR REPLACE FUNCTION public.submit_voice(p_type text, p_nrp text, p_title 
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-DECLARE v_caller TEXT := _get_caller_nrp(); v_is_admin BOOLEAN := _is_admin_or_owner_caller();
+DECLARE
+  v_caller TEXT := authz_current_nrp();
+  v_is_admin BOOLEAN := (authz_check_admin('employee.view_all') OR authz_is_owner());
 BEGIN
   IF NOT v_is_admin AND p_nrp != v_caller THEN RETURN jsonb_build_object('ok',false,'msg','Akses ditolak.'); END IF;
   INSERT INTO hr_voice (id,type,nrp,title,description,status) VALUES ('V'||encode(gen_random_bytes(4),'hex'),p_type,p_nrp,p_title,p_details,'SUBMITTED');
   RETURN jsonb_build_object('ok',true,'msg','Ide berhasil dikirim.');
-END; $function$;
+END;
+$function$;
 -- submit_whistleblower(p_category text, p_desc text)
 CREATE OR REPLACE FUNCTION public.submit_whistleblower(p_category text, p_desc text)
  RETURNS jsonb
@@ -15169,32 +15211,6 @@ BEGIN
   );
 END;
 $function$;
--- validate_session(p_token text)
-CREATE OR REPLACE FUNCTION public.validate_session(p_token text)
- RETURNS jsonb
- LANGUAGE plpgsql
-AS $function$
-DECLARE
-  v_session RECORD;
-BEGIN
-  SELECT * INTO v_session
-  FROM session_store
-  WHERE token = p_token AND expires_at > NOW();
-  
-  IF v_session IS NULL THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Session expired or invalid');
-  END IF;
-  
-  RETURN jsonb_build_object(
-    'ok', true,
-    'nrp', v_session.nrp,
-    'role', v_session.role,
-    'role_level', v_session.role_level,
-    'business_unit', v_session.business_unit,
-    'data', v_session.data
-  );
-END;
-$function$;
 -- verify_admin_otp(p_code text)
 CREATE OR REPLACE FUNCTION public.verify_admin_otp(p_code text)
  RETURNS jsonb
@@ -15203,6 +15219,9 @@ CREATE OR REPLACE FUNCTION public.verify_admin_otp(p_code text)
  SET search_path TO 'public'
 AS $function$
 BEGIN
+  IF auth.uid() IS NOT NULL AND NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin\_%') OR authz_is_owner()) THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
   IF to_regprocedure('public.verify_admin_otp_core(text)') IS NULL THEN
     RETURN jsonb_build_object('ok', false, 'msg', 'Implementasi verify_admin_otp tidak tersedia');
   END IF;
@@ -15660,8 +15679,6 @@ ALTER TABLE public.api_rate_limits ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.api_rate_limits FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.approval_config ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.approval_config FORCE ROW LEVEL SECURITY;
-ALTER TABLE public.approval_instances ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.approval_instances FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.asset_assignments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.asset_assignments FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.assets ENABLE ROW LEVEL SECURITY;
@@ -15867,8 +15884,6 @@ ALTER TABLE public.hr_voice_votes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.hr_voice_votes FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.hr_work_schedule ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.hr_work_schedule FORCE ROW LEVEL SECURITY;
-ALTER TABLE public.idx_nrp ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.idx_nrp FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.incentives ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.incentives FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.integration_marketplace ENABLE ROW LEVEL SECURITY;
@@ -15964,8 +15979,8 @@ ALTER TABLE public.resignation_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.resignation_requests FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.reviews_360 ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.reviews_360 FORCE ROW LEVEL SECURITY;
-ALTER TABLE public.role_page_access ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.role_page_access FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.role_codes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.role_codes FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.role_permission_sets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.role_permission_sets FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.safety_incidents ENABLE ROW LEVEL SECURITY;
@@ -15974,10 +15989,6 @@ ALTER TABLE public.salary_adjustments FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.schema_migrations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.screening_results ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.screening_results FORCE ROW LEVEL SECURITY;
-ALTER TABLE public.security_audit_log ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.security_audit_log FORCE ROW LEVEL SECURITY;
-ALTER TABLE public.session_store ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.session_store FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.session_tokens ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.session_tokens FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.settings ENABLE ROW LEVEL SECURITY;
@@ -15997,20 +16008,12 @@ ALTER TABLE public.sso_providers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sso_providers FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.support_tickets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.support_tickets FORCE ROW LEVEL SECURITY;
-ALTER TABLE public.survey_responses ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.survey_responses FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.system_announcements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.system_announcements FORCE ROW LEVEL SECURITY;
-ALTER TABLE public.system_bootstrap ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.system_bootstrap FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.system_changelog ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.system_changelog FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.system_owner_identity ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.system_owner_identity FORCE ROW LEVEL SECURITY;
-ALTER TABLE public.team_budgets ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.team_budgets FORCE ROW LEVEL SECURITY;
-ALTER TABLE public.ticket_comments ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.ticket_comments FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.tier_pricing ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tier_pricing FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.timesheets ENABLE ROW LEVEL SECURITY;
@@ -16051,6 +16054,10 @@ ALTER TABLE public.workforce_simulations FORCE ROW LEVEL SECURITY;
 -- ── POLICIES ────────────────────────────────────────────────────
 DROP POLICY IF EXISTS as_own ON public.active_sessions;
 CREATE POLICY as_own ON public.active_sessions FOR ALL TO PUBLIC USING ((auth_id = auth.uid()));
+DROP POLICY IF EXISTS deny_select_all ON public.admin_division_access;
+CREATE POLICY deny_select_all ON public.admin_division_access FOR SELECT TO PUBLIC USING (false);
+DROP POLICY IF EXISTS deny_select_all ON public.admin_roles;
+CREATE POLICY deny_select_all ON public.admin_roles FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS ai_conv_own_insert ON public.ai_conversations;
 CREATE POLICY ai_conv_own_insert ON public.ai_conversations FOR INSERT TO PUBLIC WITH CHECK ((user_id = auth.uid()));
 DROP POLICY IF EXISTS ai_conv_own_read ON public.ai_conversations;
@@ -16093,12 +16100,20 @@ CREATE POLICY ai_ratelimit_own_update ON public.ai_rate_limits FOR UPDATE TO PUB
  LIMIT 1)));
 DROP POLICY IF EXISTS rls_ai_rate_limits ON public.ai_rate_limits;
 CREATE POLICY rls_ai_rate_limits ON public.ai_rate_limits FOR ALL TO PUBLIC USING (authz_check_admin('employee.view_all'::text));
+DROP POLICY IF EXISTS deny_select_all ON public.announcements;
+CREATE POLICY deny_select_all ON public.announcements FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS rls_api_keys ON public.api_keys;
 CREATE POLICY rls_api_keys ON public.api_keys FOR ALL TO PUBLIC USING (authz_check_admin('employee.view_all'::text));
 DROP POLICY IF EXISTS rls_api_rate_limits ON public.api_rate_limits;
 CREATE POLICY rls_api_rate_limits ON public.api_rate_limits FOR ALL TO PUBLIC USING (authz_check_admin('employee.view_all'::text));
+DROP POLICY IF EXISTS deny_select_all ON public.approval_config;
+CREATE POLICY deny_select_all ON public.approval_config FOR SELECT TO PUBLIC USING (false);
+DROP POLICY IF EXISTS deny_select_all ON public.asset_assignments;
+CREATE POLICY deny_select_all ON public.asset_assignments FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS assets_auth ON public.assets;
 CREATE POLICY assets_auth ON public.assets FOR SELECT TO PUBLIC USING ((auth.uid() IS NOT NULL));
+DROP POLICY IF EXISTS deny_select_all ON public.audit_chain;
+CREATE POLICY deny_select_all ON public.audit_chain FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS rls_audit_log ON public.audit_log;
 CREATE POLICY rls_audit_log ON public.audit_log FOR ALL TO PUBLIC USING (authz_check_admin('employee.view_all'::text));
 DROP POLICY IF EXISTS alo_immutable ON public.audit_log_owner;
@@ -16107,6 +16122,8 @@ DROP POLICY IF EXISTS alo_insert ON public.audit_log_owner;
 CREATE POLICY alo_insert ON public.audit_log_owner FOR INSERT TO PUBLIC WITH CHECK (true);
 DROP POLICY IF EXISTS alo_nodelete ON public.audit_log_owner;
 CREATE POLICY alo_nodelete ON public.audit_log_owner FOR DELETE TO PUBLIC USING (false);
+DROP POLICY IF EXISTS deny_select_all ON public.audit_log_owner;
+CREATE POLICY deny_select_all ON public.audit_log_owner FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS owner_only_testing_override ON public.auth_testing_override;
 CREATE POLICY owner_only_testing_override ON public.auth_testing_override FOR ALL TO PUBLIC USING (((auth.uid() IS NOT NULL) AND (EXISTS ( SELECT 1
    FROM (admin_roles ar
@@ -16114,18 +16131,30 @@ CREATE POLICY owner_only_testing_override ON public.auth_testing_override FOR AL
   WHERE ((ura.nrp = ( SELECT employees_core.nrp
            FROM employees_core
           WHERE (employees_core.auth_id = auth.uid()))) AND (ar.role_code = ANY (ARRAY['admin_pusat'::text, 'owner'::text])))))));
+DROP POLICY IF EXISTS deny_select_all ON public.badges;
+CREATE POLICY deny_select_all ON public.badges FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS br_insert ON public.branding;
 CREATE POLICY br_insert ON public.branding FOR INSERT TO PUBLIC WITH CHECK (true);
+DROP POLICY IF EXISTS deny_select_all ON public.branding;
+CREATE POLICY deny_select_all ON public.branding FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS bu_divisio_auth ON public.bu_divisions;
 CREATE POLICY bu_divisio_auth ON public.bu_divisions FOR SELECT TO PUBLIC USING ((auth.uid() IS NOT NULL));
 DROP POLICY IF EXISTS bs_admin ON public.bu_subscription;
 CREATE POLICY bs_admin ON public.bu_subscription FOR ALL TO PUBLIC USING ((auth.uid() IS NOT NULL));
+DROP POLICY IF EXISTS deny_select_all ON public.budget_allocation;
+CREATE POLICY deny_select_all ON public.budget_allocation FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS bum_insert ON public.business_unit_modules;
 CREATE POLICY bum_insert ON public.business_unit_modules FOR INSERT TO PUBLIC WITH CHECK (true);
+DROP POLICY IF EXISTS deny_select_all ON public.business_unit_modules;
+CREATE POLICY deny_select_all ON public.business_unit_modules FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS bu_update ON public.business_units;
 CREATE POLICY bu_update ON public.business_units FOR UPDATE TO PUBLIC USING (is_admin_or_owner());
+DROP POLICY IF EXISTS deny_select_all ON public.business_units;
+CREATE POLICY deny_select_all ON public.business_units FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS admin_read_candidate_pipeline ON public.candidate_pipeline;
 CREATE POLICY admin_read_candidate_pipeline ON public.candidate_pipeline FOR SELECT TO PUBLIC USING (true);
+DROP POLICY IF EXISTS deny_select_all ON public.certifications;
+CREATE POLICY deny_select_all ON public.certifications FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS cb_select ON public.circuit_breaker;
 CREATE POLICY cb_select ON public.circuit_breaker FOR SELECT TO PUBLIC USING ((identifier = COALESCE(authz_current_nrp(), ''::text)));
 DROP POLICY IF EXISTS config_admin_read ON public.company_config;
@@ -16146,12 +16175,20 @@ DROP POLICY IF EXISTS cl_select ON public.company_licenses;
 CREATE POLICY cl_select ON public.company_licenses FOR SELECT TO PUBLIC USING ((auth.uid() IS NOT NULL));
 DROP POLICY IF EXISTS cl_update_owner ON public.company_licenses;
 CREATE POLICY cl_update_owner ON public.company_licenses FOR UPDATE TO PUBLIC USING (COALESCE(((get_current_user_context() ->> 'is_owner'::text))::boolean, false));
+DROP POLICY IF EXISTS deny_select_all ON public.config_categories;
+CREATE POLICY deny_select_all ON public.config_categories FOR SELECT TO PUBLIC USING (false);
+DROP POLICY IF EXISTS deny_select_all ON public.corporate_licenses;
+CREATE POLICY deny_select_all ON public.corporate_licenses FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS daftar_bar_authz ON public.daftar_baru;
 CREATE POLICY daftar_bar_authz ON public.daftar_baru FOR SELECT TO PUBLIC USING (((auth.uid() IS NOT NULL) AND (authz_in_scope(nrp) OR authz_has_permission('employee.view_all'::text))));
 DROP POLICY IF EXISTS dc_admin ON public.dashboard_cache;
 CREATE POLICY dc_admin ON public.dashboard_cache FOR ALL TO PUBLIC USING (false);
 DROP POLICY IF EXISTS dc_select ON public.data_cache;
 CREATE POLICY dc_select ON public.data_cache FOR SELECT TO PUBLIC USING ((auth.uid() IS NOT NULL));
+DROP POLICY IF EXISTS deny_select_all ON public.data_retention_rules;
+CREATE POLICY deny_select_all ON public.data_retention_rules FOR SELECT TO PUBLIC USING (false);
+DROP POLICY IF EXISTS deny_select_all ON public.disciplinary_records;
+CREATE POLICY deny_select_all ON public.disciplinary_records FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS rls_emergency_procedures_select ON public.emergency_procedures;
 CREATE POLICY rls_emergency_procedures_select ON public.emergency_procedures FOR SELECT TO PUBLIC USING ((auth.uid() IS NOT NULL));
 DROP POLICY IF EXISTS rls_emergency_procedures_write ON public.emergency_procedures;
@@ -16162,6 +16199,8 @@ DROP POLICY IF EXISTS ecv_own ON public.employee_custom_values;
 CREATE POLICY ecv_own ON public.employee_custom_values FOR ALL TO PUBLIC USING (((nrp = authz_current_nrp()) OR authz_check_admin('employee.view_all'::text)));
 DROP POLICY IF EXISTS ed_own ON public.employee_documents;
 CREATE POLICY ed_own ON public.employee_documents FOR ALL TO PUBLIC USING (((nrp = authz_current_nrp()) OR authz_check_admin('employee.view_all'::text)));
+DROP POLICY IF EXISTS deny_select_all ON public.employee_mutations;
+CREATE POLICY deny_select_all ON public.employee_mutations FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS core_all_service ON public.employees_core;
 CREATE POLICY core_all_service ON public.employees_core FOR ALL TO service_role USING (true) WITH CHECK (true);
 DROP POLICY IF EXISTS core_select_auth ON public.employees_core;
@@ -16196,20 +16235,32 @@ DROP POLICY IF EXISTS rls_authz_estate_yield ON public.estate_yield;
 CREATE POLICY rls_authz_estate_yield ON public.estate_yield FOR ALL TO PUBLIC USING ((authz_in_scope(authz_current_nrp()) OR authz_check_admin('employee.view_all'::text) OR (EXISTS ( SELECT 1
    FROM system_owner_identity
   WHERE ((system_owner_identity.auth_id = auth.uid()) AND (system_owner_identity.is_active = true))))));
+DROP POLICY IF EXISTS deny_select_all ON public.exit_interviews;
+CREATE POLICY deny_select_all ON public.exit_interviews FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS external_n_auth ON public.external_notification_logs;
 CREATE POLICY external_n_auth ON public.external_notification_logs FOR SELECT TO PUBLIC USING ((auth.uid() IS NOT NULL));
 DROP POLICY IF EXISTS external_n_auth ON public.external_notifications;
 CREATE POLICY external_n_auth ON public.external_notifications FOR SELECT TO PUBLIC USING ((auth.uid() IS NOT NULL));
-DROP POLICY IF EXISTS all_service ON public.fatigue_data;
-CREATE POLICY all_service ON public.fatigue_data FOR ALL TO service_role USING (true) WITH CHECK (true);
-DROP POLICY IF EXISTS select_auth ON public.fatigue_data;
-CREATE POLICY select_auth ON public.fatigue_data FOR SELECT TO authenticated USING (true);
+DROP POLICY IF EXISTS deny_select_all ON public.facility_requests;
+CREATE POLICY deny_select_all ON public.facility_requests FOR SELECT TO PUBLIC USING (false);
+DROP POLICY IF EXISTS rls_fatigue_data_select ON public.fatigue_data;
+CREATE POLICY rls_fatigue_data_select ON public.fatigue_data FOR SELECT TO PUBLIC USING (((nrp = authz_current_nrp()) OR authz_check_admin('employee.view_all'::text)));
+DROP POLICY IF EXISTS rls_fatigue_data_write ON public.fatigue_data;
+CREATE POLICY rls_fatigue_data_write ON public.fatigue_data FOR ALL TO PUBLIC USING (authz_check_admin('employee.view_all'::text)) WITH CHECK (authz_check_admin('employee.view_all'::text));
 DROP POLICY IF EXISTS feature_fl_auth ON public.feature_flags;
 CREATE POLICY feature_fl_auth ON public.feature_flags FOR SELECT TO PUBLIC USING ((auth.uid() IS NOT NULL));
+DROP POLICY IF EXISTS deny_select_all ON public.final_settlements;
+CREATE POLICY deny_select_all ON public.final_settlements FOR SELECT TO PUBLIC USING (false);
+DROP POLICY IF EXISTS deny_select_all ON public.forum_posts;
+CREATE POLICY deny_select_all ON public.forum_posts FOR SELECT TO PUBLIC USING (false);
+DROP POLICY IF EXISTS deny_select_all ON public.forum_replies;
+CREATE POLICY deny_select_all ON public.forum_replies FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS rls_harvest_records_select ON public.harvest_records;
 CREATE POLICY rls_harvest_records_select ON public.harvest_records FOR SELECT TO PUBLIC USING (((worker_nrp = authz_current_nrp()) OR authz_check_admin('employee.view_all'::text)));
 DROP POLICY IF EXISTS rls_harvest_records_write ON public.harvest_records;
 CREATE POLICY rls_harvest_records_write ON public.harvest_records FOR ALL TO PUBLIC USING (authz_check_admin('employee.view_all'::text)) WITH CHECK (authz_check_admin('employee.view_all'::text));
+DROP POLICY IF EXISTS deny_select_all ON public.headcount_plans;
+CREATE POLICY deny_select_all ON public.headcount_plans FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS all_service ON public.heavy_equipment;
 CREATE POLICY all_service ON public.heavy_equipment FOR ALL TO service_role USING (true) WITH CHECK (true);
 DROP POLICY IF EXISTS select_auth ON public.heavy_equipment;
@@ -16351,6 +16402,8 @@ DROP POLICY IF EXISTS position_skills_admin ON public.hr_position_skills;
 CREATE POLICY position_skills_admin ON public.hr_position_skills FOR ALL TO PUBLIC USING ((EXISTS ( SELECT 1
    FROM user_roles
   WHERE ((user_roles.nrp = (auth.uid())::text) AND (user_roles.role_level >= 3)))));
+DROP POLICY IF EXISTS deny_select_all ON public.hr_production;
+CREATE POLICY deny_select_all ON public.hr_production FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS hr_product_authz ON public.hr_production_daily;
 CREATE POLICY hr_product_authz ON public.hr_production_daily FOR SELECT TO PUBLIC USING (((auth.uid() IS NOT NULL) AND (authz_in_scope(nrp) OR authz_has_permission('employee.view_all'::text))));
 DROP POLICY IF EXISTS hr_relatio_authz ON public.hr_relations;
@@ -16365,6 +16418,8 @@ DROP POLICY IF EXISTS rls_hr_requests_write ON public.hr_requests;
 CREATE POLICY rls_hr_requests_write ON public.hr_requests FOR ALL TO PUBLIC USING (authz_check_admin('employee.view_all'::text)) WITH CHECK (authz_check_admin('employee.view_all'::text));
 DROP POLICY IF EXISTS hr_safety_authz ON public.hr_safety;
 CREATE POLICY hr_safety_authz ON public.hr_safety FOR SELECT TO PUBLIC USING (((auth.uid() IS NOT NULL) AND (authz_in_scope(nrp) OR authz_has_permission('employee.view_all'::text))));
+DROP POLICY IF EXISTS deny_select_all ON public.hr_safety_incidents;
+CREATE POLICY deny_select_all ON public.hr_safety_incidents FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS hr_shift_m_auth ON public.hr_shift_master;
 CREATE POLICY hr_shift_m_auth ON public.hr_shift_master FOR SELECT TO PUBLIC USING ((auth.uid() IS NOT NULL));
 DROP POLICY IF EXISTS hr_shift_s_auth ON public.hr_shift_swaps;
@@ -16415,6 +16470,8 @@ DROP POLICY IF EXISTS incentives_authz ON public.incentives;
 CREATE POLICY incentives_authz ON public.incentives FOR SELECT TO PUBLIC USING (((auth.uid() IS NOT NULL) AND (authz_in_scope(nrp) OR authz_has_permission('employee.view_all'::text))));
 DROP POLICY IF EXISTS imp_admin ON public.integration_marketplace;
 CREATE POLICY imp_admin ON public.integration_marketplace FOR ALL TO PUBLIC USING (authz_check_admin('employee.view_all'::text));
+DROP POLICY IF EXISTS deny_select_all ON public.integrations;
+CREATE POLICY deny_select_all ON public.integrations FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS rls_irrigation_blocks_select ON public.irrigation_blocks;
 CREATE POLICY rls_irrigation_blocks_select ON public.irrigation_blocks FOR SELECT TO PUBLIC USING ((auth.uid() IS NOT NULL));
 DROP POLICY IF EXISTS rls_irrigation_blocks_write ON public.irrigation_blocks;
@@ -16423,8 +16480,12 @@ DROP POLICY IF EXISTS all_service ON public.jsa_data;
 CREATE POLICY all_service ON public.jsa_data FOR ALL TO service_role USING (true) WITH CHECK (true);
 DROP POLICY IF EXISTS select_auth ON public.jsa_data;
 CREATE POLICY select_auth ON public.jsa_data FOR SELECT TO authenticated USING (true);
+DROP POLICY IF EXISTS deny_select_all ON public.legal_documents;
+CREATE POLICY deny_select_all ON public.legal_documents FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS lr_own ON public.letter_requests;
 CREATE POLICY lr_own ON public.letter_requests FOR ALL TO PUBLIC USING (((nrp = authz_current_nrp()) OR authz_check_admin('employee.view_all'::text)));
+DROP POLICY IF EXISTS deny_select_all ON public.login_attempts;
+CREATE POLICY deny_select_all ON public.login_attempts FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS md_pub ON public.master_divisions;
 CREATE POLICY md_pub ON public.master_divisions FOR SELECT TO PUBLIC USING (true);
 DROP POLICY IF EXISTS mes_pub ON public.master_employment_status;
@@ -16501,8 +16562,14 @@ DROP POLICY IF EXISTS rls_mining_simper_select ON public.mining_simper;
 CREATE POLICY rls_mining_simper_select ON public.mining_simper FOR SELECT TO PUBLIC USING ((authz_in_scope(nrp) OR authz_check_admin('employee.view_all'::text)));
 DROP POLICY IF EXISTS rls_mining_simper_write ON public.mining_simper;
 CREATE POLICY rls_mining_simper_write ON public.mining_simper FOR ALL TO PUBLIC USING (authz_check_admin('employee.view_all'::text)) WITH CHECK (authz_check_admin('employee.view_all'::text));
+DROP POLICY IF EXISTS deny_select_all ON public.module_definitions;
+CREATE POLICY deny_select_all ON public.module_definitions FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS md_insert ON public.module_definitions;
 CREATE POLICY md_insert ON public.module_definitions FOR INSERT TO PUBLIC WITH CHECK (true);
+DROP POLICY IF EXISTS deny_select_all ON public.notification_config;
+CREATE POLICY deny_select_all ON public.notification_config FOR SELECT TO PUBLIC USING (false);
+DROP POLICY IF EXISTS deny_select_all ON public.notifications;
+CREATE POLICY deny_select_all ON public.notifications FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS rls_nursery_blocks_select ON public.nursery_blocks;
 CREATE POLICY rls_nursery_blocks_select ON public.nursery_blocks FOR SELECT TO PUBLIC USING ((auth.uid() IS NOT NULL));
 DROP POLICY IF EXISTS rls_nursery_blocks_write ON public.nursery_blocks;
@@ -16511,44 +16578,82 @@ DROP POLICY IF EXISTS of_select ON public.offboarding_checklist;
 CREATE POLICY of_select ON public.offboarding_checklist FOR SELECT TO PUBLIC USING (is_admin_or_owner());
 DROP POLICY IF EXISTS os_select ON public.offline_sync;
 CREATE POLICY os_select ON public.offline_sync FOR SELECT TO PUBLIC USING (((nrp = authz_current_nrp()) OR authz_check_admin('employee.view_all'::text)));
+DROP POLICY IF EXISTS deny_select_all ON public.onboarding_tasks;
+CREATE POLICY deny_select_all ON public.onboarding_tasks FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS rls_otp_attempts ON public.otp_attempts;
 CREATE POLICY rls_otp_attempts ON public.otp_attempts FOR ALL TO PUBLIC USING (authz_check_admin('employee.view_all'::text));
 DROP POLICY IF EXISTS rls_otp_store ON public.otp_store;
 CREATE POLICY rls_otp_store ON public.otp_store FOR ALL TO PUBLIC USING (authz_check_admin('employee.view_all'::text));
 DROP POLICY IF EXISTS pr_own ON public.peer_recognitions;
 CREATE POLICY pr_own ON public.peer_recognitions FOR SELECT TO PUBLIC USING (((to_nrp = authz_current_nrp()) OR (from_nrp = authz_current_nrp()) OR authz_check_admin('employee.view_all'::text)));
+DROP POLICY IF EXISTS deny_select_all ON public.performance_notes;
+CREATE POLICY deny_select_all ON public.performance_notes FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS psi_read ON public.permission_set_items;
 CREATE POLICY psi_read ON public.permission_set_items FOR SELECT TO PUBLIC USING ((auth.uid() IS NOT NULL));
 DROP POLICY IF EXISTS all_service ON public.production_daily;
 CREATE POLICY all_service ON public.production_daily FOR ALL TO service_role USING (true) WITH CHECK (true);
 DROP POLICY IF EXISTS select_auth ON public.production_daily;
 CREATE POLICY select_auth ON public.production_daily FOR SELECT TO authenticated USING (true);
+DROP POLICY IF EXISTS deny_select_all ON public.push_subscriptions;
+CREATE POLICY deny_select_all ON public.push_subscriptions FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS push_subs_insert ON public.push_subscriptions;
 CREATE POLICY push_subs_insert ON public.push_subscriptions FOR INSERT TO PUBLIC WITH CHECK (true);
+DROP POLICY IF EXISTS deny_select_all ON public.rate_limits;
+CREATE POLICY deny_select_all ON public.rate_limits FOR SELECT TO PUBLIC USING (false);
+DROP POLICY IF EXISTS deny_select_all ON public.referrals;
+CREATE POLICY deny_select_all ON public.referrals FOR SELECT TO PUBLIC USING (false);
+DROP POLICY IF EXISTS deny_select_all ON public.reimbursements;
+CREATE POLICY deny_select_all ON public.reimbursements FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS rr_own ON public.resignation_requests;
 CREATE POLICY rr_own ON public.resignation_requests FOR ALL TO PUBLIC USING (((nrp = authz_current_nrp()) OR authz_check_admin('employee.view_all'::text)));
+DROP POLICY IF EXISTS deny_select_all ON public.reviews_360;
+CREATE POLICY deny_select_all ON public.reviews_360 FOR SELECT TO PUBLIC USING (false);
+DROP POLICY IF EXISTS deny_select_all ON public.role_codes;
+CREATE POLICY deny_select_all ON public.role_codes FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS rps_read ON public.role_permission_sets;
 CREATE POLICY rps_read ON public.role_permission_sets FOR SELECT TO PUBLIC USING ((auth.uid() IS NOT NULL));
-DROP POLICY IF EXISTS all_service ON public.safety_incidents;
-CREATE POLICY all_service ON public.safety_incidents FOR ALL TO service_role USING (true) WITH CHECK (true);
-DROP POLICY IF EXISTS select_auth ON public.safety_incidents;
-CREATE POLICY select_auth ON public.safety_incidents FOR SELECT TO authenticated USING (true);
+DROP POLICY IF EXISTS rls_safety_incidents_select ON public.safety_incidents;
+CREATE POLICY rls_safety_incidents_select ON public.safety_incidents FOR SELECT TO PUBLIC USING (((reporter_nrp = authz_current_nrp()) OR authz_check_admin('employee.view_all'::text)));
+DROP POLICY IF EXISTS rls_safety_incidents_write ON public.safety_incidents;
+CREATE POLICY rls_safety_incidents_write ON public.safety_incidents FOR ALL TO PUBLIC USING (authz_check_admin('employee.view_all'::text)) WITH CHECK (authz_check_admin('employee.view_all'::text));
+DROP POLICY IF EXISTS deny_select_all ON public.salary_adjustments;
+CREATE POLICY deny_select_all ON public.salary_adjustments FOR SELECT TO PUBLIC USING (false);
+DROP POLICY IF EXISTS deny_select_all ON public.schema_migrations;
+CREATE POLICY deny_select_all ON public.schema_migrations FOR SELECT TO PUBLIC USING (false);
+DROP POLICY IF EXISTS deny_select_all ON public.screening_results;
+CREATE POLICY deny_select_all ON public.screening_results FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS rls_session_tokens ON public.session_tokens;
 CREATE POLICY rls_session_tokens ON public.session_tokens FOR ALL TO PUBLIC USING (authz_check_admin('employee.view_all'::text));
+DROP POLICY IF EXISTS deny_select_all ON public.settings;
+CREATE POLICY deny_select_all ON public.settings FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS st_update ON public.settings;
 CREATE POLICY st_update ON public.settings FOR UPDATE TO PUBLIC USING (is_admin_or_owner());
 DROP POLICY IF EXISTS rls_shift_assignments_select ON public.shift_assignments;
 CREATE POLICY rls_shift_assignments_select ON public.shift_assignments FOR SELECT TO PUBLIC USING ((authz_in_scope(nrp) OR authz_check_admin('employee.view_all'::text)));
 DROP POLICY IF EXISTS rls_shift_assignments_write ON public.shift_assignments;
 CREATE POLICY rls_shift_assignments_write ON public.shift_assignments FOR ALL TO PUBLIC USING (authz_check_admin('employee.view_all'::text)) WITH CHECK (authz_check_admin('employee.view_all'::text));
-DROP POLICY IF EXISTS all_service ON public.simper_data;
-CREATE POLICY all_service ON public.simper_data FOR ALL TO service_role USING (true) WITH CHECK (true);
-DROP POLICY IF EXISTS select_auth ON public.simper_data;
-CREATE POLICY select_auth ON public.simper_data FOR SELECT TO authenticated USING (true);
+DROP POLICY IF EXISTS deny_select_all ON public.shift_swaps;
+CREATE POLICY deny_select_all ON public.shift_swaps FOR SELECT TO PUBLIC USING (false);
+DROP POLICY IF EXISTS rls_simper_data_select ON public.simper_data;
+CREATE POLICY rls_simper_data_select ON public.simper_data FOR SELECT TO PUBLIC USING (((nrp = authz_current_nrp()) OR authz_check_admin('employee.view_all'::text)));
+DROP POLICY IF EXISTS rls_simper_data_write ON public.simper_data;
+CREATE POLICY rls_simper_data_write ON public.simper_data FOR ALL TO PUBLIC USING (authz_check_admin('employee.view_all'::text)) WITH CHECK (authz_check_admin('employee.view_all'::text));
 DROP POLICY IF EXISTS simulation_auth ON public.simulation_logs;
 CREATE POLICY simulation_auth ON public.simulation_logs FOR SELECT TO PUBLIC USING ((auth.uid() IS NOT NULL));
+DROP POLICY IF EXISTS deny_select_all ON public.simulations;
+CREATE POLICY deny_select_all ON public.simulations FOR SELECT TO PUBLIC USING (false);
+DROP POLICY IF EXISTS deny_select_all ON public.sites;
+CREATE POLICY deny_select_all ON public.sites FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS sso_provid_auth ON public.sso_providers;
 CREATE POLICY sso_provid_auth ON public.sso_providers FOR SELECT TO PUBLIC USING ((auth.uid() IS NOT NULL));
+DROP POLICY IF EXISTS deny_select_all ON public.support_tickets;
+CREATE POLICY deny_select_all ON public.support_tickets FOR SELECT TO PUBLIC USING (false);
+DROP POLICY IF EXISTS deny_select_all ON public.system_announcements;
+CREATE POLICY deny_select_all ON public.system_announcements FOR SELECT TO PUBLIC USING (false);
+DROP POLICY IF EXISTS deny_select_all ON public.system_changelog;
+CREATE POLICY deny_select_all ON public.system_changelog FOR SELECT TO PUBLIC USING (false);
+DROP POLICY IF EXISTS deny_select_all ON public.system_owner_identity;
+CREATE POLICY deny_select_all ON public.system_owner_identity FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS tp_select ON public.tier_pricing;
 CREATE POLICY tp_select ON public.tier_pricing FOR SELECT TO PUBLIC USING ((auth.uid() IS NOT NULL));
 DROP POLICY IF EXISTS timesheets_authz ON public.timesheets;
@@ -16557,6 +16662,10 @@ DROP POLICY IF EXISTS rls_transport_dispatch_select ON public.transport_dispatch
 CREATE POLICY rls_transport_dispatch_select ON public.transport_dispatch FOR SELECT TO PUBLIC USING (((driver_nrp = authz_current_nrp()) OR authz_check_admin('employee.view_all'::text)));
 DROP POLICY IF EXISTS rls_transport_dispatch_write ON public.transport_dispatch;
 CREATE POLICY rls_transport_dispatch_write ON public.transport_dispatch FOR ALL TO PUBLIC USING (authz_check_admin('employee.view_all'::text)) WITH CHECK (authz_check_admin('employee.view_all'::text));
+DROP POLICY IF EXISTS deny_select_all ON public.travel_requests;
+CREATE POLICY deny_select_all ON public.travel_requests FOR SELECT TO PUBLIC USING (false);
+DROP POLICY IF EXISTS deny_select_all ON public.user_consents;
+CREATE POLICY deny_select_all ON public.user_consents FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS ura_admin ON public.user_role_assignments;
 CREATE POLICY ura_admin ON public.user_role_assignments FOR ALL TO PUBLIC USING ((auth.uid() IS NOT NULL));
 DROP POLICY IF EXISTS rls_user_roles_select ON public.user_roles;
@@ -16653,6 +16762,7 @@ CREATE TRIGGER trg_employees_master_update INSTEAD OF UPDATE ON employees_master
 -- ── COMMENTS ────────────────────────────────────────────────────
 COMMENT ON TABLE public.role_codes IS 'Fix #14 §L2 — master daftar role_code. FK menggantikan CHECK user_roles_role_check. is_active = metadata (UI/docs), bukan gate runtime.';
 COMMENT ON TABLE public.schema_migrations IS 'Tracks all applied DB migrations (A7 versioning system)';
+COMMENT ON FUNCTION public.get_dashboard_stats() IS 'Auth-only (auth.uid() IS NULL -> deny). Intentionally NOT admin-only: consumed by worker Dashboard, Analytics, Admin, WorkforceSimulation. See C-P1-03 batch 10.';
 
 -- ── ACL: NORMALISASI (revoke dulu, baru grant persis seperti DB live) ──
 -- MENGAPA REVOKE DULU: platform Supabase memberi anon/authenticated hak bawaan
@@ -16671,7 +16781,6 @@ REVOKE ALL ON TABLE public.announcements FROM PUBLIC, anon, authenticated, servi
 REVOKE ALL ON TABLE public.api_keys FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.api_rate_limits FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.approval_config FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON TABLE public.approval_instances FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.asset_assignments FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.assets FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.audit_chain FROM PUBLIC, anon, authenticated, service_role;
@@ -16730,6 +16839,7 @@ REVOKE ALL ON TABLE public.hr_benefit_catalog FROM PUBLIC, anon, authenticated, 
 REVOKE ALL ON TABLE public.hr_benefits FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.hr_calendar FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.hr_capability FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON TABLE public.hr_certifications FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.hr_coaching FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.hr_coaching_catalog FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.hr_competency_matrix FROM PUBLIC, anon, authenticated, service_role;
@@ -16777,7 +16887,6 @@ REVOKE ALL ON TABLE public.hr_training_catalog FROM PUBLIC, anon, authenticated,
 REVOKE ALL ON TABLE public.hr_voice FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.hr_voice_votes FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.hr_work_schedule FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON TABLE public.idx_nrp FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.incentives FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.integration_marketplace FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.integrations FROM PUBLIC, anon, authenticated, service_role;
@@ -16828,14 +16937,11 @@ REVOKE ALL ON TABLE public.reimbursements FROM PUBLIC, anon, authenticated, serv
 REVOKE ALL ON TABLE public.resignation_requests FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.reviews_360 FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.role_codes FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON TABLE public.role_page_access FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.role_permission_sets FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.safety_incidents FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.salary_adjustments FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.schema_migrations FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.screening_results FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON TABLE public.security_audit_log FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON TABLE public.session_store FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.session_tokens FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.settings FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.shift_assignments FROM PUBLIC, anon, authenticated, service_role;
@@ -16846,13 +16952,9 @@ REVOKE ALL ON TABLE public.simulations FROM PUBLIC, anon, authenticated, service
 REVOKE ALL ON TABLE public.sites FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.sso_providers FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.support_tickets FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON TABLE public.survey_responses FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.system_announcements FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON TABLE public.system_bootstrap FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.system_changelog FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.system_owner_identity FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON TABLE public.team_budgets FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON TABLE public.ticket_comments FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.tier_pricing FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.timesheets FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.transport_dispatch FROM PUBLIC, anon, authenticated, service_role;
@@ -16923,6 +17025,7 @@ REVOKE ALL ON SEQUENCE public.hr_position_skills_id_seq FROM PUBLIC, anon, authe
 REVOKE ALL ON SEQUENCE public.hr_production_daily_id_seq FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON SEQUENCE public.hr_production_id_seq FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON SEQUENCE public.hr_relations_id_seq FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON SEQUENCE public.hr_requests_id_seq FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON SEQUENCE public.hr_safety_id_seq FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON SEQUENCE public.hr_safety_incidents_id_seq FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON SEQUENCE public.hr_shift_swaps_id_seq FROM PUBLIC, anon, authenticated, service_role;
@@ -16950,16 +17053,12 @@ REVOKE ALL ON SEQUENCE public.permission_set_items_id_seq FROM PUBLIC, anon, aut
 REVOKE ALL ON SEQUENCE public.production_daily_id_seq FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON SEQUENCE public.push_subscriptions_id_seq FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON SEQUENCE public.rate_limits_id_seq FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON SEQUENCE public.role_page_access_id_seq FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON SEQUENCE public.role_permission_sets_id_seq FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON SEQUENCE public.schema_migrations_id_seq FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON SEQUENCE public.security_audit_log_id_seq FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON SEQUENCE public.shift_assignments_id_seq FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON SEQUENCE public.simulation_logs_id_seq FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON SEQUENCE public.sso_providers_id_seq FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON SEQUENCE public.survey_responses_id_seq FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON SEQUENCE public.system_owner_identity_id_seq FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON SEQUENCE public.team_budgets_id_seq FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON SEQUENCE public.timesheets_id_seq FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON SEQUENCE public.user_consents_id_seq FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON SEQUENCE public.user_role_assignments_id_seq FROM PUBLIC, anon, authenticated, service_role;
@@ -17015,6 +17114,7 @@ REVOKE ALL ON FUNCTION public.admin_get_headcount_plan() FROM PUBLIC, anon, auth
 REVOKE ALL ON FUNCTION public.admin_get_kpi_by_division() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_get_kpi_overview() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_get_kpi_trend() FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.admin_get_learning() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_get_leave() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_get_low_performers() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_get_master_data() FROM PUBLIC, anon, authenticated, service_role;
@@ -17106,15 +17206,8 @@ REVOKE ALL ON FUNCTION public.check_rate_limit(p_identifier text, p_endpoint tex
 REVOKE ALL ON FUNCTION public.check_registration_status(p_query text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.checkin_asset(p_asset_id text, p_condition text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.checkout_asset(p_asset_id text, p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.cleanup_ai_rate_limits() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.cleanup_api_rate_limits() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.cleanup_audit_log(p_days integer) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.cleanup_circuit_breakers(p_older_than_hours integer) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.cleanup_dashboard_cache() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.cleanup_expired_cache() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.cleanup_expired_data() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.cleanup_expired_otps() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.cleanup_expired_sessions() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.cleanup_login_attempts() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.cleanup_rate_limits() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.clock_in(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
@@ -17137,7 +17230,6 @@ REVOKE ALL ON FUNCTION public.create_webhook(p_event text, p_url text, p_secret 
 REVOKE ALL ON FUNCTION public.create_worker_request(p_nrp text, p_type text, p_detail text, p_note text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.decrypt_pii(p_encrypted bytea) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.delete_my_data(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.delete_session(p_token text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.download_payslip(p_nrp text, p_periode text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.download_tax_form(p_nrp text, p_year integer) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.employees_master_delete_trigger() FROM PUBLIC, anon, authenticated, service_role;
@@ -17219,9 +17311,9 @@ REVOKE ALL ON FUNCTION public.get_employee_documents(p_nrp text) FROM PUBLIC, an
 REVOKE ALL ON FUNCTION public.get_employee_mutations(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_employee_pii(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_employee_reset_target(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.get_employee_reset_targets() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_enabled_modules(p_area text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_enabled_modules_legacy_noarg() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_enps_score() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_equipment_util(p_machine text, p_from date, p_to date) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_estate_blocks() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_estate_field(p_date date) FROM PUBLIC, anon, authenticated, service_role;
@@ -17288,6 +17380,7 @@ REVOKE ALL ON FUNCTION public.get_my_compensation_intelligence(p_nrp text) FROM 
 REVOKE ALL ON FUNCTION public.get_my_consents(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_my_continuous_performance(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_my_documents(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.get_my_facility_requests() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_my_letters(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_my_okrs(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_my_pending_syncs() FROM PUBLIC, anon, authenticated, service_role;
@@ -17381,6 +17474,7 @@ REVOKE ALL ON FUNCTION public.get_worker_profile(p_nrp text) FROM PUBLIC, anon, 
 REVOKE ALL ON FUNCTION public.get_worker_referrals(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_worker_relations(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_worker_requests() FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.get_worker_requests(p_nrp text, p_type text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_worker_skills(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_worker_status(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_worker_tasks(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
@@ -17454,7 +17548,6 @@ REVOKE ALL ON FUNCTION public.register_session(p_session_id text, p_ip text, p_u
 REVOKE ALL ON FUNCTION public.reply_forum_post(p_post_id uuid, p_nrp text, p_content text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.report_safety_incident(p_nrp text, p_type text, p_zone text, p_desc text, p_severity text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.request_letter(p_nrp text, p_type text, p_purpose text, p_notes text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.request_password_reset(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.request_shift_swap(p_requester text, p_target text, p_req_date date, p_target_date date) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.request_training(p_nrp text, p_code text, p_reason text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.reset_circuit_breaker(p_identifier text, p_endpoint text) FROM PUBLIC, anon, authenticated, service_role;
@@ -17477,7 +17570,6 @@ REVOKE ALL ON FUNCTION public.submit_reimbursement(p_nrp text, p_category text, 
 REVOKE ALL ON FUNCTION public.submit_request(p_nrp text, p_type text, p_details text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.submit_resignation(p_nrp text, p_resign_date date, p_last_work_date date, p_reason text, p_notes text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.submit_survey(p_survey_id integer, p_nrp text, p_answers jsonb, p_score integer) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.submit_survey_response(p_survey_id text, p_nrp text, p_score integer, p_response text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.submit_travel_request(p_nrp text, p_destination text, p_purpose text, p_start_date date, p_end_date date, p_estimated_cost numeric) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.submit_voice(p_type text, p_nrp text, p_title text, p_details text, p_anonymous boolean) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.submit_whistleblower(p_category text, p_desc text) FROM PUBLIC, anon, authenticated, service_role;
@@ -17494,7 +17586,6 @@ REVOKE ALL ON FUNCTION public.update_task_status(p_task_id text, p_status text) 
 REVOKE ALL ON FUNCTION public.upload_document(p_nrp text, p_doc_type text, p_doc_name text, p_file_url text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.upsert_document(p_title text, p_content text, p_context text, p_embedding vector, p_metadata jsonb) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.validate_license(p_business_unit_id text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.validate_session(p_token text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.verify_admin_otp(p_code text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.verify_admin_otp_core(p_code text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.verify_audit_chain(p_start_id integer, p_end_id integer, p_mode text) FROM PUBLIC, anon, authenticated, service_role;
@@ -17577,9 +17668,6 @@ GRANT SELECT, UPDATE, USAGE ON TABLE public.approval_config_id_seq TO anon;
 GRANT SELECT, UPDATE, USAGE ON TABLE public.approval_config_id_seq TO authenticated;
 GRANT SELECT, UPDATE, USAGE ON TABLE public.approval_config_id_seq TO postgres;
 GRANT SELECT, UPDATE, USAGE ON TABLE public.approval_config_id_seq TO service_role;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.approval_instances TO authenticated;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.approval_instances TO postgres;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.approval_instances TO service_role;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.asset_assignments TO authenticated;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.asset_assignments TO postgres;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.asset_assignments TO service_role;
@@ -18120,9 +18208,6 @@ GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.hr_work_schedule TO authenticated;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.hr_work_schedule TO postgres;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.hr_work_schedule TO service_role;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.idx_nrp TO authenticated;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.idx_nrp TO postgres;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.idx_nrp TO service_role;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.incentives TO authenticated;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.incentives TO postgres;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.incentives TO service_role;
@@ -18359,13 +18444,6 @@ GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.reviews_360 TO authenticated;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.reviews_360 TO postgres;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.reviews_360 TO service_role;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.role_page_access TO authenticated;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.role_page_access TO postgres;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.role_page_access TO service_role;
-GRANT SELECT, UPDATE, USAGE ON TABLE public.role_page_access_id_seq TO anon;
-GRANT SELECT, UPDATE, USAGE ON TABLE public.role_page_access_id_seq TO authenticated;
-GRANT SELECT, UPDATE, USAGE ON TABLE public.role_page_access_id_seq TO postgres;
-GRANT SELECT, UPDATE, USAGE ON TABLE public.role_page_access_id_seq TO service_role;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.role_permission_sets TO authenticated;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.role_permission_sets TO postgres;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.role_permission_sets TO service_role;
@@ -18391,16 +18469,6 @@ GRANT SELECT, UPDATE, USAGE ON TABLE public.schema_migrations_id_seq TO service_
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.screening_results TO authenticated;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.screening_results TO postgres;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.screening_results TO service_role;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.security_audit_log TO authenticated;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.security_audit_log TO postgres;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.security_audit_log TO service_role;
-GRANT SELECT, UPDATE, USAGE ON TABLE public.security_audit_log_id_seq TO anon;
-GRANT SELECT, UPDATE, USAGE ON TABLE public.security_audit_log_id_seq TO authenticated;
-GRANT SELECT, UPDATE, USAGE ON TABLE public.security_audit_log_id_seq TO postgres;
-GRANT SELECT, UPDATE, USAGE ON TABLE public.security_audit_log_id_seq TO service_role;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.session_store TO authenticated;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.session_store TO postgres;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.session_store TO service_role;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.session_tokens TO authenticated;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.session_tokens TO postgres;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.session_tokens TO service_role;
@@ -18444,19 +18512,9 @@ GRANT SELECT, UPDATE, USAGE ON TABLE public.sso_providers_id_seq TO service_role
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.support_tickets TO authenticated;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.support_tickets TO postgres;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.support_tickets TO service_role;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.survey_responses TO authenticated;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.survey_responses TO postgres;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.survey_responses TO service_role;
-GRANT SELECT, UPDATE, USAGE ON TABLE public.survey_responses_id_seq TO anon;
-GRANT SELECT, UPDATE, USAGE ON TABLE public.survey_responses_id_seq TO authenticated;
-GRANT SELECT, UPDATE, USAGE ON TABLE public.survey_responses_id_seq TO postgres;
-GRANT SELECT, UPDATE, USAGE ON TABLE public.survey_responses_id_seq TO service_role;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.system_announcements TO authenticated;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.system_announcements TO postgres;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.system_announcements TO service_role;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.system_bootstrap TO authenticated;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.system_bootstrap TO postgres;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.system_bootstrap TO service_role;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.system_changelog TO authenticated;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.system_changelog TO postgres;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.system_changelog TO service_role;
@@ -18467,16 +18525,6 @@ GRANT SELECT, UPDATE, USAGE ON TABLE public.system_owner_identity_id_seq TO anon
 GRANT SELECT, UPDATE, USAGE ON TABLE public.system_owner_identity_id_seq TO authenticated;
 GRANT SELECT, UPDATE, USAGE ON TABLE public.system_owner_identity_id_seq TO postgres;
 GRANT SELECT, UPDATE, USAGE ON TABLE public.system_owner_identity_id_seq TO service_role;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.team_budgets TO authenticated;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.team_budgets TO postgres;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.team_budgets TO service_role;
-GRANT SELECT, UPDATE, USAGE ON TABLE public.team_budgets_id_seq TO anon;
-GRANT SELECT, UPDATE, USAGE ON TABLE public.team_budgets_id_seq TO authenticated;
-GRANT SELECT, UPDATE, USAGE ON TABLE public.team_budgets_id_seq TO postgres;
-GRANT SELECT, UPDATE, USAGE ON TABLE public.team_budgets_id_seq TO service_role;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.ticket_comments TO authenticated;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.ticket_comments TO postgres;
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.ticket_comments TO service_role;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.tier_pricing TO anon;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.tier_pricing TO authenticated;
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.tier_pricing TO postgres;
@@ -18685,6 +18733,7 @@ GRANT EXECUTE ON FUNCTION public.admin_get_feature_flags() TO postgres;
 GRANT EXECUTE ON FUNCTION public.admin_get_feature_flags() TO service_role;
 GRANT EXECUTE ON FUNCTION public.admin_get_headcount_plan() TO postgres;
 GRANT EXECUTE ON FUNCTION public.admin_get_headcount_plan() TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_get_kpi_by_division() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_get_kpi_by_division() TO postgres;
 GRANT EXECUTE ON FUNCTION public.admin_get_kpi_by_division() TO service_role;
 GRANT EXECUTE ON FUNCTION public.admin_get_kpi_overview() TO authenticated;
@@ -18693,6 +18742,9 @@ GRANT EXECUTE ON FUNCTION public.admin_get_kpi_overview() TO service_role;
 GRANT EXECUTE ON FUNCTION public.admin_get_kpi_trend() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_get_kpi_trend() TO postgres;
 GRANT EXECUTE ON FUNCTION public.admin_get_kpi_trend() TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_get_learning() TO PUBLIC;
+GRANT EXECUTE ON FUNCTION public.admin_get_learning() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_get_learning() TO postgres;
 GRANT EXECUTE ON FUNCTION public.admin_get_leave() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_get_leave() TO postgres;
 GRANT EXECUTE ON FUNCTION public.admin_get_leave() TO service_role;
@@ -18795,6 +18847,7 @@ GRANT EXECUTE ON FUNCTION public.admin_set_employee_role(p_target_nrp text, p_ro
 GRANT EXECUTE ON FUNCTION public.admin_set_feature_flag(p_name text, p_enabled boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_set_feature_flag(p_name text, p_enabled boolean) TO postgres;
 GRANT EXECUTE ON FUNCTION public.admin_set_feature_flag(p_name text, p_enabled boolean) TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_set_role(p_nrp text, p_level integer, p_scope text, p_plan text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_set_role(p_nrp text, p_level integer, p_scope text, p_plan text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.admin_set_role(p_nrp text, p_level integer, p_scope text, p_plan text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.admin_toggle_webhook(p_id bigint, p_active boolean) TO authenticated;
@@ -18926,24 +18979,10 @@ GRANT EXECUTE ON FUNCTION public.checkin_asset(p_asset_id text, p_condition text
 GRANT EXECUTE ON FUNCTION public.checkout_asset(p_asset_id text, p_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.checkout_asset(p_asset_id text, p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.checkout_asset(p_asset_id text, p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.cleanup_ai_rate_limits() TO postgres;
-GRANT EXECUTE ON FUNCTION public.cleanup_ai_rate_limits() TO service_role;
-GRANT EXECUTE ON FUNCTION public.cleanup_api_rate_limits() TO postgres;
-GRANT EXECUTE ON FUNCTION public.cleanup_api_rate_limits() TO service_role;
 GRANT EXECUTE ON FUNCTION public.cleanup_audit_log(p_days integer) TO postgres;
 GRANT EXECUTE ON FUNCTION public.cleanup_audit_log(p_days integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.cleanup_circuit_breakers(p_older_than_hours integer) TO postgres;
-GRANT EXECUTE ON FUNCTION public.cleanup_circuit_breakers(p_older_than_hours integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.cleanup_dashboard_cache() TO postgres;
-GRANT EXECUTE ON FUNCTION public.cleanup_dashboard_cache() TO service_role;
-GRANT EXECUTE ON FUNCTION public.cleanup_expired_cache() TO postgres;
-GRANT EXECUTE ON FUNCTION public.cleanup_expired_cache() TO service_role;
-GRANT EXECUTE ON FUNCTION public.cleanup_expired_data() TO postgres;
-GRANT EXECUTE ON FUNCTION public.cleanup_expired_data() TO service_role;
 GRANT EXECUTE ON FUNCTION public.cleanup_expired_otps() TO postgres;
 GRANT EXECUTE ON FUNCTION public.cleanup_expired_otps() TO service_role;
-GRANT EXECUTE ON FUNCTION public.cleanup_expired_sessions() TO postgres;
-GRANT EXECUTE ON FUNCTION public.cleanup_expired_sessions() TO service_role;
 GRANT EXECUTE ON FUNCTION public.cleanup_login_attempts() TO postgres;
 GRANT EXECUTE ON FUNCTION public.cleanup_login_attempts() TO service_role;
 GRANT EXECUTE ON FUNCTION public.cleanup_rate_limits() TO authenticated;
@@ -18998,8 +19037,6 @@ GRANT EXECUTE ON FUNCTION public.decrypt_pii(p_encrypted bytea) TO postgres;
 GRANT EXECUTE ON FUNCTION public.decrypt_pii(p_encrypted bytea) TO service_role;
 GRANT EXECUTE ON FUNCTION public.delete_my_data(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.delete_my_data(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.delete_session(p_token text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.delete_session(p_token text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.download_payslip(p_nrp text, p_periode text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.download_payslip(p_nrp text, p_periode text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.download_tax_form(p_nrp text, p_year integer) TO postgres;
@@ -19193,6 +19230,9 @@ GRANT EXECUTE ON FUNCTION public.get_employee_pii(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_employee_reset_target(p_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_employee_reset_target(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_employee_reset_target(p_nrp text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_employee_reset_targets() TO PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_employee_reset_targets() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_employee_reset_targets() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_enabled_modules(p_area text) TO PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_enabled_modules(p_area text) TO anon;
 GRANT EXECUTE ON FUNCTION public.get_enabled_modules(p_area text) TO authenticated;
@@ -19201,8 +19241,6 @@ GRANT EXECUTE ON FUNCTION public.get_enabled_modules(p_area text) TO service_rol
 GRANT EXECUTE ON FUNCTION public.get_enabled_modules_legacy_noarg() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_enabled_modules_legacy_noarg() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_enabled_modules_legacy_noarg() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_enps_score() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_enps_score() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_equipment_util(p_machine text, p_from date, p_to date) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_equipment_util(p_machine text, p_from date, p_to date) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_estate_blocks() TO authenticated;
@@ -19354,6 +19392,9 @@ GRANT EXECUTE ON FUNCTION public.get_my_continuous_performance(p_nrp text) TO po
 GRANT EXECUTE ON FUNCTION public.get_my_continuous_performance(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_my_documents(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_my_documents(p_nrp text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_my_facility_requests() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_my_facility_requests() TO postgres;
+GRANT EXECUTE ON FUNCTION public.get_my_facility_requests() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_my_letters(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_my_letters(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_my_okrs(p_nrp text) TO authenticated;
@@ -19594,6 +19635,9 @@ GRANT EXECUTE ON FUNCTION public.get_worker_relations(p_nrp text) TO service_rol
 GRANT EXECUTE ON FUNCTION public.get_worker_requests() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_worker_requests() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_worker_requests() TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_worker_requests(p_nrp text, p_type text) TO PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_worker_requests(p_nrp text, p_type text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_worker_requests(p_nrp text, p_type text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_worker_skills(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_worker_skills(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_worker_status(p_nrp text) TO authenticated;
@@ -19791,8 +19835,6 @@ GRANT EXECUTE ON FUNCTION public.report_safety_incident(p_nrp text, p_type text,
 GRANT EXECUTE ON FUNCTION public.report_safety_incident(p_nrp text, p_type text, p_zone text, p_desc text, p_severity text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.request_letter(p_nrp text, p_type text, p_purpose text, p_notes text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.request_letter(p_nrp text, p_type text, p_purpose text, p_notes text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.request_password_reset(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.request_password_reset(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.request_shift_swap(p_requester text, p_target text, p_req_date date, p_target_date date) TO postgres;
 GRANT EXECUTE ON FUNCTION public.request_shift_swap(p_requester text, p_target text, p_req_date date, p_target_date date) TO service_role;
 GRANT EXECUTE ON FUNCTION public.request_training(p_nrp text, p_code text, p_reason text) TO postgres;
@@ -19844,8 +19886,6 @@ GRANT EXECUTE ON FUNCTION public.submit_resignation(p_nrp text, p_resign_date da
 GRANT EXECUTE ON FUNCTION public.submit_survey(p_survey_id integer, p_nrp text, p_answers jsonb, p_score integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.submit_survey(p_survey_id integer, p_nrp text, p_answers jsonb, p_score integer) TO postgres;
 GRANT EXECUTE ON FUNCTION public.submit_survey(p_survey_id integer, p_nrp text, p_answers jsonb, p_score integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.submit_survey_response(p_survey_id text, p_nrp text, p_score integer, p_response text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.submit_survey_response(p_survey_id text, p_nrp text, p_score integer, p_response text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.submit_travel_request(p_nrp text, p_destination text, p_purpose text, p_start_date date, p_end_date date, p_estimated_cost numeric) TO postgres;
 GRANT EXECUTE ON FUNCTION public.submit_travel_request(p_nrp text, p_destination text, p_purpose text, p_start_date date, p_end_date date, p_estimated_cost numeric) TO service_role;
 GRANT EXECUTE ON FUNCTION public.submit_voice(p_type text, p_nrp text, p_title text, p_details text, p_anonymous boolean) TO postgres;
@@ -19885,8 +19925,6 @@ GRANT EXECUTE ON FUNCTION public.upsert_document(p_title text, p_content text, p
 GRANT EXECUTE ON FUNCTION public.upsert_document(p_title text, p_content text, p_context text, p_embedding vector, p_metadata jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.validate_license(p_business_unit_id text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.validate_license(p_business_unit_id text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.validate_session(p_token text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.validate_session(p_token text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.verify_admin_otp(p_code text) TO anon;
 GRANT EXECUTE ON FUNCTION public.verify_admin_otp(p_code text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.verify_admin_otp(p_code text) TO postgres;

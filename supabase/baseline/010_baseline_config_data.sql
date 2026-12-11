@@ -48,8 +48,6 @@ DO $$ BEGIN
     RAISE NOTICE 'module_definitions sudah berisi data — dilewati';
     RETURN;
   END IF;
-  INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('worker_compensation', 'worker_compensation', 'Compensation Intel', 'CORE', NULL, '0', 'false', 'DollarSign', '73', 'true', '2026-09-06 13:29:00.111314+00'::timestamptz, '/worker/compensation', 'CompensationIntel', 'worker');
-  INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('worker_continuous', 'worker_continuous', 'Continuous Perf', 'CORE', NULL, '0', 'false', 'RefreshCw', '74', 'true', '2026-09-06 13:29:00.111314+00'::timestamptz, '/worker/continuous-perf', 'ContinuousPerf', 'worker');
   INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('worker_training', 'worker_training', 'Training Form', 'CORE', NULL, '0', 'false', 'BookOpen', '81', 'true', '2026-09-06 13:29:00.111314+00'::timestamptz, '/worker/training', 'TrainingForm', 'worker');
   INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('worker_emergency', 'worker_emergency', 'Prosedur Darurat', 'GOVERNANCE', NULL, '0', 'false', 'AlertTriangle', '561', 'true', '2026-09-06 13:29:00.111314+00'::timestamptz, '/worker/emergency', 'EmergencyProcedures', 'worker');
   INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('worker_facility', 'worker_facility', 'Fasilitas', 'CORE', NULL, '0', 'false', 'Building', '651', 'true', '2026-09-06 13:29:00.111314+00'::timestamptz, '/worker/facility', 'FacilityRequest', 'worker');
@@ -98,7 +96,6 @@ DO $$ BEGIN
   INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('worker_changepw', 'worker_changepw', 'Ubah Password', 'PLATFORM', NULL, '0', 'false', 'Key', '999', 'true', '2026-09-06 13:29:00.111314+00'::timestamptz, '/worker/change-password', 'WorkerChangePassword', 'worker');
   INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('worker_mfa', 'worker_mfa', 'MFA Setup', 'PLATFORM', NULL, '0', 'false', 'Lock', '998', 'true', '2026-09-06 13:29:00.111314+00'::timestamptz, '/worker/mfa', 'MfaSetup', 'worker');
   INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('worker_request', 'worker_request', 'Buat Pengajuan', 'CORE', NULL, '0', 'false', 'Send', '56', 'true', '2026-09-06 13:29:00.111314+00'::timestamptz, '/worker/request', 'MultiStepRequest', 'worker');
-  INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('worker_taskboard', 'worker_taskboard', 'Task Board', 'CORE', NULL, '0', 'false', 'ListTodo', '57', 'true', '2026-09-06 13:29:00.111314+00'::timestamptz, '/worker/task-board', 'TaskBoard', 'worker');
   INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('mod_020', 'referral', 'Referral', 'CORE', NULL, '0', 'false', 'Share2', '150', 'true', '2026-09-03 03:02:54.273916+00'::timestamptz, '/worker/referral', 'ReferralPage', 'worker');
   INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('mod_016', 'offboarding', 'Offboarding', 'CORE', NULL, '0', 'false', 'UserMinus', '120', 'true', '2026-09-03 03:02:54.273916+00'::timestamptz, '/admin/exit', 'Offboarding', 'admin');
   INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('mod_023', 'workforce_planning', 'Workforce Planning', 'CORE', NULL, '0', 'false', 'TrendingUp', '220', 'true', '2026-09-03 03:02:54.273916+00'::timestamptz, '/admin/workforce', 'HeadcountPage', 'admin');
@@ -151,12 +148,9 @@ DO $$ BEGIN
   INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('mod_062', 'certifications', 'Sertifikasi', 'GOVERNANCE', NULL, '2', 'false', 'Award', '420', 'true', '2026-09-03 03:02:54.273916+00'::timestamptz, '/admin/certifications', 'CertificationsPage', 'admin');
   INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('mod_021', 'ceo_dashboard', 'CEO Dashboard', 'CORE', NULL, '0', 'false', 'Layout', '200', 'true', '2026-09-03 03:02:54.273916+00'::timestamptz, '/dashboard', 'Dashboard', 'admin');
   INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('mod_022', 'analytics', 'Analytics', 'CORE', NULL, '0', 'false', 'PieChart', '210', 'true', '2026-09-03 03:02:54.273916+00'::timestamptz, '/admin/analytics', 'Analytics', 'admin');
-  INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('worker_perf_notes', 'worker_perf_notes', 'Performance Notes', 'CORE', NULL, '0', 'false', 'FileText', '71', 'true', '2026-09-06 13:29:00.111314+00'::timestamptz, '/worker/performance-notes', 'PerformanceNotes', 'worker');
-  INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('worker_okr', 'worker_okr', 'My OKR', 'CORE', NULL, '0', 'false', 'Target', '61', 'true', '2026-09-06 13:29:00.111314+00'::timestamptz, '/worker/okr', 'Okrs', 'worker');
   INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('worker_surveys', 'worker_surveys', 'Surveys', 'PLATFORM', NULL, '0', 'false', 'Clipboard', '131', 'true', '2026-09-06 13:29:00.111314+00'::timestamptz, '/worker/surveys', 'SurveyPage', 'worker');
   INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('worker_voice', 'worker_voice', 'Voice & Ideas', 'PLATFORM', NULL, '0', 'false', 'MessageCircle', '141', 'true', '2026-09-06 13:29:00.111314+00'::timestamptz, '/worker/voice', 'VoiceIdeasPage', 'worker');
   INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('worker_forum', 'worker_forum', 'Forum Diskusi', 'PLATFORM', NULL, '0', 'false', 'MessagesSquare', '151', 'true', '2026-09-06 13:29:00.111314+00'::timestamptz, '/worker/forum', 'ForumDiskusi', 'worker');
-  INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('worker_perf_trend', 'worker_perf_trend', 'Performance Trend', 'CORE', NULL, '0', 'false', 'TrendingUp', '72', 'true', '2026-09-06 13:29:00.111314+00'::timestamptz, '/worker/perf-trend', 'PerformanceTrend', 'worker');
   INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('admin_reset_pw', 'admin_reset_pw', 'Reset Password Worker', 'PLATFORM', NULL, '0', 'false', 'KeyRound', '997', 'true', '2026-09-06 13:29:00.313317+00'::timestamptz, '/admin/reset-password', 'ResetPassword', 'admin');
   INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('admin_mfa', 'admin_mfa', 'MFA Setup Admin', 'PLATFORM', NULL, '0', 'false', 'Lock', '996', 'true', '2026-09-06 13:29:00.313317+00'::timestamptz, '/admin/mfa', 'MfaSetup', 'admin');
   INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('admin_chain', 'admin_chain', 'Audit Chain', 'GOVERNANCE', NULL, '0', 'false', 'Link', '331', 'true', '2026-09-06 13:29:00.313317+00'::timestamptz, '/admin/chain', 'AuditChainPage', 'admin');
@@ -203,6 +197,12 @@ DO $$ BEGIN
   INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('admin_mill_breakdown', 'MILL_BREAKDOWN_ADM', 'Mill Breakdown', 'INDUSTRY', 'Breakdown Log (admin)', '0', 'false', '????', '6', 'true', '2026-09-13 10:08:25.70684+00'::timestamptz, '/admin/mill/breakdown', 'BreakdownLog', 'admin');
   INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('admin_mill_shift', 'MILL_SHIFT_ADM', 'Mill Shift', 'INDUSTRY', 'Jadwal Shift Pabrik (admin)', '0', 'false', '????', '7', 'true', '2026-09-13 10:10:41.296155+00'::timestamptz, '/admin/mill/shift', 'MillShiftSchedule', 'admin');
   INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('dashboard_landing', 'dashboard_landing', 'CEO Dashboard', 'INTELLIGENCE', NULL, '0', 'false', 'Layout', '201', 'false', '2026-09-06 13:29:00.313317+00'::timestamptz, '/dashboard', 'Dashboard', 'admin');
+  INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('worker_compensation', 'worker_compensation', 'Compensation Intel', 'CORE', NULL, '0', 'false', 'DollarSign', '73', 'false', '2026-09-06 13:29:00.111314+00'::timestamptz, '/worker/compensation', 'CompensationIntel', 'worker');
+  INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('worker_continuous', 'worker_continuous', 'Continuous Perf', 'CORE', NULL, '0', 'false', 'RefreshCw', '74', 'false', '2026-09-06 13:29:00.111314+00'::timestamptz, '/worker/continuous-perf', 'ContinuousPerf', 'worker');
+  INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('worker_taskboard', 'worker_taskboard', 'Task Board', 'CORE', NULL, '0', 'false', 'ListTodo', '57', 'false', '2026-09-06 13:29:00.111314+00'::timestamptz, '/worker/task-board', 'TaskBoard', 'worker');
+  INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('worker_perf_notes', 'worker_perf_notes', 'Performance Notes', 'CORE', NULL, '0', 'false', 'FileText', '71', 'false', '2026-09-06 13:29:00.111314+00'::timestamptz, '/worker/performance-notes', 'PerformanceNotes', 'worker');
+  INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('worker_okr', 'worker_okr', 'My OKR', 'CORE', NULL, '0', 'false', 'Target', '61', 'false', '2026-09-06 13:29:00.111314+00'::timestamptz, '/worker/okr', 'Okrs', 'worker');
+  INSERT INTO public.module_definitions (id, module_code, module_name, module_group, description, minimum_tier_required, is_industry_module, menu_icon, menu_order, is_active, created_at, route_path, route_component, route_group) VALUES ('worker_perf_trend', 'worker_perf_trend', 'Performance Trend', 'CORE', NULL, '0', 'false', 'TrendingUp', '72', 'false', '2026-09-06 13:29:00.111314+00'::timestamptz, '/worker/perf-trend', 'PerformanceTrend', 'worker');
 END $$;
 
 -- ── config_categories (10 baris) ──
@@ -360,29 +360,29 @@ DO $$ BEGIN
   INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('6403db79-8522-4bae-9233-6f6090546359', 'BU04', 'safety', 'true', NULL, NULL, '2026-09-03 03:45:48.003651+00'::timestamptz);
   INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('35b38fe5-ea75-433f-8a47-008366203b49', 'BU04', 'qhse', 'true', NULL, NULL, '2026-09-03 03:45:48.003651+00'::timestamptz);
   INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('e029f5c0-66e2-4ad8-be20-abdd223cfa44', 'BU04', 'certifications', 'true', NULL, NULL, '2026-09-03 03:45:48.003651+00'::timestamptz);
-  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('790770ea-7c72-499c-b5eb-3a93266e2cc5', 'BU04', 'mining_simper', 'true', NULL, NULL, '2026-09-03 03:45:48.003651+00'::timestamptz);
-  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('4f0e4b23-7030-48ce-a798-10e2a0e826b2', 'BU04', 'mining_equipment', 'true', NULL, NULL, '2026-09-03 03:45:48.003651+00'::timestamptz);
-  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('9d8ac1c5-9b09-44c0-a2df-5f987811b207', 'BU04', 'mining_production', 'true', NULL, NULL, '2026-09-03 03:45:48.003651+00'::timestamptz);
-  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('97f57abf-6916-4a47-a57b-45e653b9aa26', 'BU04', 'mining_fuel', 'true', NULL, NULL, '2026-09-03 03:45:48.003651+00'::timestamptz);
-  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('381ad0ee-fcf8-4ff7-b3c9-0e0790eecaf1', 'BU04', 'mining_fatigue', 'true', NULL, NULL, '2026-09-03 03:45:48.003651+00'::timestamptz);
-  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('d49ddebd-d306-4ed9-bcef-d4d2b7edc8a4', 'BU04', 'mining_safety', 'true', NULL, NULL, '2026-09-03 03:45:48.003651+00'::timestamptz);
-  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('2ad966ba-3876-4ac8-9f1d-6e4d8090b7b2', 'BU04', 'mining_jsa', 'true', NULL, NULL, '2026-09-03 03:45:48.003651+00'::timestamptz);
-  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('a73c1b05-9a11-4f18-98c3-f66d963c7023', 'BU04', 'estate_harvest', 'true', NULL, NULL, '2026-09-03 03:45:48.003651+00'::timestamptz);
-  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('96e42f54-4332-4575-94ba-d63a1fe2f564', 'BU04', 'estate_blocks', 'true', NULL, NULL, '2026-09-03 03:45:48.003651+00'::timestamptz);
-  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('ac48a184-50f7-4d2d-a9cc-8668777eb348', 'BU04', 'estate_irrigation', 'true', NULL, NULL, '2026-09-03 03:45:48.003651+00'::timestamptz);
-  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('e730a47f-1d3e-4d56-a2b3-c8671c2a41ba', 'BU04', 'estate_nursery', 'true', NULL, NULL, '2026-09-03 03:45:48.003651+00'::timestamptz);
-  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('f76ac0df-3101-4f75-8378-32473a1aaa47', 'BU04', 'estate_transport', 'true', NULL, NULL, '2026-09-03 03:45:48.003651+00'::timestamptz);
-  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('a920dcdd-3379-4f4b-97de-24045db247be', 'BU04', 'estate_field', 'true', NULL, NULL, '2026-09-03 03:45:48.003651+00'::timestamptz);
-  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('158eff22-1ea1-4767-878a-c59ad20e78e9', 'BU04', 'estate_yield', 'true', NULL, NULL, '2026-09-03 03:45:48.003651+00'::timestamptz);
-  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('9731cd85-efea-4bb4-8ab6-4723b6510e7d', 'BU04', 'mill_boiler', 'true', NULL, NULL, '2026-09-03 03:45:48.003651+00'::timestamptz);
-  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('64556e50-bb6b-40ee-88e4-b55b6968d915', 'BU04', 'mill_press', 'true', NULL, NULL, '2026-09-03 03:45:48.003651+00'::timestamptz);
-  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('5644a49b-0b9a-47a6-8d85-9d5e0d11e8cb', 'BU04', 'mill_qc', 'true', NULL, NULL, '2026-09-03 03:45:48.003651+00'::timestamptz);
-  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('d90acd8e-7602-4b43-b7a0-22b3fe5cb61c', 'BU04', 'mill_packing', 'true', NULL, NULL, '2026-09-03 03:45:48.003651+00'::timestamptz);
-  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('a6d22f5e-cb8e-45f9-9ede-f0978136da53', 'BU04', 'mill_maintenance', 'true', NULL, NULL, '2026-09-03 03:45:48.003651+00'::timestamptz);
-  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('9a1fc113-733f-40c9-af88-155c37991b8b', 'BU04', 'mill_breakdown', 'true', NULL, NULL, '2026-09-03 03:45:48.003651+00'::timestamptz);
-  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('5f2b57f3-44a7-4695-a029-eb3b339643d7', 'BU04', 'mill_shift', 'true', NULL, NULL, '2026-09-03 03:45:48.003651+00'::timestamptz);
   INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('4e8091f4-d701-44fd-9952-970ce81cf339', 'BU04', 'attendance', 'true', 'OWNER001', '2026-09-03 04:04:22.014143+00'::timestamptz, '2026-09-03 03:45:48.003651+00'::timestamptz);
   INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('9f45545a-3a9a-4760-98f2-7680145a5698', 'BU04', 'profile', 'true', 'OWNER001', '2026-09-08 01:45:48.394609+00'::timestamptz, '2026-09-03 03:45:48.003651+00'::timestamptz);
+  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('790770ea-7c72-499c-b5eb-3a93266e2cc5', 'BU04', 'mining_simper', 'false', 'SYSTEM', '2026-12-10 10:24:20.999029+00'::timestamptz, '2026-09-03 03:45:48.003651+00'::timestamptz);
+  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('4f0e4b23-7030-48ce-a798-10e2a0e826b2', 'BU04', 'mining_equipment', 'false', 'SYSTEM', '2026-12-10 10:24:20.999029+00'::timestamptz, '2026-09-03 03:45:48.003651+00'::timestamptz);
+  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('9d8ac1c5-9b09-44c0-a2df-5f987811b207', 'BU04', 'mining_production', 'false', 'SYSTEM', '2026-12-10 10:24:20.999029+00'::timestamptz, '2026-09-03 03:45:48.003651+00'::timestamptz);
+  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('97f57abf-6916-4a47-a57b-45e653b9aa26', 'BU04', 'mining_fuel', 'false', 'SYSTEM', '2026-12-10 10:24:20.999029+00'::timestamptz, '2026-09-03 03:45:48.003651+00'::timestamptz);
+  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('381ad0ee-fcf8-4ff7-b3c9-0e0790eecaf1', 'BU04', 'mining_fatigue', 'false', 'SYSTEM', '2026-12-10 10:24:20.999029+00'::timestamptz, '2026-09-03 03:45:48.003651+00'::timestamptz);
+  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('d49ddebd-d306-4ed9-bcef-d4d2b7edc8a4', 'BU04', 'mining_safety', 'false', 'SYSTEM', '2026-12-10 10:24:20.999029+00'::timestamptz, '2026-09-03 03:45:48.003651+00'::timestamptz);
+  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('2ad966ba-3876-4ac8-9f1d-6e4d8090b7b2', 'BU04', 'mining_jsa', 'false', 'SYSTEM', '2026-12-10 10:24:20.999029+00'::timestamptz, '2026-09-03 03:45:48.003651+00'::timestamptz);
+  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('a73c1b05-9a11-4f18-98c3-f66d963c7023', 'BU04', 'estate_harvest', 'false', 'SYSTEM', '2026-12-10 10:24:20.999029+00'::timestamptz, '2026-09-03 03:45:48.003651+00'::timestamptz);
+  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('96e42f54-4332-4575-94ba-d63a1fe2f564', 'BU04', 'estate_blocks', 'false', 'SYSTEM', '2026-12-10 10:24:20.999029+00'::timestamptz, '2026-09-03 03:45:48.003651+00'::timestamptz);
+  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('ac48a184-50f7-4d2d-a9cc-8668777eb348', 'BU04', 'estate_irrigation', 'false', 'SYSTEM', '2026-12-10 10:24:20.999029+00'::timestamptz, '2026-09-03 03:45:48.003651+00'::timestamptz);
+  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('e730a47f-1d3e-4d56-a2b3-c8671c2a41ba', 'BU04', 'estate_nursery', 'false', 'SYSTEM', '2026-12-10 10:24:20.999029+00'::timestamptz, '2026-09-03 03:45:48.003651+00'::timestamptz);
+  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('f76ac0df-3101-4f75-8378-32473a1aaa47', 'BU04', 'estate_transport', 'false', 'SYSTEM', '2026-12-10 10:24:20.999029+00'::timestamptz, '2026-09-03 03:45:48.003651+00'::timestamptz);
+  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('a920dcdd-3379-4f4b-97de-24045db247be', 'BU04', 'estate_field', 'false', 'SYSTEM', '2026-12-10 10:24:20.999029+00'::timestamptz, '2026-09-03 03:45:48.003651+00'::timestamptz);
+  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('158eff22-1ea1-4767-878a-c59ad20e78e9', 'BU04', 'estate_yield', 'false', 'SYSTEM', '2026-12-10 10:24:20.999029+00'::timestamptz, '2026-09-03 03:45:48.003651+00'::timestamptz);
+  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('9731cd85-efea-4bb4-8ab6-4723b6510e7d', 'BU04', 'mill_boiler', 'false', 'SYSTEM', '2026-12-10 10:24:20.999029+00'::timestamptz, '2026-09-03 03:45:48.003651+00'::timestamptz);
+  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('64556e50-bb6b-40ee-88e4-b55b6968d915', 'BU04', 'mill_press', 'false', 'SYSTEM', '2026-12-10 10:24:20.999029+00'::timestamptz, '2026-09-03 03:45:48.003651+00'::timestamptz);
+  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('5644a49b-0b9a-47a6-8d85-9d5e0d11e8cb', 'BU04', 'mill_qc', 'false', 'SYSTEM', '2026-12-10 10:24:20.999029+00'::timestamptz, '2026-09-03 03:45:48.003651+00'::timestamptz);
+  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('d90acd8e-7602-4b43-b7a0-22b3fe5cb61c', 'BU04', 'mill_packing', 'false', 'SYSTEM', '2026-12-10 10:24:20.999029+00'::timestamptz, '2026-09-03 03:45:48.003651+00'::timestamptz);
+  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('a6d22f5e-cb8e-45f9-9ede-f0978136da53', 'BU04', 'mill_maintenance', 'false', 'SYSTEM', '2026-12-10 10:24:20.999029+00'::timestamptz, '2026-09-03 03:45:48.003651+00'::timestamptz);
+  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('9a1fc113-733f-40c9-af88-155c37991b8b', 'BU04', 'mill_breakdown', 'false', 'SYSTEM', '2026-12-10 10:24:20.999029+00'::timestamptz, '2026-09-03 03:45:48.003651+00'::timestamptz);
+  INSERT INTO public.business_unit_modules (id, business_unit_id, module_code, is_enabled, toggled_by, toggled_at, created_at) VALUES ('5f2b57f3-44a7-4695-a029-eb3b339643d7', 'BU04', 'mill_shift', 'false', 'SYSTEM', '2026-12-10 10:24:20.999029+00'::timestamptz, '2026-09-03 03:45:48.003651+00'::timestamptz);
 END $$;
 
 -- ── master_divisions (48 baris) ──
@@ -489,61 +489,7 @@ DO $$ BEGIN
   INSERT INTO public.master_employment_status (id, status_code, status_name, is_active) VALUES ('5', 'INTERN', 'Internship/Magang', 'true');
 END $$;
 
--- ── role_page_access (48 baris) ──
-DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM public.role_page_access LIMIT 1) THEN
-    RAISE NOTICE 'role_page_access sudah berisi data — dilewati';
-    RETURN;
-  END IF;
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('1', 'admin_pusat', '/admin/*', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('2', 'admin_hrd', '/admin/employees', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('3', 'admin_hrd', '/admin/recruitment', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('4', 'admin_hrd', '/admin/kpi', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('5', 'admin_hrd', '/admin/learning', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('6', 'admin_hrd', '/admin/talent', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('7', 'admin_hrd', '/admin/exit', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('8', 'admin_hrd', '/admin/requests', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('9', 'admin_hrd', '/admin/review-360', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('10', 'admin_hrd', '/admin/*', 'false', 'false', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('11', 'admin_finance', '/admin/payroll', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('12', 'admin_finance', '/admin/budget', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('13', 'admin_finance', '/admin/timesheet', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('14', 'admin_finance', '/admin/overtime', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('15', 'admin_finance', '/admin/export', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('16', 'admin_finance', '/admin/kpi', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('17', 'admin_finance', '/admin/*', 'false', 'false', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('18', 'admin_operasional', '/admin/requests', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('19', 'admin_operasional', '/admin/leave', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('20', 'admin_operasional', '/admin/overtime', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('21', 'admin_operasional', '/admin/timesheet', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('22', 'admin_operasional', '/admin/shift-swap', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('23', 'admin_operasional', '/admin/assets', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('24', 'admin_operasional', '/admin/*', 'false', 'false', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('25', 'admin_mining', '/worker/simper', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('26', 'admin_mining', '/worker/heavy-equip', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('27', 'admin_mining', '/worker/fatigue', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('28', 'admin_mining', '/worker/production', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('29', 'admin_mining', '/worker/safety', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('30', 'admin_mining', '/worker/emergency', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('31', 'admin_mining', '/worker/jsa', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('32', 'admin_mining', '/admin/*', 'false', 'false', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('33', 'admin_mill', '/worker/boiler', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('34', 'admin_mill', '/worker/machines', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('35', 'admin_mill', '/worker/qc', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('36', 'admin_mill', '/worker/packing', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('37', 'admin_mill', '/worker/maintenance', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('38', 'admin_mill', '/worker/breakdown', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('39', 'admin_mill', '/worker/shift', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('40', 'admin_mill', '/admin/*', 'false', 'false', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('41', 'admin_estate', '/worker/harvest', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('42', 'admin_estate', '/worker/blocks', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('43', 'admin_estate', '/worker/transport', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('44', 'admin_estate', '/worker/nursery', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('45', 'admin_estate', '/worker/irrigation', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('46', 'admin_estate', '/worker/facility', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('47', 'admin_estate', '/worker/medical', 'true', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz);
-  INSERT INTO public.role_page_access (id, role_code, page_pattern, can_access, can_action, created_at) VALUES ('48', 'admin_estate', '/admin/*', 'false', 'false', '2026-09-03 14:49:48.795518+00'::timestamptz);
-END $$;
+-- role_page_access: dilewati (tabel tidak ada di DB sumber)
 
 -- ── role_permission_sets (25 baris) ──
 DO $$ BEGIN
@@ -1905,6 +1851,331 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '291_get_employee_reset_target.sql') THEN
     INSERT INTO public.schema_migrations (version, filename, checksum, description)
     VALUES ('291', '291_get_employee_reset_target.sql', 'af9caae6001e446af905ffa1efa83f81967a0889c2fa7a1e8c8290c727800b61', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '292_drop_survey_jalur_b.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('292', '292_drop_survey_jalur_b.sql', '0469957e44734876a55c34985b28b6a6b800b57f660fcbf7f5ff10f18d562d54', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '293_unify_reset_password_hash.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('293', '293_unify_reset_password_hash.sql', 'b39e350c6c0e0ec39c6dc5c5a37e816748df90120972d2bc37698d10fdb0118a', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '294_fix_request_password_reset_msg.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('294', '294_fix_request_password_reset_msg.sql', '3116979c7d3a139935aeb598b78367e46de56c7f2fe2d3a63fc9bb7a8908e824', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '295_guard_get_workforce_planning.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('295', '295_guard_get_workforce_planning.sql', 'f8c709bd695ce0511952c77a47f99e30f762aab2aff0b3ab3c9cff0073c8ed2d', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '296_guard_asset_checkout_checkin.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('296', '296_guard_asset_checkout_checkin.sql', 'e0dbd3daa4ed5248cff1bcc4c89f36053bf466e1c7da3a2c625e44fe17630e1e', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '297_guard_people_org_rpcs.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('297', '297_guard_people_org_rpcs.sql', '9ec0b3409dd55be8040c13dc95cb24743ca7db9abd9e850d82bc14bfb0b7cf46', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '298_guard_talent_kpi_rpcs.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('298', '298_guard_talent_kpi_rpcs.sql', '7ecfa919cfcfc2c72bff9b53e7d0d0b2007abae4f1aea906a0d9bd24dd93b562', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '299_standardize_hr_deny_raise.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('299', '299_standardize_hr_deny_raise.sql', 'da9837a1712ec605996a82db27616eb2e066af2ddaf25a309e9cb6067be60cec', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '300_guard_admin_change_password.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('300', '300_guard_admin_change_password.sql', '7c117d906e8d4f7b9467e2f7ae57f8ff29baed055f4db05f030416b669bd9e08', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '301_guard_admin_dashboard_rpcs.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('301', '301_guard_admin_dashboard_rpcs.sql', '21e2c6fc3502d63bc5e981fc97c0c5302c773fd326a4633de35c9890810760e7', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '302_standardize_idea_status_deny_raise.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('302', '302_standardize_idea_status_deny_raise.sql', '0d67bc4f1788ebe26d8bfdff432689830215882e1a188d04c442b2c092855251', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '303_harden_industry_soft_guards.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('303', '303_harden_industry_soft_guards.sql', '8ff64745825f0d40ac308c3cd3765c90c375f1185f1f462c18560b178fb5b3cd', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '304_standardize_facility_deny_raise.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('304', '304_standardize_facility_deny_raise.sql', 'ab40e6bc2a818caae11369b32729ec135642b71ca7ae9aa7f99317d7a6705534', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '305_document_dashboard_stats_auth_only.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('305', '305_document_dashboard_stats_auth_only.sql', '117536abfdbbabe7dba136f5d3e5a5615b484b976533249972cc581fe93ddac7', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '306_harden_misc_admin_rpcs.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('306', '306_harden_misc_admin_rpcs.sql', 'a9d28454517702547f1f5a21206a9d53cd06801f43e0114f1ca84d6bc1298ea4', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '307_worker_facility_requests_rpc.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('307', '307_worker_facility_requests_rpc.sql', 'd358c0a020d5543adab3816f176194e97d529cbc1f1ff61c0466c0b99e02e549', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '308_role_filter_enabled_modules.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('308', '308_role_filter_enabled_modules.sql', '29e444a3bccde902fd721231fdc25bb3cff6796a038c8f9ef1493aca952fc013', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '309_scope_worker_attendance_activities_certs.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('309', '309_scope_worker_attendance_activities_certs.sql', '56af99a6d775535883475481f1d4e1ed5be7e89670aee9d9323177e8f20620e2', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '310_worker_role_page_access.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('310', '310_worker_role_page_access.sql', '8e5c9c6596ce0fecca03e4c469eea6a9494641ccd2549297df77ff7684c25ac8', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '312_scope_worker_extra_rpcs.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('312', '312_scope_worker_extra_rpcs.sql', 'd518a97c15acc357cb51068ac4602ababe195cc7201995c7d7eb801bfbdbf57a', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '313_scope_hr_payroll.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('313', '313_scope_hr_payroll.sql', '4998eabf8f4ee20b5859007be9b8d8bed60c79264244a93e23a6babdff07a98f', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '314_fix_get_worker_overtime_column.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('314', '314_fix_get_worker_overtime_column.sql', 'a061b537c3ea2836a920937d60cdd8dea3ace67cc514c77e71ce1e71a584c5d6', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '315_fix_admin_kpi_overview_fields.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('315', '315_fix_admin_kpi_overview_fields.sql', '8aaaba2d870537592a27d9409c59c83f7473ae099a5a8f0d8b60d342ce674fdc', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '316_fix_hr_payroll_net_alias.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('316', '316_fix_hr_payroll_net_alias.sql', 'd88664da77d8d7a91ed5a20cf7803a93a2744b0a0cf5faf283c1dd901419b0b5', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '317_fix_admin_payroll_aliases.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('317', '317_fix_admin_payroll_aliases.sql', 'd237c063072d8e4f25fdcafdded5ae2d8c0016d788a97e081f22f8b988b633f9', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '318_disable_worker_manager_modules.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('318', '318_disable_worker_manager_modules.sql', 'd3f3d99f776367ccdfd5de0ec673556d8c345585b53dec16b85a964d41f2656a', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '319_disable_industry_modules_bu04.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('319', '319_disable_industry_modules_bu04.sql', '59eac1a5a8c7ff0937d2cb0e6b3ee0673c6d21876b12bb3e420fc0629ee8b9c4', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '320_fix_audit_rpc_mismatches.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('320', '320_fix_audit_rpc_mismatches.sql', '033633ffe459dce543a2bd374394a6668cd956bc173663468288ba80b6710405', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '321_grant_admin_get_learning.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('321', '321_grant_admin_get_learning.sql', '0ceafeba28039fa0105cf21ccdacf755b574353b9c20dbd94b254b7966149ca4', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '322_fix_workforce_planning_period.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('322', '322_fix_workforce_planning_period.sql', '32c9b90c90f7189574d1fdc6c8ee5ba352adcc040a34a6c7a28682d4156de6b2', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '323_fix_workforce_planning_division.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('323', '323_fix_workforce_planning_division.sql', '085bff90b588676cc86d36d7820a052a387775079313dc429a0291f7d5e9c181', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '324_add_worker_requests_overload.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('324', '324_add_worker_requests_overload.sql', 'b12de0942321f14e01a5b447152471df621813675581ca88883eed106384b94f', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '325_fix_worker_badges_referrals_tables.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('325', '325_fix_worker_badges_referrals_tables.sql', '6eafe56b91720af4fe5152e76bcb6166f2af31af2ba0a7702681db43bb638da0', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '326_fix_badges_referrals_orderby.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('326', '326_fix_badges_referrals_orderby.sql', '90672e72fcfe9b2a0297fb2b4619aafc0d4a0b3fdfa71d697cf3b80058b3fe45', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '327_align_admin_badges_referrals_keys.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('327', '327_align_admin_badges_referrals_keys.sql', '51478ea241f5c37b16a4be8da69e00a40f0bcca4174dce25afa6b5f2fcce3542', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '328_replace_deprecated_helpers_badges_referrals.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('328', '328_replace_deprecated_helpers_badges_referrals.sql', 'd0764af83588729fb8f1e73d3c650844970f452db757d06802077c61497752ae', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '329_replace_deprecated_helpers_attendance_activities.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('329', '329_replace_deprecated_helpers_attendance_activities.sql', 'aeb3c696d957f6b43a8c362de1c982b7423db2477be25c272bfb83cfaac4b919', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '330_create_hr_requests_seq.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('330', '330_create_hr_requests_seq.sql', '424411190dca7f07a3de0a5ccf693c8fe1abb9c8d455847ea0c8a641c7d5bacb', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '331_create_hr_certifications.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('331', '331_create_hr_certifications.sql', '56fe32a77d061c6656427b63ab8ea62af7f92c13090c07a5a6cac900d6c2fc4f', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '332_replace_deprecated_helpers_certifications.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('332', '332_replace_deprecated_helpers_certifications.sql', '2b6b2b7de7c71e2d4a89c0e0ae77604f66a6c8e942b7d735bc4e5c224f81f427', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '333_replace_deprecated_helpers_capability_career_exit_leave.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('333', '333_replace_deprecated_helpers_capability_career_exit_leave.sql', '2de60f6a1660842aa4164d61ffd64ac0acd1333e5c1edb2c7e8eec1e75c0d5ad', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '334_replace_deprecated_helpers_narrative_overtime_relations_voice.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('334', '334_replace_deprecated_helpers_narrative_overtime_relations_voice.sql', 'c7197ff0c43b47513db4c91042d942f10637a71cb1ff698c394697d2d373fe56', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '335_fix_worker_certifications_orderby.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('335', '335_fix_worker_certifications_orderby.sql', '437c2cdaff01d8fcb48751904bd87fd9cb1e7a1ffa96fbf5f9aa0afd7ad2cd22', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '336_standardize_is_admin_or_owner.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('336', '336_standardize_is_admin_or_owner.sql', '1b48b2a999fe83df2887fc77c0f1332141a7f51dea2bc42d06b4a286d08676a8', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '337_broad_admin_rpc_access.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('337', '337_broad_admin_rpc_access.sql', 'd313e569639af897f93b4a03d785b4bb84abf9972b1c38b6fd61283565683ddc', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '338_fix_admin_set_role_and_employee_role.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('338', '338_fix_admin_set_role_and_employee_role.sql', 'e230ce1fdfa40adcbc4ec7b128b66454cd50bbc8a4039ccc653d18ca5a488402', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '339_fix_password_audit_actor.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('339', '339_fix_password_audit_actor.sql', '9832b75786b4fd9ba4e9b4a3026671cf5692b0cde7edb8cb27020d06edf99bbc', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '341_unify_owner_email_source.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('341', '341_unify_owner_email_source.sql', 'c405c74655e46a79f6a821e694ad57d9ff170ddd0b2a8002983a9188a4b0b7e8', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '342_fix_get_employee_reset_target_gate.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('342', '342_fix_get_employee_reset_target_gate.sql', '2e3e34c7cf70a2f8da39fabef03460cc4d3edb83c9fbf4f1d478355747ddd97e', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '343_create_employee_reset_targets_list.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('343', '343_create_employee_reset_targets_list.sql', '12aa5424810e70932d425b711be380f900425177e3c66f73dc5c5c079dac7f44', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '344_seed_level_jabatan.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('344', '344_seed_level_jabatan.sql', '54c7d90a3a84085c27d516d485b510ee901bfc5f7e6ce7344d7d20b12aee37fe', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '345_drop_request_password_reset.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('345', '345_drop_request_password_reset.sql', 'e1fd327da4e2c3df5c4eb2ac3886ec4a3401dd28958f491a1cc2a411313e8c98', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '346_drop_dead_session_and_role_page_access.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('346', '346_drop_dead_session_and_role_page_access.sql', '11e50d47275ced1131d766a21c62402b3fc403dd24d30b0891b1ef11d136d741', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '347_fix_get_enabled_modules_drop_role_page_access.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('347', '347_fix_get_enabled_modules_drop_role_page_access.sql', '1cca4ef5313761a03892ef8fd1042e917a9c87c64770bcae42af63c041ad49d7', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '348_gate_add_performance_note_admin.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('348', '348_gate_add_performance_note_admin.sql', '0b08a61541ce298f33eab943ebd6b53e39f8201b8c3b2e8f93b5940e53bb70a4', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '349_fix_limit_noop_49_rpcs.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('349', '349_fix_limit_noop_49_rpcs.sql', '12c55521d18a8919f152b0cd1ab234d649fb6e0adbb68f05249c5bc108447901', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '350_fix_worker_badges_referrals_certs.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('350', '350_fix_worker_badges_referrals_certs.sql', '73e5c1ef9699dba4d20ac12a120f876e328fbd65f1b88c2facd5d26320edcc4c', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '351_fix_get_career_path_limit.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('351', '351_fix_get_career_path_limit.sql', 'ff4e2df23433719eb167f9a5a0adef535ac9a96f4f9aaca6d420cba27c671eb8', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '352_fix_admin_get_stubs_data.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('352', '352_fix_admin_get_stubs_data.sql', 'c9836bc44da3769dbad7afbd68fb1870544b8ae3c21560adb6ac8f836bb37726', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '353_table_audit_b_bucket_explicit_deny.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('353', '353_table_audit_b_bucket_explicit_deny.sql', '6f66f6b7e22d43eaa93299f64a7c16c234724f09c2ba7a3aec7387f85460172d', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '354_drop_dead_cleanup_batch1.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('354', '354_drop_dead_cleanup_batch1.sql', '9f8ab832cd45c169b2d09522eb16a46f0a2f550fee46f35a1f53efd0eb8c7f37', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '355_scope_b_tables_and_safety_incidents.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('355', '355_scope_b_tables_and_safety_incidents.sql', '0f3cc81c8daf8d471a8a01ca61af48b2388f60778a74fa96dddca825e0d4df6e', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '356_table_audit_e_latent_d_review_explicit_deny.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('356', '356_table_audit_e_latent_d_review_explicit_deny.sql', '99370936ac32150c2533ab6257dc72f1b88e65b7410a5567d9470ae4aee1f4a1', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '357_drop_dead_cleanup_batch2.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('357', '357_drop_dead_cleanup_batch2.sql', '3affc7e009d876c09ddefb2e2e9f1d6d75bf3e42ae2c21fe90adec676e23a050', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '358_drop_cleanup_circuit_breakers_fix_force_role_codes.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('358', '358_drop_cleanup_circuit_breakers_fix_force_role_codes.sql', '5d0b659956b4cc8b6993eac6129ebe60b356091fba69633f97ee72b2b2ed997f', 'baseline install (schema dari DB live)');
     v_n := v_n + 1;
   END IF;
   RAISE NOTICE 'schema_migrations: % baris baru dicap', v_n;

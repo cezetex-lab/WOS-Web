@@ -142,8 +142,15 @@ async function main() {
   const bPath = 'supabase/baseline/000_baseline_schema.sql';
   if (fs.existsSync(bPath)) {
     const bCommit = sh(`git log -1 --format=%cI -- ${bPath}`);
-    warnings++;
-    console.log(`  ${W.warn}WARN${W.off}  baseline commit ${bCommit}; regenerasi = Fix #9 (di luar scope batch ini)`);
+    // Kondisional: hanya peringatkan bila baseline lebih tua dari migrasi terbaru.
+    const latestMig = sh(`git log -1 --format=%cI -- supabase/migrations`);
+    const stale = !bCommit || !latestMig || new Date(bCommit) < new Date(latestMig);
+    if (stale) {
+      warnings++;
+      console.log(`  ${W.warn}WARN${W.off}  baseline commit ${bCommit} lebih tua dari migrasi terbaru (${latestMig}); regenerasi = Fix #9`);
+    } else {
+      console.log(`  ${W.dim}info${W.off}   baseline commit ${bCommit} (up-to-date)`);
+    }
   } else {
     console.log(`  ${W.dim}info${W.off}   ${bPath} tidak ada`);
   }
