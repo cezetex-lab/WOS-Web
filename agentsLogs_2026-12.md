@@ -408,3 +408,19 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 
 ### Dampak lintas-page: worker → admin → dashboard → owner
 - Frontend tidak berubah. Fungsi yang di-drop dead (0 rujukan 7 sumber), tidak ada halaman yang kehilangan data. `admin_export_sheet` tetap melayani ExportPage.
+## [2026-12-11] P3-F14-BZ — klasifikasi keluarga berisiko (audit-only)
+
+### P3-F14-BZ keluarga berisiko
+- **Probe live** (`.agents/scripts/p3-bz-risky-families-probe.mjs`, log `.agents/logs/p3-bz-risky-families-probe.log`): 62 nama live, semua **0 rujukan** 7 sumber, `auth_exec=false`; 61 `secdef=true`, 1 `secdef=false` (`get_conversation_stats`).
+- **MFA (6) → JANGAN DI-DROP dulu.** Jalur hidup = edge `mfa-service` (tabel `mfa_factors` langsung); fungsi DB ini duplikat. `admin_reset_mfa` satu-satunya jalur reset admin.
+- **AI/RAG (11) → JANGAN DI-DROP.** `match_documents` (pgvector), `ask_copilot`, `ai_*` adalah inti roadmap AI. `cleanup_ai_rate_limits` MISSING.
+- **Owner (4) → JANGAN DI-DROP.** `owner_delete_admin_role`/`owner_override_context` sensitif; `owner_create_changelog` pasangan reader live; `owner_update_employee` tumpang tindih `owner_update_role`. UI owner memakai `owner_get_*` + `owner_update_role`/`owner_set_tier`/`owner_toggle_lock`.
+- **PDP (5) → JANGAN DI-DROP.** `get_employee_pii`, `grant_consent`, `delete_my_data`, `encrypt_existing_pii`, `apply_data_retention` (UU PDP). Catatan: `export_my_data` sudah DROP di batch 8 — tinjau ulang bila jalur PDP dipertahankan. `get_my_consents` MISSING.
+- **Lisensi/billing (8) → JANGAN DI-DROP.** Kerangka fitur komersial, belum dipakai, butuh keputusan produk.
+- **Authz (4) → JANGAN DI-DROP.** 0 rujukan literal, tetapi SQL dinamis tidak bisa dibuktikan lewat prosrc. `get_my_role` MISSING.
+- **Webhook/vendor (5) → AMAN.** UI Integrations memakai `admin_get_webhooks`/`admin_create_webhook`/`admin_get_webhook_logs`; vendor tanpa UI.
+- **Penulis alur HR (19) → AMAN, bertahap.** UI memakai reader/approval lain (`get_onboarding_tasks`, `admin_approve_shift_swap`, `RequestsList`). `request_password_reset` MISSING.
+- **Laporan:** `docs/forensic/p3-bz-risky-families-2026-12-11.md`.
+
+### Dampak lintas-page: worker → admin → dashboard → owner
+- Tidak ada perubahan kode/DB. Audit ini hanya membaca. Tidak ada halaman yang berubah.
