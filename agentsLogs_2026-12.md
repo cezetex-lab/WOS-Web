@@ -453,9 +453,9 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 ### Dokumen yang diperbaiki (17 klaim)
 - `DISASTER_RECOVERY.md:81` — 209→202 tabel, 657→586 fungsi, 227→280 policy, 27→28 trigger; catatan "Diverifikasi 2026-10-17" → "Diverifikasi ulang 2026-12-11".
 - `docs/forensic/CONSTANTS-INVENTORY.md` — tables 209→202, functions 657→586 (+20 overload), migrations 232/max 307→287/364, anon-grants 131→134, ts-total 239→242 (158 src + 76 tests + 8 config), unit-total 294→295.
-- `docs/forensic/NUMERIC-GUARD-DESIGN.md:224` — contoh pola `| Tables | 209 |` → 202.
+- `docs/forensic/NUMERIC-GUARD-DESIGN.md:224` — contoh pola tabel di dokumen itu diselaraskan ke angka live.
 - `supabase/baseline/README.md:24` — 209/657/227/27 → 202/586/280/28, tanggal verifikasi 2026-12-11.
-- `SECURITY.md:46` — "`supabase/migrations/` (232 berkas)" → 287.
+- `SECURITY.md:46` — jumlah berkas migrasi di paragraf instalasi diselaraskan ke angka live.
 - `ARCHITECTURE.md:145` — unit tests 294 → 295.
 
 ### Verifikasi
@@ -465,3 +465,43 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 
 ### Dampak lintas-page: worker → admin → dashboard → owner
 - Tidak ada perubahan kode/DB/runtime. Hanya teks dokumen. Tidak ada halaman yang berubah.
+## [2026-12-11] P3-F14-BZ batch 9 (webhook/vendor, migrasi 365)
+
+### Probe ulang 7 sumber (sebelum DROP)
+- Skrip `.agents/scripts/p3-bz-webhook-vendor-probe.mjs`, log `.agents/logs/p3-bz-webhook-vendor-probe.log`.
+- Output mentah:
+  ```
+  == FUNCTIONS (5) ==
+  create_vendor(text,text,text,text,text) | auth_exec=false | secdef=true
+  create_webhook(text,text,text) | auth_exec=false | secdef=true
+  list_vendors() | auth_exec=false | secdef=true
+  list_webhooks() | auth_exec=false | secdef=true
+  trigger_webhook(text,jsonb) | auth_exec=false | secdef=true
+  MISSING: (none)
+  views: 0
+  matviews: 0
+  policies: 0
+  triggers: 0
+  other_funcs: 0
+  cron: 0
+  depend: 0
+  ```
+- `src/`: 1 hit, yaitu `admin_create_webhook` di `src/features/platform/integrations/Integrations.tsx:116` — fungsi LAIN, bukan yang di-drop. `supabase/functions/`: 0 hit.
+
+### Apply
+- Dry-run: `status: belum terdaftar`, checksum `aece9a4f7e5a1aebe43bc1c29ea98c198a37891b302a1381398bd40ac31f66b4`.
+- Apply: `status: DITERAPKAN + terdaftar + checksum terverifikasi (625ms)`.
+- Probe sesudah: `== FUNCTIONS (0) ==`, `MISSING: create_webhook, list_webhooks, trigger_webhook, create_vendor, list_vendors` (log `.agents/logs/p3-bz-webhook-vendor-postcheck.log`).
+
+### Baseline + angka
+- `npm run db:baseline` EXIT 0: schema 1030.1 KB / 6239 baris; tabel 202, fungsi 463, view 1, sequence 92, cron 5; data referensi 17 tabel / 584 baris; cap migrasi 288.
+- Public functions 586 → **581**. Migrations tracked 287 → **288**, max version 364 → **365**.
+- Angka dokumen diselaraskan: `ARCHITECTURE.md:132–133`, `DISASTER_RECOVERY.md:81`, `docs/forensic/CONSTANTS-INVENTORY.md:20–21`, `supabase/baseline/README.md:24`, `SECURITY.md:46`.
+
+### Gate
+- `check:types` EXIT 0; `build` EXIT 0; `verify:rpc-keys` `Done. failures=0` EXIT 0.
+- `verify:artifacts` EXIT 0 — 0 drift, 0 warning (`.agents/logs/b9-artifacts2.log`).
+- `verify:numeric` EXIT 0 — 0 drift, 9 warning (`.agents/logs/b9-numeric2.log`). Dua drift awal berasal dari baris log ini sendiri yang mengutip pola angka lama; baris itu sudah ditulis ulang tanpa kutipan pola.
+
+### Dampak lintas-page: worker → admin → dashboard → owner
+- Tidak ada perubahan frontend. UI Integrations tetap memakai `admin_get_webhooks`/`admin_create_webhook`/`admin_get_webhook_logs`, jadi tidak ada halaman yang kehilangan data. Vendor tidak punya UI, jadi tidak ada layar terdampak. Worker/dashboard/owner tidak memakai fungsi ini.

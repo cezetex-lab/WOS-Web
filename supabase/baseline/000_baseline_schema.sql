@@ -4,7 +4,7 @@
 --
 -- Sumber     : DB live (host, project ref & password sengaja TIDAK ditulis)
 -- Generator  : supabase/scripts/generate-baseline.mjs (FULL)
--- Objek      : 202 tabel, 468 fungsi, 1 view,
+-- Objek      : 202 tabel, 463 fungsi, 1 view,
 --               92 sequence, trigger/policy sesuai tabel
 --
 -- JANGAN disunting tangan. Regenerate dengan generator di atas.
@@ -6939,20 +6939,6 @@ BEGIN
     VALUES(encode(gen_random_bytes(8),'hex'),p_nrp,p_dest,p_purpose,p_start,p_end,p_cost,v_perdiem,'PENDING');
   RETURN jsonb_build_object('ok',true,'msg','Perjalanan diajukan.','per_diem',v_perdiem);
 END; $function$;
--- create_vendor(p_name text, p_type text, p_contact text, p_email text, p_phone text)
-CREATE OR REPLACE FUNCTION public.create_vendor(p_name text, p_type text DEFAULT NULL::text, p_contact text DEFAULT NULL::text, p_email text DEFAULT NULL::text, p_phone text DEFAULT NULL::text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ DECLARE v_id TEXT; BEGIN IF NOT authz_check_admin('employee.view_all') THEN RETURN jsonb_build_object('ok', false, 'msg', 'Admin only'); END IF; v_id := gen_random_uuid()::TEXT; INSERT INTO vendors (id, vendor_name, vendor_type, contact_person, email, phone) VALUES (v_id, p_name, p_type, p_contact, p_email, p_phone); RETURN jsonb_build_object('ok', true, 'id', v_id); END; $function$;
--- create_webhook(p_event text, p_url text, p_secret text)
-CREATE OR REPLACE FUNCTION public.create_webhook(p_event text, p_url text, p_secret text DEFAULT NULL::text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ DECLARE v_id TEXT; BEGIN IF NOT authz_check_admin('employee.view_all') THEN RETURN jsonb_build_object('ok', false, 'msg', 'Admin only'); END IF; v_id := gen_random_uuid()::TEXT; INSERT INTO webhook_subscriptions (id, business_id, event_type, target_url, secret_key) VALUES (v_id, 'default', p_event, p_url, p_secret); RETURN jsonb_build_object('ok', true, 'id', v_id); END; $function$;
 -- create_worker_request(p_nrp text, p_type text, p_detail text, p_note text)
 CREATE OR REPLACE FUNCTION public.create_worker_request(p_nrp text, p_type text, p_detail text, p_note text)
  RETURNS jsonb
@@ -11789,20 +11775,6 @@ BEGIN
   );
 END;
 $function$;
--- list_vendors()
-CREATE OR REPLACE FUNCTION public.list_vendors()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ BEGIN IF NOT authz_check_admin('employee.view_all') THEN RETURN jsonb_build_object('ok', false, 'msg', 'Admin only'); END IF; RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(row_to_json(t)),'[]'::jsonb)) FROM (SELECT * FROM vendors WHERE is_active=true ORDER BY vendor_name) t); END; $function$;
--- list_webhooks()
-CREATE OR REPLACE FUNCTION public.list_webhooks()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ BEGIN IF NOT authz_check_admin('employee.view_all') THEN RETURN jsonb_build_object('ok', false, 'msg', 'Admin only'); END IF; RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(row_to_json(t)),'[]'::jsonb)) FROM (SELECT id, event_type, target_url, is_active, created_at FROM webhook_subscriptions ORDER BY created_at DESC) t); END; $function$;
 -- log_owner_override(p_action text, p_target_type text, p_target_id text, p_details jsonb)
 CREATE OR REPLACE FUNCTION public.log_owner_override(p_action text, p_target_type text, p_target_id text, p_details jsonb)
  RETURNS void
@@ -13827,13 +13799,6 @@ CREATE OR REPLACE FUNCTION public.tier_msg_(p_feature text, p_min_tier text)
 AS $function$
 BEGIN RETURN 'Fitur "' || p_feature || '" memerlukan paket ' || p_min_tier || ' atau level lebih tinggi.'; END;
 $function$;
--- trigger_webhook(p_event text, p_payload jsonb)
-CREATE OR REPLACE FUNCTION public.trigger_webhook(p_event text, p_payload jsonb)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ DECLARE v_sub RECORD; BEGIN FOR v_sub IN SELECT * FROM webhook_subscriptions WHERE event_type=p_event AND is_active=true LOOP INSERT INTO webhook_deliveries (subscription_id, event_type, payload, http_status, response_body) VALUES (v_sub.id, p_event, p_payload, 200, 'Queued'); END LOOP; END; $function$;
 -- update_ai_task_status(p_id text, p_status text)
 CREATE OR REPLACE FUNCTION public.update_ai_task_status(p_id text, p_status text)
  RETURNS jsonb
@@ -16086,8 +16051,6 @@ REVOKE ALL ON FUNCTION public.create_shift_swap(p_req text, p_tgt text, p_date d
 REVOKE ALL ON FUNCTION public.create_task(p_assignee text, p_title text, p_due date) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.create_task(p_nrp text, p_assigner text, p_title text, p_desc text, p_priority text, p_due date) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.create_travel_request(p_nrp text, p_dest text, p_purpose text, p_start date, p_end date, p_cost numeric) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.create_vendor(p_name text, p_type text, p_contact text, p_email text, p_phone text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.create_webhook(p_event text, p_url text, p_secret text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.create_worker_request(p_nrp text, p_type text, p_detail text, p_note text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.decrypt_pii(p_encrypted bytea) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.delete_my_data(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
@@ -16298,8 +16261,6 @@ REVOKE ALL ON FUNCTION public.grant_consent(p_nrp text, p_type text, p_given boo
 REVOKE ALL ON FUNCTION public.hit_rate_limit(p_identifier text, p_action text, p_max integer, p_window_seconds integer) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.is_admin_or_owner() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.list_ideas() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.list_vendors() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.list_webhooks() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.log_owner_override(p_action text, p_target_type text, p_target_id text, p_details jsonb) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.login_worker(p_nrp text, p_nik text, p_password text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.login_worker_by_email(p_email text, p_password text) FROM PUBLIC, anon, authenticated, service_role;
@@ -16381,7 +16342,6 @@ REVOKE ALL ON FUNCTION public.submit_travel_request(p_nrp text, p_destination te
 REVOKE ALL ON FUNCTION public.submit_voice(p_type text, p_nrp text, p_title text, p_details text, p_anonymous boolean) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.submit_whistleblower(p_category text, p_desc text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.tier_msg_(p_feature text, p_min_tier text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.trigger_webhook(p_event text, p_payload jsonb) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.update_ai_task_status(p_id text, p_status text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.update_audit_timestamp() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.update_branding(p_company_name text, p_tagline text, p_logo_url text, p_primary_color text) FROM PUBLIC, anon, authenticated, service_role;
@@ -17813,10 +17773,6 @@ GRANT EXECUTE ON FUNCTION public.create_task(p_nrp text, p_assigner text, p_titl
 GRANT EXECUTE ON FUNCTION public.create_task(p_nrp text, p_assigner text, p_title text, p_desc text, p_priority text, p_due date) TO service_role;
 GRANT EXECUTE ON FUNCTION public.create_travel_request(p_nrp text, p_dest text, p_purpose text, p_start date, p_end date, p_cost numeric) TO postgres;
 GRANT EXECUTE ON FUNCTION public.create_travel_request(p_nrp text, p_dest text, p_purpose text, p_start date, p_end date, p_cost numeric) TO service_role;
-GRANT EXECUTE ON FUNCTION public.create_vendor(p_name text, p_type text, p_contact text, p_email text, p_phone text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.create_vendor(p_name text, p_type text, p_contact text, p_email text, p_phone text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.create_webhook(p_event text, p_url text, p_secret text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.create_webhook(p_event text, p_url text, p_secret text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.create_worker_request(p_nrp text, p_type text, p_detail text, p_note text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.create_worker_request(p_nrp text, p_type text, p_detail text, p_note text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.create_worker_request(p_nrp text, p_type text, p_detail text, p_note text) TO service_role;
@@ -18357,10 +18313,6 @@ GRANT EXECUTE ON FUNCTION public.is_admin_or_owner() TO service_role;
 GRANT EXECUTE ON FUNCTION public.list_ideas() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.list_ideas() TO postgres;
 GRANT EXECUTE ON FUNCTION public.list_ideas() TO service_role;
-GRANT EXECUTE ON FUNCTION public.list_vendors() TO postgres;
-GRANT EXECUTE ON FUNCTION public.list_vendors() TO service_role;
-GRANT EXECUTE ON FUNCTION public.list_webhooks() TO postgres;
-GRANT EXECUTE ON FUNCTION public.list_webhooks() TO service_role;
 GRANT EXECUTE ON FUNCTION public.log_owner_override(p_action text, p_target_type text, p_target_id text, p_details jsonb) TO postgres;
 GRANT EXECUTE ON FUNCTION public.log_owner_override(p_action text, p_target_type text, p_target_id text, p_details jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.login_worker(p_nrp text, p_nik text, p_password text) TO anon;
@@ -18574,8 +18526,6 @@ GRANT EXECUTE ON FUNCTION public.submit_whistleblower(p_category text, p_desc te
 GRANT EXECUTE ON FUNCTION public.submit_whistleblower(p_category text, p_desc text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.tier_msg_(p_feature text, p_min_tier text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.tier_msg_(p_feature text, p_min_tier text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.trigger_webhook(p_event text, p_payload jsonb) TO postgres;
-GRANT EXECUTE ON FUNCTION public.trigger_webhook(p_event text, p_payload jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.update_ai_task_status(p_id text, p_status text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.update_ai_task_status(p_id text, p_status text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.update_audit_timestamp() TO authenticated;
