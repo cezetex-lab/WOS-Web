@@ -2223,6 +2223,11 @@ BEGIN
     VALUES ('367', '367_fix_rls_hr_certifications_and_like_escape.sql', '0e18453e556d7f65190c90b35d9cec3175c1671e3542cc07fe03118cbe1aa382', 'baseline install (schema dari DB live)');
     v_n := v_n + 1;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '368_drop_dead_dashboard_analytics_readers.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('368', '368_drop_dead_dashboard_analytics_readers.sql', 'a98c8d8747638aaf730c6efca7f9fab7d8447976f8f2653b5bbb4f9f915a7389', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
   RAISE NOTICE 'schema_migrations: % baris baru dicap', v_n;
 END $$;
 

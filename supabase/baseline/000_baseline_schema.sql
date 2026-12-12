@@ -4,7 +4,7 @@
 --
 -- Sumber     : DB live (host, project ref & password sengaja TIDAK ditulis)
 -- Generator  : supabase/scripts/generate-baseline.mjs (FULL)
--- Objek      : 202 tabel, 440 fungsi, 1 view,
+-- Objek      : 202 tabel, 409 fungsi, 1 view,
 --               92 sequence, trigger/policy sesuai tabel
 --
 -- JANGAN disunting tangan. Regenerate dengan generator di atas.
@@ -4195,29 +4195,6 @@ BEGIN
   );
 END;
 $function$;
--- admin_get_headcount_plan()
-CREATE OR REPLACE FUNCTION public.admin_get_headcount_plan()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-
-BEGIN RETURN (
-  SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
-    jsonb_build_object('id', hp.id, 'divisi', hp.divisi, 'year', hp.year,
-      'quarter', hp.quarter, 'planned_hc', hp.planned_hc, 'actual_hc', hp.actual_hc,
-      'notes', hp.notes)
-    ORDER BY hp.year DESC, hp.quarter), '[]'::jsonb))
-  FROM (
-    SELECT hp.id, hp.divisi, hp.year, hp.quarter, hp.planned_hc, hp.actual_hc, hp.notes
-    FROM headcount_plans hp
-    ORDER BY hp.year DESC, hp.quarter
-    LIMIT 30
-  ) hp);
-END;
-
-$function$;
 -- admin_get_kpi_by_division()
 CREATE OR REPLACE FUNCTION public.admin_get_kpi_by_division()
  RETURNS jsonb
@@ -7599,20 +7576,6 @@ BEGIN
   RETURN jsonb_build_object('ok', true, 'msg', 'Masukkan kode OTP di bawah.', 'otp', v_code);
 END;
 $function$;
--- get_action_center()
-CREATE OR REPLACE FUNCTION public.get_action_center()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ BEGIN RETURN jsonb_build_object('ok',true,
-  'pending_requests',(SELECT COUNT(*) FROM hr_requests WHERE status='Pending'),
-  'pending_registrations',(SELECT COUNT(*) FROM daftar_baru WHERE status='PENDING'),
-  'expired_certs',(SELECT COUNT(*) FROM hr_skills WHERE valid_until<NOW()),
-  'coaching_pending',(SELECT COUNT(*) FROM hr_coaching WHERE status='SCHEDULED'),
-  'compliance_overdue',(SELECT COUNT(*) FROM hr_compliance WHERE status='OVERDUE'),
-  'exit_clearance_pending',(SELECT COUNT(*) FROM hr_exit_clearance WHERE clearance_status='PENDING')); END;
-$function$;
 -- get_active_sessions()
 CREATE OR REPLACE FUNCTION public.get_active_sessions()
  RETURNS jsonb
@@ -8099,102 +8062,6 @@ BEGIN
   );
 END;
 $function$;
--- get_ceo_command_data()
-CREATE OR REPLACE FUNCTION public.get_ceo_command_data()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_caller TEXT;
-  v_health NUMERIC := 0;
-  v_att_rate NUMERIC := 0;
-  v_pending_rate NUMERIC := 0;
-  v_cert_rate NUMERIC := 0;
-BEGIN
-  v_caller := authz_current_nrp();
-  IF v_caller IS NULL OR NOT (authz_check_admin('employee.view_all') OR authz_check_admin('department.reports')) THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak');
-  END IF;
-
-  SELECT ROUND((COUNT(*) FILTER (WHERE status_hadir = 'Hadir')::NUMERIC / NULLIF(COUNT(*), 0)) * 100, 2)
-  INTO v_att_rate FROM hr_attendance WHERE date >= (CURRENT_DATE - 30);
-  SELECT ROUND((1 - (COUNT(*) FILTER (WHERE status = 'PENDING')::NUMERIC / NULLIF(COUNT(*), 0))) * 100, 2)
-  INTO v_pending_rate FROM hr_requests;
-  SELECT ROUND((1 - (COUNT(*) FILTER (WHERE expiry_date IS NOT NULL AND expiry_date <= CURRENT_DATE + 90)::NUMERIC / NULLIF(COUNT(*), 0))) * 100, 2)
-  INTO v_cert_rate FROM certifications WHERE status = 'ACTIVE';
-
-  v_health := ROUND((COALESCE(v_att_rate, 0) * 0.5 + COALESCE(v_pending_rate, 100) * 0.3 + COALESCE(v_cert_rate, 100) * 0.2), 1);
-
-  RETURN jsonb_build_object(
-    'ok', true,
-    'workforce', jsonb_build_object(
-      'total_active', (SELECT COUNT(*) FROM employees_master WHERE is_active = true),
-      'by_divisi', COALESCE((SELECT jsonb_agg(jsonb_build_object('divisi', divisi, 'total', total))
-                             FROM (SELECT COALESCE(divisi, 'UNKNOWN') AS divisi, COUNT(*) AS total
-                                   FROM employees_master WHERE is_active = true
-                                   GROUP BY divisi ORDER BY total DESC LIMIT 10) t), '[]'::jsonb),
-      'new_hires_30d', (SELECT COUNT(*) FROM employees_master WHERE is_active = true AND tanggal_masuk >= (CURRENT_DATE - 30)),
-      'resigned_30d',  (SELECT COUNT(*) FROM employees_master WHERE resign_date IS NOT NULL AND resign_date >= (CURRENT_DATE - 30))
-    ),
-    'flight_risk_top', COALESCE((SELECT jsonb_agg(jsonb_build_object('nrp', nrp, 'nama', nama, 'late_30d', late_30d))
-                                 FROM (SELECT a.nrp, e.nama, COUNT(*) AS late_30d
-                                       FROM hr_attendance a JOIN employees_master e ON e.nrp = a.nrp
-                                       WHERE a.date >= (CURRENT_DATE - 30) AND a.menit_terlambat > 0
-                                       GROUP BY a.nrp, e.nama ORDER BY late_30d DESC LIMIT 5) t), '[]'::jsonb),
-    'talent_pipeline', jsonb_build_object(
-      'avg_kpi_last',       (SELECT ROUND(AVG(kpi_score)::NUMERIC, 2) FROM hr_performance
-                             WHERE periode = (SELECT MAX(periode) FROM hr_performance)),
-      'certified_skills',   (SELECT COUNT(*) FROM hr_skills WHERE certified = true),
-      'training_completed', (SELECT COUNT(*) FROM hr_learning WHERE status = 'COMPLETED'),
-      'cert_expiring_90d',  (SELECT COUNT(*) FROM certifications WHERE status = 'ACTIVE' AND expiry_date IS NOT NULL AND expiry_date <= (CURRENT_DATE + 90))
-    ),
-    'finance', jsonb_build_object(
-      'latest_period',  (SELECT MAX(periode) FROM hr_payroll),
-      'net_pay_period', (SELECT COALESCE(SUM(net_salary), 0) FROM hr_payroll WHERE periode = (SELECT MAX(periode) FROM hr_payroll)),
-      'overtime_pay_period', (SELECT COALESCE(SUM(overtime_pay), 0) FROM hr_payroll WHERE periode = (SELECT MAX(periode) FROM hr_payroll))
-    ),
-    'health_score', v_health,
-    'alert_center', jsonb_build_object(
-      'pending_requests',      (SELECT COUNT(*) FROM hr_requests WHERE status = 'PENDING'),
-      'pending_registrations', (SELECT COUNT(*) FROM daftar_baru WHERE status = 'PENDING'),
-      'cert_expired',          (SELECT COUNT(*) FROM certifications WHERE status = 'ACTIVE' AND expiry_date IS NOT NULL AND expiry_date < CURRENT_DATE),
-      'active_announcements',  (SELECT COUNT(*) FROM announcements WHERE expiry_date IS NULL OR expiry_date >= CURRENT_DATE)
-    )
-  );
-END;
-$function$;
--- get_ceo_command_data(p_nrp text)
-CREATE OR REPLACE FUNCTION public.get_ceo_command_data(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ BEGIN
-  RETURN jsonb_build_object('ok',true,
-    'org_summary',(SELECT COALESCE(jsonb_agg(jsonb_build_object('divisi',d.divisi,'headcount',d.hc,'avg_kpi',d.ak)),'[]'::jsonb) FROM
-      (SELECT e.divisi,COUNT(*) as hc,ROUND(AVG(p.kpi_score),1) as ak
-       FROM employees_master e LEFT JOIN hr_performance p ON p.nrp=e.nrp
-       WHERE e.divisi IS NOT NULL GROUP BY e.divisi) d),
-    'total_workers',(SELECT COUNT(*) FROM employees_master),
-    'avg_kpi',(SELECT COALESCE(ROUND(AVG(kpi_score),1),0) FROM hr_performance
-      WHERE periode=(SELECT MAX(periode) FROM hr_performance))); END;
-$function$;
--- get_ceo_email()
-CREATE OR REPLACE FUNCTION public.get_ceo_email()
- RETURNS text
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v_email TEXT;
-BEGIN
-  SELECT config_value->>'value' INTO v_email
-  FROM company_config WHERE config_key = 'ceo_email';
-  RETURN COALESCE(v_email, 'ceo@insightwos.com');
-END;
-$function$;
 -- get_company_config()
 CREATE OR REPLACE FUNCTION public.get_company_config()
  RETURNS jsonb
@@ -8246,16 +8113,6 @@ BEGIN
   RETURN jsonb_build_object('ok',true,'my_salary',COALESCE(v,0),'avg_salary',COALESCE(v_avg,0),
     'percentile',CASE WHEN v_avg>0 THEN ROUND(v/v_avg*100,1) ELSE 0 END);
 END; $function$;
--- get_compliance_rate(p_divisi text)
-CREATE OR REPLACE FUNCTION public.get_compliance_rate(p_divisi text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ BEGIN RETURN (
-  SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(jsonb_build_object('kategori',kategori,'status',status,'count',cnt)),'[]'::jsonb))
-  FROM (SELECT kategori,status,COUNT(*) as cnt FROM hr_compliance GROUP BY kategori,status) t); END;
-$function$;
 -- get_config_value(p_category text, p_key text)
 CREATE OR REPLACE FUNCTION public.get_config_value(p_category text, p_key text)
  RETURNS jsonb
@@ -8288,32 +8145,6 @@ BEGIN RETURN (
       LEFT JOIN employees_master e ON e.nrp=p.nrp
       WHERE p.periode IS NOT NULL
       ORDER BY p.periode DESC LIMIT 20) p); END;
-$function$;
--- get_continuous_performance(p_nrp text)
-CREATE OR REPLACE FUNCTION public.get_continuous_performance(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_caller TEXT;
-BEGIN
-  v_caller := authz_current_nrp();
-  IF v_caller IS NULL OR p_nrp IS NULL THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Parameter tidak valid');
-  END IF;
-  IF p_nrp <> v_caller AND NOT authz_in_scope(p_nrp) AND NOT authz_check_admin('employee.view_all') THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak');
-  END IF;
-
-  RETURN jsonb_build_object(
-    'ok', true,
-    'data', COALESCE((SELECT jsonb_agg(jsonb_build_object('note_type', note_type, 'content', content, 'author_nrp', author_nrp, 'created_at', created_at))
-                      FROM (SELECT note_type, content, author_nrp, created_at FROM performance_notes
-                            WHERE nrp = p_nrp ORDER BY created_at DESC LIMIT 50) t), '[]'::jsonb)
-  );
-END;
 $function$;
 -- get_conversation_stats()
 CREATE OR REPLACE FUNCTION public.get_conversation_stats()
@@ -8356,19 +8187,6 @@ AS $function$
 BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
   jsonb_build_object('name',license_name,'number',license_number,'issuer',issuer,'expiry',expiry_date,'status',status)),'[]'::jsonb))
 FROM corporate_licenses ORDER BY expiry_date ASC); END; $function$;
--- get_cost_per_unit()
-CREATE OR REPLACE FUNCTION public.get_cost_per_unit()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v_labor NUMERIC; v_prod NUMERIC; BEGIN
-  SELECT SUM(total_labor_cost) INTO v_labor FROM hr_finance_kpi WHERE periode=(SELECT MAX(periode) FROM hr_finance_kpi);
-  SELECT SUM(volume) INTO v_prod FROM hr_production_daily WHERE date>=date_trunc('month',NOW());
-  RETURN jsonb_build_object('ok',true,'labor_cost',COALESCE(v_labor,0),'total_production',COALESCE(v_prod,0),
-    'cost_per_ton',CASE WHEN v_prod>0 THEN ROUND(v_labor/v_prod,2) ELSE 0 END); END;
-$function$;
 -- get_current_user_context()
 CREATE OR REPLACE FUNCTION public.get_current_user_context()
  RETURNS jsonb
@@ -8426,79 +8244,6 @@ BEGIN
   );
 END;
 $function$;
--- get_dashboard_cached()
-CREATE OR REPLACE FUNCTION public.get_dashboard_cached()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ DECLARE v_cached JSONB;
-BEGIN
-  v_cached := get_cached('dashboard_summary', 300);
-  IF v_cached IS NOT NULL THEN
-    RETURN jsonb_build_object('ok', true, 'cached', true, 'data', v_cached);
-  END IF;
-  SELECT jsonb_build_object(
-    'total_employees', (SELECT COUNT(*) FROM employees_master WHERE status_kerja = 'PKWTT'),
-    'active_leaves', (SELECT COUNT(*) FROM hr_leave WHERE status = 'pending'),
-    'pending_overtime', (SELECT COUNT(*) FROM hr_overtime WHERE status = 'pending'),
-    'pending_requests', (SELECT COUNT(*) FROM hr_requests WHERE status = 'pending'),
-    'total_payroll_this_month', (SELECT COALESCE(SUM(gross_salary), 0) FROM hr_payroll WHERE periode = to_char(NOW(), 'YYYY-MM'))
-  ) INTO v_cached;
-  PERFORM set_cache('dashboard_summary', v_cached, 300);
-  RETURN jsonb_build_object('ok', true, 'cached', false, 'data', v_cached);
-END; $function$;
--- get_dashboard_data()
-CREATE OR REPLACE FUNCTION public.get_dashboard_data()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_caller TEXT;
-BEGIN
-  v_caller := authz_current_nrp();
-  IF v_caller IS NULL OR NOT authz_check_admin('employee.view_all') THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak');
-  END IF;
-
-  RETURN jsonb_build_object(
-    'ok', true,
-    'demographics', jsonb_build_object(
-      'total_active',   (SELECT COUNT(*) FROM employees_master WHERE is_active = true),
-      'total_all',      (SELECT COUNT(*) FROM employees_master),
-      'male',           (SELECT COUNT(*) FROM employees_master WHERE is_active = true AND UPPER(jenis_kelamin) IN ('L','LAKI-LAKI','MALE','PRIA')),
-      'female',         (SELECT COUNT(*) FROM employees_master WHERE is_active = true AND UPPER(jenis_kelamin) IN ('P','PEREMPUAN','FEMALE','WANITA')),
-      'avg_age',        (SELECT ROUND(AVG((CURRENT_DATE - tanggal_lahir) / 365.25)::NUMERIC, 1) FROM employees_master WHERE is_active = true AND tanggal_lahir IS NOT NULL),
-      'by_divisi',      COALESCE((SELECT jsonb_agg(jsonb_build_object('divisi', divisi, 'total', total) ORDER BY total DESC)
-                                  FROM (SELECT divisi, COUNT(*) AS total FROM employees_master
-                                        WHERE is_active = true GROUP BY divisi ORDER BY total DESC LIMIT 10) d), '[]'::jsonb)
-    ),
-    'employment', jsonb_build_object(
-      'by_status_kerja', COALESCE((SELECT jsonb_agg(jsonb_build_object('status', status_kerja, 'total', total))
-                                   FROM (SELECT COALESCE(status_kerja, 'UNKNOWN') AS status_kerja, COUNT(*) AS total
-                                         FROM employees_master WHERE is_active = true
-                                         GROUP BY status_kerja) s), '[]'::jsonb),
-      'new_hires_30d',  (SELECT COUNT(*) FROM employees_master WHERE is_active = true AND tanggal_masuk >= (CURRENT_DATE - 30)),
-      'resigned_30d',   (SELECT COUNT(*) FROM employees_master WHERE resign_date IS NOT NULL AND resign_date >= (CURRENT_DATE - 30)),
-      'pkwt_count',     (SELECT COUNT(*) FROM employees_master WHERE is_active = true AND status_kerja = 'PKWT')
-    ),
-    'compliance', jsonb_build_object(
-      'cert_expiring_90d', (SELECT COUNT(*) FROM certifications WHERE status = 'ACTIVE' AND expiry_date IS NOT NULL AND expiry_date <= (CURRENT_DATE + 90)),
-      'cert_expired',      (SELECT COUNT(*) FROM certifications WHERE status = 'ACTIVE' AND expiry_date IS NOT NULL AND expiry_date < CURRENT_DATE),
-      'compliance_pending',(SELECT COUNT(*) FROM hr_compliance WHERE status = 'PENDING'),
-      'compliance_overdue',(SELECT COUNT(*) FROM hr_compliance WHERE status = 'PENDING' AND due_date IS NOT NULL AND due_date < CURRENT_DATE)
-    ),
-    'alerts', jsonb_build_object(
-      'pending_requests',       (SELECT COUNT(*) FROM hr_requests WHERE status = 'PENDING'),
-      'pending_registrations',  (SELECT COUNT(*) FROM daftar_baru WHERE status = 'PENDING'),
-      'active_announcements',   (SELECT COUNT(*) FROM announcements WHERE expiry_date IS NULL OR expiry_date >= CURRENT_DATE),
-      'unread_notifications',   (SELECT COUNT(*) FROM hr_notifications WHERE is_read = false)
-    )
-  );
-END;
-$function$;
 -- get_dashboard_stats()
 CREATE OR REPLACE FUNCTION public.get_dashboard_stats()
  RETURNS jsonb
@@ -8543,83 +8288,6 @@ BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
   jsonb_build_object('id',id,'nrp',nrp,'category',category,'title',title,'message',message,'is_read',is_read,'created_at',created_at)
   ORDER BY created_at DESC),'[]'::jsonb))
 FROM (SELECT * FROM hr_notifications WHERE is_read=false ORDER BY created_at DESC LIMIT 10) hr_notifications); END;
-$function$;
--- get_edp_data(p_nrp text)
-CREATE OR REPLACE FUNCTION public.get_edp_data(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_caller TEXT;
-  v_emp RECORD;
-  v_att_total INT; v_att_hadir INT; v_att_late INT; v_att_alpha INT;
-  v_kpi_last NUMERIC;
-BEGIN
-  v_caller := authz_current_nrp();
-  IF v_caller IS NULL OR p_nrp IS NULL THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Parameter tidak valid');
-  END IF;
-  IF p_nrp <> v_caller AND NOT authz_in_scope(p_nrp) AND NOT authz_check_admin('employee.view_all') THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak');
-  END IF;
-
-  SELECT * INTO v_emp FROM employees_master WHERE nrp = p_nrp;
-  IF NOT FOUND THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Karyawan tidak ditemukan');
-  END IF;
-
-  SELECT COUNT(*),
-         COUNT(*) FILTER (WHERE status_hadir = 'Hadir'),
-         COUNT(*) FILTER (WHERE menit_terlambat > 0),
-         COUNT(*) FILTER (WHERE UPPER(COALESCE(status_hadir, '')) = 'ALPHA')
-  INTO v_att_total, v_att_hadir, v_att_late, v_att_alpha
-  FROM hr_attendance WHERE nrp = p_nrp AND date >= (CURRENT_DATE - 90);
-
-  SELECT kpi_score INTO v_kpi_last FROM hr_performance
-  WHERE nrp = p_nrp AND kpi_score IS NOT NULL ORDER BY periode DESC LIMIT 1;
-
-  RETURN jsonb_build_object(
-    'ok', true,
-    'profile', jsonb_build_object(
-      'nrp', v_emp.nrp, 'nama', v_emp.nama, 'email', v_emp.email,
-      'divisi', v_emp.divisi, 'posisi', v_emp.posisi, 'status_kerja', v_emp.status_kerja,
-      'business_unit', COALESCE(v_emp.business_unit, 'HQ'),
-      'tanggal_masuk', v_emp.tanggal_masuk, 'tanggal_lahir', v_emp.tanggal_lahir,
-      'jenis_kelamin', v_emp.jenis_kelamin, 'level_jabatan', v_emp.level_jabatan
-    ),
-    'skills', jsonb_build_object(
-      'skills', COALESCE((SELECT jsonb_agg(jsonb_build_object('skill', skill_name, 'level', level, 'target_level', target_level, 'certified', certified))
-                          FROM (SELECT skill_name, level, target_level, certified FROM hr_skills
-                                WHERE nrp = p_nrp ORDER BY created_at DESC LIMIT 30) t), '[]'::jsonb),
-      'certifications', COALESCE((SELECT jsonb_agg(jsonb_build_object('cert_name', cert_name, 'issuer', issuer, 'expiry_date', expiry_date, 'status', status))
-                                  FROM (SELECT cert_name, issuer, expiry_date, status FROM certifications
-                                        WHERE nrp = p_nrp ORDER BY created_at DESC LIMIT 20) t), '[]'::jsonb)
-    ),
-    'kpi', jsonb_build_object(
-      'last_score', v_kpi_last,
-      'trend', COALESCE((SELECT jsonb_agg(jsonb_build_object('periode', periode, 'score', kpi_score))
-                         FROM (SELECT periode, kpi_score FROM hr_performance
-                               WHERE nrp = p_nrp AND kpi_score IS NOT NULL
-                               ORDER BY periode DESC LIMIT 6) t), '[]'::jsonb)
-    ),
-    'attendance_90d', jsonb_build_object(
-      'total_days', v_att_total, 'hadir', v_att_hadir, 'late_days', v_att_late, 'alpha_days', v_att_alpha,
-      'attendance_rate', CASE WHEN v_att_total > 0 THEN ROUND((v_att_hadir::NUMERIC / v_att_total) * 100, 2) ELSE NULL END
-    ),
-    'training', COALESCE((SELECT jsonb_agg(jsonb_build_object('title', title, 'status', status, 'score', score, 'end_date', end_date))
-                          FROM (SELECT title, status, score, end_date FROM hr_learning
-                                WHERE nrp = p_nrp ORDER BY created_at DESC LIMIT 10) t), '[]'::jsonb),
-    'voice', jsonb_build_object(
-      'submitted', (SELECT COUNT(*) FROM hr_voice WHERE nrp = p_nrp),
-      'total_votes', (SELECT COALESCE(SUM(votes), 0) FROM hr_voice WHERE nrp = p_nrp)
-    ),
-    'notes', COALESCE((SELECT jsonb_agg(jsonb_build_object('note_type', note_type, 'content', content, 'author_nrp', author_nrp, 'created_at', created_at))
-                       FROM (SELECT note_type, content, author_nrp, created_at FROM performance_notes
-                             WHERE nrp = p_nrp ORDER BY created_at DESC LIMIT 10) t), '[]'::jsonb)
-  );
-END;
 $function$;
 -- get_employee_pii(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_employee_pii(p_nrp text)
@@ -8833,17 +8501,6 @@ BEGIN
       OR (md.is_industry_module = FALSE AND v_bu_tier >= md.minimum_tier_required));
   RETURN COALESCE(v_result, '[]'::JSONB);
 END; $function$;
--- get_equipment_util(p_machine text, p_from date, p_to date)
-CREATE OR REPLACE FUNCTION public.get_equipment_util(p_machine text, p_from date, p_to date)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ BEGIN RETURN (
-  SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-    jsonb_build_object('date',date,'machine_id',machine_id,'availability_pct',availability_pct,'fuel_liters',fuel_liters) ORDER BY date DESC),'[]'::jsonb))
-  FROM (SELECT * FROM hr_equipment_util WHERE (p_machine IS NULL OR machine_id=p_machine) AND (p_from IS NULL OR date>=p_from) AND (p_to IS NULL OR date<=p_to) ORDER BY date DESC LIMIT 30) hr_equipment_util); END;
-$function$;
 -- get_estate_blocks()
 CREATE OR REPLACE FUNCTION public.get_estate_blocks()
  RETURNS jsonb
@@ -8854,22 +8511,6 @@ AS $function$
 BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
   jsonb_build_object('id',id,'name',block_name,'area',area_hectare,'terrain',terrain,'division',division,'status',status)),'[]'::jsonb))
 FROM estate_blocks WHERE status='ACTIVE'); END; $function$;
--- get_executive_brief()
-CREATE OR REPLACE FUNCTION public.get_executive_brief()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v_hp INT; v_lp INT; v_fr INT; v_com INT;
-BEGIN
-  SELECT COUNT(*) INTO v_hp FROM hr_performance WHERE kpi_score>=80 AND period=(SELECT MAX(period) FROM hr_performance);
-  SELECT COUNT(*) INTO v_lp FROM hr_performance WHERE kpi_score<60 AND period=(SELECT MAX(period) FROM hr_performance);
-  SELECT COUNT(*) INTO v_fr FROM hr_performance WHERE kpi_score<70 AND period=(SELECT MAX(period) FROM hr_performance);
-  SELECT COUNT(*) INTO v_com FROM hr_compliance WHERE status='OVERDUE';
-  RETURN jsonb_build_object('ok',true,'critical_items',v_lp,'attention_items',v_fr,'positive_items',v_hp,'compliance_issues',v_com,
-    'recommendations',jsonb_build_array('Review karyawan KPI < 60','Perpanjang sertifikasi expired','Tinjau anggaran training'));
-END; $function$;
 -- get_executive_summary()
 CREATE OR REPLACE FUNCTION public.get_executive_summary()
  RETURNS jsonb
@@ -8991,32 +8632,6 @@ BEGIN
     'thr_prorata',v_sal/12,'pesangon',v_sal*GREATEST(v_tenure,1)*1.5,
     'total',v_leave*(v_sal/30)+v_sal/12+v_sal*GREATEST(v_tenure,1)*1.5);
 END; $function$;
--- get_financial_stats()
-CREATE OR REPLACE FUNCTION public.get_financial_stats()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ BEGIN RETURN (
-  SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-    jsonb_build_object('periode',periode,'divisi',divisi,'revenue',revenue,'profit',profit,'opex',opex,'labor_cost',total_labor_cost,
-    'profit_margin',CASE WHEN revenue>0 THEN ROUND(profit/revenue*100,1) ELSE 0 END,
-    'labor_pct',CASE WHEN revenue>0 THEN ROUND(total_labor_cost/revenue*100,1) ELSE 0 END)
-    ORDER BY periode DESC, revenue DESC),'[]'::jsonb))
-  FROM hr_finance_kpi); END;
-$function$;
--- get_financial_trend()
-CREATE OR REPLACE FUNCTION public.get_financial_trend()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-  jsonb_build_object('periode',x.periode,'total_revenue',x.total_revenue,'total_profit',x.total_profit,'total_labor',x.total_labor,
-  'profit_margin',CASE WHEN x.total_revenue>0 THEN ROUND(x.total_profit/x.total_revenue*100,1) ELSE 0 END) ORDER BY x.periode DESC),'[]'::jsonb))
-FROM (SELECT periode,SUM(revenue) as total_revenue,SUM(profit) as total_profit,SUM(total_labor_cost) as total_labor FROM hr_finance_kpi GROUP BY periode ORDER BY periode DESC LIMIT 6) x); END;
-$function$;
 -- get_flight_risk_details()
 CREATE OR REPLACE FUNCTION public.get_flight_risk_details()
  RETURNS jsonb
@@ -9103,17 +8718,6 @@ BEGIN
   RETURN jsonb_build_object('ok', true, 'data', v_records, 'summary', v_summary);
 END;
 $function$;
--- get_headcount_plans(p_year integer)
-CREATE OR REPLACE FUNCTION public.get_headcount_plans(p_year integer)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-  jsonb_build_object('divisi',divisi,'quarter',quarter,'planned',planned_hc,'actual',actual_hc,
-    'variance',actual_hc-planned_hc)),'[]'::jsonb))
-FROM headcount_plans WHERE year=COALESCE(p_year,EXTRACT(YEAR FROM NOW())::INT) ORDER BY divisi,quarter); END; $function$;
 -- get_heavy_equipment(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_heavy_equipment(p_nrp text DEFAULT NULL::text)
  RETURNS jsonb
@@ -9136,67 +8740,6 @@ BEGIN
       ORDER BY he.zone
     ) t
   ), '[]'::jsonb));
-END;
-$function$;
--- get_hr_command_data()
-CREATE OR REPLACE FUNCTION public.get_hr_command_data()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_caller TEXT;
-BEGIN
-  v_caller := authz_current_nrp();
-  IF v_caller IS NULL OR NOT (authz_check_admin('employee.view_all') OR authz_check_admin('department.reports')) THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak');
-  END IF;
-
-  RETURN jsonb_build_object(
-    'ok', true,
-    'workforce', jsonb_build_object(
-      'total_active', (SELECT COUNT(*) FROM employees_master WHERE is_active = true),
-      'total_inactive', (SELECT COUNT(*) FROM employees_master WHERE is_active = false),
-      'by_divisi', COALESCE((SELECT jsonb_agg(jsonb_build_object('divisi', divisi, 'total', total))
-                             FROM (SELECT COALESCE(divisi, 'UNKNOWN') AS divisi, COUNT(*) AS total
-                                   FROM employees_master WHERE is_active = true
-                                   GROUP BY divisi ORDER BY total DESC LIMIT 10) t), '[]'::jsonb),
-      'new_hires_30d', (SELECT COUNT(*) FROM employees_master WHERE is_active = true AND tanggal_masuk >= (CURRENT_DATE - 30)),
-      'resigned_30d',  (SELECT COUNT(*) FROM employees_master WHERE resign_date IS NOT NULL AND resign_date >= (CURRENT_DATE - 30))
-    ),
-    'contract_risk', jsonb_build_object(
-      'pkwt_count',        (SELECT COUNT(*) FROM employees_master WHERE is_active = true AND status_kerja = 'PKWT'),
-      'cert_expiring_90d', (SELECT COUNT(*) FROM certifications WHERE status = 'ACTIVE' AND expiry_date IS NOT NULL AND expiry_date <= (CURRENT_DATE + 90)),
-      'cert_expired',      (SELECT COUNT(*) FROM certifications WHERE status = 'ACTIVE' AND expiry_date IS NOT NULL AND expiry_date < CURRENT_DATE)
-    ),
-    'retirement_risk', jsonb_build_object(
-      'within_5_years', (SELECT COUNT(*) FROM employees_master
-                         WHERE is_active = true AND tanggal_lahir IS NOT NULL
-                           AND tanggal_lahir <= (CURRENT_DATE - INTERVAL '51 years')),
-      'proyeksi_usia_pensiun', 56
-    ),
-    'talent_matrix', jsonb_build_object(
-      'avg_kpi_last',     (SELECT ROUND(AVG(kpi_score)::NUMERIC, 2) FROM hr_performance
-                           WHERE periode = (SELECT MAX(periode) FROM hr_performance)),
-      'kpi_below_target', (SELECT COUNT(*) FROM hr_performance
-                           WHERE periode = (SELECT MAX(periode) FROM hr_performance) AND kpi_score < 60),
-      'certified_skills', (SELECT COUNT(*) FROM hr_skills WHERE certified = true),
-      'training_completed', (SELECT COUNT(*) FROM hr_learning WHERE status = 'COMPLETED')
-    ),
-    'attendance_today', jsonb_build_object(
-      'hadir_today',    (SELECT COUNT(*) FROM hr_attendance WHERE date = CURRENT_DATE AND status_hadir = 'Hadir'),
-      'late_today',     (SELECT COUNT(*) FROM hr_attendance WHERE date = CURRENT_DATE AND menit_terlambat > 0),
-      'alpa_today',     (SELECT COUNT(*) FROM hr_attendance WHERE date = CURRENT_DATE AND UPPER(COALESCE(status_hadir, '')) = 'ALPHA')
-    ),
-    'pending_actions', jsonb_build_object(
-      'hr_requests',         (SELECT COUNT(*) FROM hr_requests WHERE status = 'PENDING'),
-      'registrations',       (SELECT COUNT(*) FROM daftar_baru WHERE status = 'PENDING'),
-      'latest_pending_types', COALESCE((SELECT jsonb_agg(jsonb_build_object('type', type, 'total', total))
-                                        FROM (SELECT type, COUNT(*) AS total FROM hr_requests
-                                              WHERE status = 'PENDING' GROUP BY type ORDER BY total DESC LIMIT 5) t), '[]'::jsonb)
-    )
-  );
 END;
 $function$;
 -- get_incentives(p_nrp text)
@@ -9274,17 +8817,6 @@ BEGIN
   RETURN '{}'::JSONB;
 END;
 $function$;
--- get_irrigation_data()
-CREATE OR REPLACE FUNCTION public.get_irrigation_data()
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE
-AS $function$
-BEGIN RETURN (
-  SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(row_to_json(ib)), '[]'::jsonb))
-  FROM irrigation_blocks ib
-); END;
-$function$;
 -- get_irrigation_status(p_bu_id text)
 CREATE OR REPLACE FUNCTION public.get_irrigation_status(p_bu_id text DEFAULT NULL::text)
  RETURNS jsonb
@@ -9344,40 +8876,6 @@ AS $function$ BEGIN RETURN (
     FROM employees_master e LEFT JOIN hr_performance p ON p.nrp=e.nrp
     AND p.periode=(SELECT MAX(periode) FROM hr_performance)
     WHERE e.divisi IS NOT NULL GROUP BY e.divisi) t); END;
-$function$;
--- get_kpi_calc_log()
-CREATE OR REPLACE FUNCTION public.get_kpi_calc_log()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ BEGIN RETURN (
-  SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-    jsonb_build_object('id',id,'nrp',nrp,'periode',periode,'indicator',indicator,'realisasi',realisasi,'target',target,'final_score',final_score) ORDER BY created_at DESC),'[]'::jsonb))
-  FROM (SELECT * FROM hr_kpi_calc_log ORDER BY created_at DESC LIMIT 50) hr_kpi_calc_log); END; $function$;
--- get_kpi_calc_log_all()
-CREATE OR REPLACE FUNCTION public.get_kpi_calc_log_all()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN RETURN (
-  SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-    jsonb_build_object('nrp',nrp,'periode',periode,'indicator',indicator,'realisasi',realisasi,'target',target,'final_score',final_score) ORDER BY created_at DESC),'[]'::jsonb))
-  FROM (SELECT * FROM hr_kpi_calc_log ORDER BY created_at DESC LIMIT 50) hr_kpi_calc_log); END;
-$function$;
--- get_kpi_config_all()
-CREATE OR REPLACE FUNCTION public.get_kpi_config_all()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN RETURN (
-  SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-    jsonb_build_object('position_code',position_code,'indicator',indicator,'target_value',target_value,'uom',uom,'weight',weight,'formula_type',formula_type)),'[]'::jsonb))
-  FROM hr_kpi_config); END;
 $function$;
 -- get_login_attempt_stats()
 CREATE OR REPLACE FUNCTION public.get_login_attempt_stats()
@@ -9442,19 +8940,6 @@ BEGIN
     ORDER BY m.scheduled_date DESC
   ) sub);
 END;
-$function$;
--- get_manager_command_data(p_nrp text)
-CREATE OR REPLACE FUNCTION public.get_manager_command_data(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ DECLARE v_t JSONB; v_r JSONB; BEGIN
-  SELECT jsonb_agg(jsonb_build_object('nrp',e.nrp,'nama',e.nama,'kpi',COALESCE(p.kpi_score,0))) INTO v_t
-  FROM hr_org o JOIN employees_master e ON e.nrp=o.nrp LEFT JOIN hr_performance p ON p.nrp=o.nrp WHERE o.atasan_nrp=p_nrp;
-  SELECT jsonb_agg(jsonb_build_object('id',r.id,'type',r.type,'status',r.status)) INTO v_r
-  FROM hr_requests r JOIN hr_org o ON o.nrp=r.nrp AND o.atasan_nrp=p_nrp WHERE r.status='Pending';
-  RETURN jsonb_build_object('ok',true,'team',COALESCE(v_t,'[]'::jsonb),'pending',COALESCE(v_r,'[]'::jsonb)); END;
 $function$;
 -- get_master_data()
 CREATE OR REPLACE FUNCTION public.get_master_data()
@@ -9554,15 +9039,6 @@ BEGIN
     ) t
   );
 END;
-$function$;
--- get_monthly_snapshot_trend(p_divisi text)
-CREATE OR REPLACE FUNCTION public.get_monthly_snapshot_trend(p_divisi text DEFAULT NULL::text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN RETURN jsonb_build_object('ok',true,'data',COALESCE((SELECT jsonb_agg(sub) FROM (SELECT ms.periode,ms.total_headcount as headcount,ms.avg_kpi,ms.total_turnover as turnover,ms.total_revenue as revenue,ms.total_profit as profit,ms.total_payroll as payroll FROM hr_monthly_snapshot ms WHERE (p_divisi IS NULL OR ms.divisi=p_divisi) ORDER BY ms.periode DESC LIMIT 12) sub),'[]'::jsonb)); END;
 $function$;
 -- get_my_facility_requests()
 CREATE OR REPLACE FUNCTION public.get_my_facility_requests()
@@ -10007,17 +9483,6 @@ AS $function$
     ORDER BY (e.tanggal_masuk + interval '2 year')::date ASC
   ) sub;
 $function$;
--- get_plantation_harvest(p_nrp text, p_from date, p_to date)
-CREATE OR REPLACE FUNCTION public.get_plantation_harvest(p_nrp text, p_from date, p_to date)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ BEGIN RETURN (
-  SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-    jsonb_build_object('date',date,'block_area',block_area,'tbs_kg',tbs_kg,'quality',quality) ORDER BY date DESC),'[]'::jsonb))
-  FROM (SELECT * FROM hr_plantation_harvest WHERE (p_nrp IS NULL OR nrp=p_nrp) AND (p_from IS NULL OR date>=p_from) AND (p_to IS NULL OR date<=p_to) ORDER BY date DESC LIMIT 30) hr_plantation_harvest); END;
-$function$;
 -- get_press_status(p_site_code text)
 CREATE OR REPLACE FUNCTION public.get_press_status(p_site_code text DEFAULT NULL::text)
  RETURNS jsonb
@@ -10040,20 +9505,6 @@ BEGIN
     WHERE p_site_code IS NULL OR p.site_code = p_site_code
     ORDER BY p.id
   ) sub);
-END;
-$function$;
--- get_preview_data(p_section text)
-CREATE OR REPLACE FUNCTION public.get_preview_data(p_section text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN
-  RETURN COALESCE(
-    (SELECT data FROM hr_preview_data WHERE section = p_section ORDER BY calculated_at DESC LIMIT 1),
-    '{}'::jsonb
-  );
 END;
 $function$;
 -- get_production_daily(p_nrp text)
@@ -10079,17 +9530,6 @@ BEGIN
   ), '[]'::jsonb));
 END;
 $function$;
--- get_production_output(p_nrp text, p_from date, p_to date)
-CREATE OR REPLACE FUNCTION public.get_production_output(p_nrp text, p_from date, p_to date)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ BEGIN RETURN (
-  SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-    jsonb_build_object('date',date,'volume',volume,'uom',uom,'shift',shift) ORDER BY date DESC),'[]'::jsonb))
-  FROM (SELECT * FROM hr_production_daily WHERE (p_nrp IS NULL OR nrp=p_nrp) AND (p_from IS NULL OR date>=p_from) AND (p_to IS NULL OR date<=p_to) ORDER BY date DESC LIMIT 30) hr_production_daily); END;
-$function$;
 -- get_qc_results(p_limit integer)
 CREATE OR REPLACE FUNCTION public.get_qc_results(p_limit integer DEFAULT 50)
  RETURNS jsonb
@@ -10113,28 +9553,6 @@ BEGIN
     ) x
   );
 END;
-$function$;
--- get_realtime_alerts()
-CREATE OR REPLACE FUNCTION public.get_realtime_alerts()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-  jsonb_build_object('id',id,'type',task_type,'title',title,'priority',priority,'status',status,'created_at',created_at)),'[]'::jsonb))
-FROM (SELECT * FROM hr_ai_tasks WHERE priority='HIGH' AND status='ACTIVE' ORDER BY created_at DESC LIMIT 10) hr_ai_tasks); END; $function$;
--- get_realtime_notifications(p_nrp text, p_since timestamp with time zone)
-CREATE OR REPLACE FUNCTION public.get_realtime_notifications(p_nrp text, p_since timestamp with time zone)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN RETURN (
-  SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-    jsonb_build_object('id',id,'category',category,'title',title,'message',message,'created_at',created_at) ORDER BY created_at DESC),'[]'::jsonb))
-  FROM (SELECT * FROM hr_notifications WHERE nrp=p_nrp AND created_at > COALESCE(p_since, NOW() - INTERVAL '1 hour') ORDER BY created_at DESC LIMIT 10) hr_notifications); END;
 $function$;
 -- get_reviews_360(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_reviews_360(p_nrp text DEFAULT NULL::text)
@@ -10381,21 +9799,6 @@ BEGIN
   );
 END;
 $function$;
--- get_subtree_data(p_nrp text)
-CREATE OR REPLACE FUNCTION public.get_subtree_data(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-  jsonb_build_object('nrp',e.nrp,'nama',e.nama,'divisi',e.divisi,'posisi',e.posisi,'level',ur.role_level,'atasan_nrp',o.atasan_nrp)
-  ORDER BY ur.role_level,e.nama),'[]'::jsonb))
-FROM employees_master e
-JOIN hr_org o ON o.nrp=e.nrp
-LEFT JOIN user_roles ur ON ur.nrp=e.nrp
-WHERE o.atasan_nrp=p_nrp OR e.nrp=p_nrp); END;
-$function$;
 -- get_succession(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_succession(p_nrp text)
  RETURNS jsonb
@@ -10590,23 +9993,6 @@ AS $function$
 BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
   jsonb_build_object('id',id,'destination',destination,'purpose',purpose,'start_date',start_date,'end_date',end_date,'status',status,'per_diem',per_diem)),'[]'::jsonb))
 FROM (SELECT * FROM travel_requests WHERE p_nrp IS NULL OR nrp=p_nrp ORDER BY created_at DESC LIMIT 20) travel_requests); END; $function$;
--- get_turnover_data()
-CREATE OR REPLACE FUNCTION public.get_turnover_data()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ BEGIN RETURN (
-  SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-    jsonb_build_object('divisi',divisi,'active',active,'left',left_count,'rate',turnover_rate)),
-    '[]'::jsonb))
-  FROM (SELECT e.divisi,
-    COUNT(*) FILTER(WHERE e.status_kerja='PKWTT') as active,
-    COUNT(*) FILTER(WHERE e.status_kerja='PKWT') as left_count,
-    ROUND(COUNT(*) FILTER(WHERE e.status_kerja='PKWT')::NUMERIC/
-      NULLIF(COUNT(*),0)*100,1) as turnover_rate
-  FROM employees_master e WHERE e.divisi IS NOT NULL GROUP BY e.divisi) t); END;
-$function$;
 -- get_turnover_prediction()
 CREATE OR REPLACE FUNCTION public.get_turnover_prediction()
  RETURNS jsonb
@@ -11265,22 +10651,6 @@ BEGIN
     ORDER BY due_date),'[]'::jsonb))
   FROM (SELECT * FROM hr_tasks
   WHERE (v_is_admin AND v_eff IS NULL) OR assignee_nrp = v_eff ORDER BY due_date LIMIT 20) hr_tasks); END;
-$function$;
--- get_workforce_health_score()
-CREATE OR REPLACE FUNCTION public.get_workforce_health_score()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v_kpi NUMERIC; v_att NUMERIC; v_eng NUMERIC; BEGIN
-  SELECT COALESCE(AVG(kpi_score),70) INTO v_kpi FROM hr_performance
-    WHERE periode=(SELECT MAX(periode) FROM hr_performance);
-  SELECT COALESCE(COUNT(*) FILTER(WHERE status_hadir='Hadir')::NUMERIC/
-    NULLIF(COUNT(*),0)*100,90) INTO v_att FROM hr_attendance
-    WHERE date>=date_trunc('month',NOW());
-  SELECT COALESCE(AVG(score),75) INTO v_eng FROM hr_engagement;
-  RETURN jsonb_build_object('ok',true,'score',ROUND(v_kpi*0.4+v_att*0.3+v_eng*0.3,1)); END;
 $function$;
 -- get_workforce_planning()
 CREATE OR REPLACE FUNCTION public.get_workforce_planning()
@@ -15600,7 +14970,6 @@ REVOKE ALL ON FUNCTION public.admin_get_exit_interviews() FROM PUBLIC, anon, aut
 REVOKE ALL ON FUNCTION public.admin_get_external_notifications() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_get_facility_requests() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_get_feature_flags() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.admin_get_headcount_plan() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_get_kpi_by_division() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_get_kpi_overview() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_get_kpi_trend() FROM PUBLIC, anon, authenticated, service_role;
@@ -15726,7 +15095,6 @@ REVOKE ALL ON FUNCTION public.generate_attendance_summary(p_date text) FROM PUBL
 REVOKE ALL ON FUNCTION public.generate_license(p_business_unit_id text, p_tier integer, p_licensee_name text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.generate_narrative(p_tab text, p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.generate_worker_otp(p_nrp text, p_nik text, p_password text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_action_center() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_active_sessions() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_active_surveys() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_active_system_announcements() FROM PUBLIC, anon, authenticated, service_role;
@@ -15750,65 +15118,44 @@ REVOKE ALL ON FUNCTION public.get_cached(p_key text, p_ttl integer) FROM PUBLIC,
 REVOKE ALL ON FUNCTION public.get_calendar_holidays(p_year integer) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_candidate_pipeline(p_vacancy_id text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_career_path(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_ceo_command_data() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_ceo_command_data(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_ceo_email() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_company_config() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_compensation_intelligence(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_compliance_rate(p_divisi text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_config_value(p_category text, p_key text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_continuous_perf_team(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_continuous_performance(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_conversation_stats() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_corporate_licenses() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_cost_per_unit() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_current_user_context() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_dashboard_cached() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_dashboard_data() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_dashboard_stats() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_disciplinary_records() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_early_warning() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_edp_data(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_employee_pii(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_employee_reset_target(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_employee_reset_targets() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_enabled_modules(p_area text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_enabled_modules_legacy_noarg() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_equipment_util(p_machine text, p_from date, p_to date) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_estate_blocks() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_executive_brief() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_executive_summary() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_exit_clearance(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_exit_interviews(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_fatigue_data(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_field_status(p_bu_id text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_final_settlement(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_financial_stats() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_financial_trend() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_flight_risk_details() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_flight_risk_list() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_forum_posts() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_harvest_records() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_headcount_plans(p_year integer) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_heavy_equipment(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_hr_command_data() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_incentives(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_industry_admin_stats(p_industry text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_irrigation_data() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_irrigation_status(p_bu_id text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_jsa_list(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_kpi_by_division() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_kpi_calc_log() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_kpi_calc_log_all() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_kpi_config_all() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_login_attempt_stats() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_maintenance_schedule(p_site_code text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_manager_command_data(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_master_data() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_medical_checkup(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_mill_production(p_site_code text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_modules_for_owner() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_monthly_snapshot_trend(p_divisi text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_my_facility_requests() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_my_okrs(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_my_permissions() FROM PUBLIC, anon, authenticated, service_role;
@@ -15828,14 +15175,9 @@ REVOKE ALL ON FUNCTION public.get_packing_log(p_limit integer) FROM PUBLIC, anon
 REVOKE ALL ON FUNCTION public.get_pending_approvals(p_approver_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_performance_notes(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_pkwt_expiry_alert() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_plantation_harvest(p_nrp text, p_from date, p_to date) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_press_status(p_site_code text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_preview_data(p_section text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_production_daily(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_production_output(p_nrp text, p_from date, p_to date) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_qc_results(p_limit integer) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_realtime_alerts() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_realtime_notifications(p_nrp text, p_since timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_reviews_360(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_role_overview() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_safety_incidents(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
@@ -15847,7 +15189,6 @@ REVOKE ALL ON FUNCTION public.get_shift_swaps(p_nrp text) FROM PUBLIC, anon, aut
 REVOKE ALL ON FUNCTION public.get_simper_list(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_simulations() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_skills_intelligence(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_subtree_data(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_succession(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_survey_results(p_survey_id integer) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_talent_marketplace() FROM PUBLIC, anon, authenticated, service_role;
@@ -15859,7 +15200,6 @@ REVOKE ALL ON FUNCTION public.get_tier_pricing() FROM PUBLIC, anon, authenticate
 REVOKE ALL ON FUNCTION public.get_timesheets(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_transport_dispatch() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_travel_requests(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_turnover_data() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_turnover_prediction() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_user_bu_id() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_user_context_by_auth_id(p_auth_id uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -15885,7 +15225,6 @@ REVOKE ALL ON FUNCTION public.get_worker_requests() FROM PUBLIC, anon, authentic
 REVOKE ALL ON FUNCTION public.get_worker_requests(p_nrp text, p_type text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_worker_status(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_worker_tasks(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_workforce_health_score() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_workforce_planning() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_yield_data(p_bu_id text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.grant_consent(p_nrp text, p_type text, p_given boolean) FROM PUBLIC, anon, authenticated, service_role;
@@ -17129,8 +16468,6 @@ GRANT EXECUTE ON FUNCTION public.admin_get_facility_requests() TO service_role;
 GRANT EXECUTE ON FUNCTION public.admin_get_feature_flags() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_get_feature_flags() TO postgres;
 GRANT EXECUTE ON FUNCTION public.admin_get_feature_flags() TO service_role;
-GRANT EXECUTE ON FUNCTION public.admin_get_headcount_plan() TO postgres;
-GRANT EXECUTE ON FUNCTION public.admin_get_headcount_plan() TO service_role;
 GRANT EXECUTE ON FUNCTION public.admin_get_kpi_by_division() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_get_kpi_by_division() TO postgres;
 GRANT EXECUTE ON FUNCTION public.admin_get_kpi_by_division() TO service_role;
@@ -17453,8 +16790,6 @@ GRANT EXECUTE ON FUNCTION public.generate_worker_otp(p_nrp text, p_nik text, p_p
 GRANT EXECUTE ON FUNCTION public.generate_worker_otp(p_nrp text, p_nik text, p_password text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.generate_worker_otp(p_nrp text, p_nik text, p_password text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.generate_worker_otp(p_nrp text, p_nik text, p_password text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_action_center() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_action_center() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_active_sessions() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_active_sessions() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_active_sessions() TO service_role;
@@ -17520,39 +16855,23 @@ GRANT EXECUTE ON FUNCTION public.get_candidate_pipeline(p_vacancy_id text) TO se
 GRANT EXECUTE ON FUNCTION public.get_career_path(p_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_career_path(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_career_path(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_ceo_command_data() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_ceo_command_data() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_ceo_command_data(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_ceo_command_data(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_ceo_email() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_ceo_email() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_company_config() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_company_config() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_company_config() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_compensation_intelligence(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_compensation_intelligence(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_compliance_rate(p_divisi text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_compliance_rate(p_divisi text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_config_value(p_category text, p_key text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_config_value(p_category text, p_key text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_continuous_perf_team(p_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_continuous_perf_team(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_continuous_perf_team(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_continuous_performance(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_continuous_performance(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_conversation_stats() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_conversation_stats() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_corporate_licenses() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_corporate_licenses() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_cost_per_unit() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_cost_per_unit() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_current_user_context() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_current_user_context() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_current_user_context() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_dashboard_cached() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_dashboard_cached() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_dashboard_data() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_dashboard_data() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_dashboard_stats() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_dashboard_stats() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_dashboard_stats() TO service_role;
@@ -17561,8 +16880,6 @@ GRANT EXECUTE ON FUNCTION public.get_disciplinary_records() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_early_warning() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_early_warning() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_early_warning() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_edp_data(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_edp_data(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_employee_pii(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_employee_pii(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_employee_reset_target(p_nrp text) TO authenticated;
@@ -17579,13 +16896,9 @@ GRANT EXECUTE ON FUNCTION public.get_enabled_modules(p_area text) TO service_rol
 GRANT EXECUTE ON FUNCTION public.get_enabled_modules_legacy_noarg() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_enabled_modules_legacy_noarg() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_enabled_modules_legacy_noarg() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_equipment_util(p_machine text, p_from date, p_to date) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_equipment_util(p_machine text, p_from date, p_to date) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_estate_blocks() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_estate_blocks() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_estate_blocks() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_executive_brief() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_executive_brief() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_executive_summary() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_executive_summary() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_executive_summary() TO service_role;
@@ -17602,10 +16915,6 @@ GRANT EXECUTE ON FUNCTION public.get_field_status(p_bu_id text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_field_status(p_bu_id text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_final_settlement(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_final_settlement(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_financial_stats() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_financial_stats() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_financial_trend() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_financial_trend() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_flight_risk_details() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_flight_risk_details() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_flight_risk_list() TO authenticated;
@@ -17617,21 +16926,15 @@ GRANT EXECUTE ON FUNCTION public.get_forum_posts() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_harvest_records() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_harvest_records() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_harvest_records() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_headcount_plans(p_year integer) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_headcount_plans(p_year integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_heavy_equipment(p_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_heavy_equipment(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_heavy_equipment(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_hr_command_data() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_hr_command_data() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_incentives(p_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_incentives(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_incentives(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_industry_admin_stats(p_industry text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_industry_admin_stats(p_industry text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_industry_admin_stats(p_industry text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_irrigation_data() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_irrigation_data() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_irrigation_status(p_bu_id text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_irrigation_status(p_bu_id text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_irrigation_status(p_bu_id text) TO service_role;
@@ -17641,20 +16944,12 @@ GRANT EXECUTE ON FUNCTION public.get_jsa_list(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_kpi_by_division() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_kpi_by_division() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_kpi_by_division() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_kpi_calc_log() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_kpi_calc_log() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_kpi_calc_log_all() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_kpi_calc_log_all() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_kpi_config_all() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_kpi_config_all() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_login_attempt_stats() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_login_attempt_stats() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_login_attempt_stats() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_maintenance_schedule(p_site_code text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_maintenance_schedule(p_site_code text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_maintenance_schedule(p_site_code text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_manager_command_data(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_manager_command_data(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_master_data() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_master_data() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_medical_checkup(p_nrp text) TO authenticated;
@@ -17666,8 +16961,6 @@ GRANT EXECUTE ON FUNCTION public.get_mill_production(p_site_code text) TO servic
 GRANT EXECUTE ON FUNCTION public.get_modules_for_owner() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_modules_for_owner() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_modules_for_owner() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_monthly_snapshot_trend(p_divisi text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_monthly_snapshot_trend(p_divisi text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_my_facility_requests() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_my_facility_requests() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_my_facility_requests() TO service_role;
@@ -17722,25 +17015,15 @@ GRANT EXECUTE ON FUNCTION public.get_performance_notes(p_nrp text) TO service_ro
 GRANT EXECUTE ON FUNCTION public.get_pkwt_expiry_alert() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_pkwt_expiry_alert() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_pkwt_expiry_alert() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_plantation_harvest(p_nrp text, p_from date, p_to date) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_plantation_harvest(p_nrp text, p_from date, p_to date) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_press_status(p_site_code text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_press_status(p_site_code text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_press_status(p_site_code text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_preview_data(p_section text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_preview_data(p_section text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_production_daily(p_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_production_daily(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_production_daily(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_production_output(p_nrp text, p_from date, p_to date) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_production_output(p_nrp text, p_from date, p_to date) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_qc_results(p_limit integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_qc_results(p_limit integer) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_qc_results(p_limit integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_realtime_alerts() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_realtime_alerts() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_realtime_notifications(p_nrp text, p_since timestamp with time zone) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_realtime_notifications(p_nrp text, p_since timestamp with time zone) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_reviews_360(p_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_reviews_360(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_reviews_360(p_nrp text) TO service_role;
@@ -17772,8 +17055,6 @@ GRANT EXECUTE ON FUNCTION public.get_simulations() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_skills_intelligence(p_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_skills_intelligence(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_skills_intelligence(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_subtree_data(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_subtree_data(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_succession(p_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_succession(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_succession(p_nrp text) TO service_role;
@@ -17804,8 +17085,6 @@ GRANT EXECUTE ON FUNCTION public.get_transport_dispatch() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_transport_dispatch() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_travel_requests(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_travel_requests(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_turnover_data() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_turnover_data() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_turnover_prediction() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_turnover_prediction() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_turnover_prediction() TO service_role;
@@ -17878,8 +17157,6 @@ GRANT EXECUTE ON FUNCTION public.get_worker_status(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_worker_tasks(p_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_worker_tasks(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_worker_tasks(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_workforce_health_score() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_workforce_health_score() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_workforce_planning() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_workforce_planning() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_workforce_planning() TO service_role;

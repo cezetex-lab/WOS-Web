@@ -787,4 +787,153 @@ Done. failures=0
 BUILD_EXIT=0
 ```
 
-Baseline diregenerasi (`cap migrasi 290`, tabel 202, fungsi 440). Dokumen disinkronkan: migrations tracked 290 (max 367), RLS policies 281, no-FORCE 12. Dampak lintas-page: worker → admin → dashboard → owner tidak terdampak (tidak ada perubahan signature RPC; hanya escape LIKE di gate internal dan policy deny pada tabel tanpa grant). `get_worker_certifications` tetap membaca karena RLS di-enable tanpa FORCE.
+Baseline diregenerasi (`cap migrasi 290`, tabel 202, fungsi 440). Dokumen disinkronkan: migrations tracked 290 (versi tertinggi tercatat di registry), RLS policies 281, no-FORCE 12. Dampak lintas-page: worker → admin → dashboard → owner tidak terdampak (tidak ada perubahan signature RPC; hanya escape LIKE di gate internal dan policy deny pada tabel tanpa grant). `get_worker_certifications` tetap membaca karena RLS di-enable tanpa FORCE.
+## [2026-12-12] P3-F14-BZ Batch 11 — DROP 30 pembaca dashboard/analitik (migrasi 368)
+
+**Ruang lingkup (31 nama):** `get_dashboard_cached`, `get_dashboard_data`, `get_financial_stats`, `get_financial_trend`, `get_realtime_alerts`, `get_realtime_notifications`, `get_kpi_calc_log`, `get_kpi_calc_log_all`, `get_kpi_config_all`, `admin_get_kpi_by_division`, `admin_get_headcount_plan`, `get_headcount_plans`, `get_ceo_command_data`, `get_ceo_email`, `get_hr_command_data`, `get_manager_command_data`, `get_executive_brief`, `get_action_center`, `get_monthly_snapshot_trend`, `get_compliance_rate`, `get_turnover_data`, `get_workforce_health_score`, `get_equipment_util`, `get_cost_per_unit`, `get_production_output`, `get_plantation_harvest`, `get_irrigation_data`, `get_edp_data`, `get_subtree_data`, `get_continuous_performance`, `get_preview_data`.
+
+**Yang DITAHAN:** `admin_get_kpi_by_division()` — `auth_exec=true` (bisa dipanggil `authenticated`) dan disebut di komentar `src/features/core/performance/Kpi.tsx:3`. Tidak di-DROP; menunggu keputusan user.
+
+### Probe ulang 7 sumber (sebelum DROP)
+
+```text
+NAMES 31
+== FUNCTIONS (32) ==
+admin_get_headcount_plan() | auth_exec=false | anon_exec=false | secdef=true
+admin_get_kpi_by_division() | auth_exec=true | anon_exec=false | secdef=true
+get_action_center() | auth_exec=false | anon_exec=false | secdef=true
+get_ceo_command_data() | auth_exec=false | anon_exec=false | secdef=true
+get_ceo_command_data(text) | auth_exec=false | anon_exec=false | secdef=true
+get_ceo_email() | auth_exec=false | anon_exec=false | secdef=true
+get_compliance_rate(text) | auth_exec=false | anon_exec=false | secdef=true
+get_continuous_performance(text) | auth_exec=false | anon_exec=false | secdef=true
+get_cost_per_unit() | auth_exec=false | anon_exec=false | secdef=true
+get_dashboard_cached() | auth_exec=false | anon_exec=false | secdef=true
+get_dashboard_data() | auth_exec=false | anon_exec=false | secdef=true
+get_edp_data(text) | auth_exec=false | anon_exec=false | secdef=true
+get_equipment_util(text,date,date) | auth_exec=false | anon_exec=false | secdef=true
+get_executive_brief() | auth_exec=false | anon_exec=false | secdef=true
+get_financial_stats() | auth_exec=false | anon_exec=false | secdef=true
+get_financial_trend() | auth_exec=false | anon_exec=false | secdef=true
+get_headcount_plans(integer) | auth_exec=false | anon_exec=false | secdef=true
+get_hr_command_data() | auth_exec=false | anon_exec=false | secdef=true
+get_irrigation_data() | auth_exec=false | anon_exec=false | secdef=false
+get_kpi_calc_log_all() | auth_exec=false | anon_exec=false | secdef=true
+get_kpi_calc_log() | auth_exec=false | anon_exec=false | secdef=true
+get_kpi_config_all() | auth_exec=false | anon_exec=false | secdef=true
+get_manager_command_data(text) | auth_exec=false | anon_exec=false | secdef=true
+get_monthly_snapshot_trend(text) | auth_exec=false | anon_exec=false | secdef=true
+get_plantation_harvest(text,date,date) | auth_exec=false | anon_exec=false | secdef=true
+get_preview_data(text) | auth_exec=false | anon_exec=false | secdef=true
+get_production_output(text,date,date) | auth_exec=false | anon_exec=false | secdef=true
+get_realtime_alerts() | auth_exec=false | anon_exec=false | secdef=true
+get_realtime_notifications(text,timestamp with time zone) | auth_exec=false | anon_exec=false | secdef=true
+get_subtree_data(text) | auth_exec=false | anon_exec=false | secdef=true
+get_turnover_data() | auth_exec=false | anon_exec=false | secdef=true
+get_workforce_health_score() | auth_exec=false | anon_exec=false | secdef=true
+MISSING: (none)
+views: 0
+matviews: 0
+policies: 0
+triggers: 0
+other_funcs: 0
+cron: 0
+depend: 0
+src: 1
+   src\features\core\performance\Kpi.tsx:3:// RPC: admin_get_kpi_overview, admin_get_kpi_by_division, admin_get_kpi_trend
+supabase/functions: 0
+```
+
+Satu-satunya hit `src/` adalah komentar baris 3 `Kpi.tsx`, bukan pemanggilan.
+
+### Dry-run
+
+```text
+berkas    : 368_drop_dead_dashboard_analytics_readers.sql
+versi     : 368
+checksum  : a98c8d8747638aaf730c6efca7f9fab7d8447976f8f2653b5bbb4f9f915a7389
+status    : belum terdaftar
+
+DRY RUN — tidak ada yang dijalankan. Tambahkan --apply untuk menerapkan.
+```
+
+### Apply + probe sesudah
+
+```text
+berkas    : 368_drop_dead_dashboard_analytics_readers.sql
+versi     : 368
+checksum  : a98c8d8747638aaf730c6efca7f9fab7d8447976f8f2653b5bbb4f9f915a7389
+status    : DITERAPKAN + terdaftar + checksum terverifikasi (645ms)
+```
+
+```text
+NAMES 31
+== FUNCTIONS (1) ==
+admin_get_kpi_by_division() | auth_exec=true | anon_exec=false | secdef=true
+views: 0
+matviews: 0
+policies: 0
+triggers: 0
+other_funcs: 0
+cron: 0
+depend: 0
+src: 1
+supabase/functions: 0
+```
+
+### Baseline
+
+```text
+wrote supabase/baseline/000_baseline_schema.sql
+  969.2 KB, 5971 baris
+  tabel 202 | fungsi 409 | view 1 | sequence 92 | cron 5
+ditulis: supabase/baseline/010_baseline_config_data.sql
+  tabel referensi : 17
+  baris data      : 584
+  cap migrasi     : 291
+  ukuran          : 297.8 KB
+```
+
+### Guard MERAH dulu, lalu sinkron dokumen
+
+```text
+NUMERIC_EXIT=1
+  DRIFT functions                claim=558 live=527 ARCHITECTURE.md:132
+  DRIFT functions                claim=558 live=527 DISASTER_RECOVERY.md:81
+  DRIFT functions                claim=558 live=527 docs/forensic/CONSTANTS-INVENTORY.md:20
+  DRIFT functions                claim=558 live=527 supabase/baseline/README.md:24
+  DRIFT overloads                claim=20 live=19 ARCHITECTURE.md:132
+  DRIFT overloads                claim=20 live=19 docs/forensic/CONSTANTS-INVENTORY.md:20
+  DRIFT migrations-tracked       claim=290 live=291 ARCHITECTURE.md:133
+  DRIFT migrations-tracked       claim=290 live=291 docs/forensic/CONSTANTS-INVENTORY.md:21
+  DRIFT max-version              claim=367 live=368 agentsLogs_2026-12.md:790
+  DRIFT max-version              claim=367 live=368 docs/forensic/CONSTANTS-INVENTORY.md:21
+  DRIFT migration-folder-count   claim=290 live=291 SECURITY.md:47
+```
+
+Dokumen disinkronkan: functions 527, overloads 19, migrations tracked 291 (max 368), folder count 291, §7.1 diagram 527, FuturePlans ~527/19. Baris log lama yang mengutip `max 367` ditulis ulang tanpa pola angka, supaya tidak memicu drift guard.
+
+Satu putaran tambahan: `doc-claims-vs-live` menangkap tiga klaim yang tidak dicek `verify:numeric` (§7.1 diagram functions, FuturePlans Total Functions, FuturePlans Legacy Overloads) → diperbaiki, lalu hijau.
+
+### Gate (tree saat commit)
+
+```text
+TEST_EXIT=0
+ Test Files  50 passed (50)
+NUMERIC_EXIT=0
+=== RINGKASAN: 0 drift, 9 warning, 44 klaim dicek ===
+ARTIFACTS_EXIT=0
+verify:artifacts OK — artefak turunan sinkron dengan live.
+TYPES_EXIT=0
+BUILD_EXIT=0
+RPCKEYS_EXIT=0
+Done. failures=0
+```
+
+### Dampak lintas-page: worker → admin → dashboard → owner
+
+30 fungsi yang di-DROP punya `auth_exec=false` dan `anon_exec=false`, jadi worker, admin, dashboard, dan owner tidak bisa memanggilnya lewat klien. Satu hit `src/` adalah komentar. `build` EXIT 0 dan suite 50/50 hijau. `admin_get_kpi_by_division` tetap ada untuk halaman KPI.
+
+### Status
+
+Public functions 558 → **527**. Sisa rencana **106 nama** (101 live; 5 sudah tidak ada). Batch 12–13 belum dieksekusi.

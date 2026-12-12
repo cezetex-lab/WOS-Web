@@ -42,7 +42,7 @@ Bukti konsumen: `src/features/platform/integrations/Integrations.tsx` memakai `a
 Cek per batch: pastikan tiap katalog punya reader pengganti yang dipakai layar (mis. `admin_get_master_data`
 untuk master data, `get_onboarding_tasks` untuk alur onboarding).
 
-## Batch 11 — pembaca dashboard/analitik (31)
+## Batch 11 — pembaca dashboard/analitik (31) — ✅ SELESAI 2026-12-12 (migrasi 368, checksum `a98c8d87…`; 30 nama / 31 signature DROP, functions 558 → 527). `admin_get_kpi_by_division` DITAHAN (`auth_exec=true`, butuh keputusan user).
 
 `get_dashboard_cached`, `get_dashboard_data`, `get_financial_stats`, `get_financial_trend`,
 `get_realtime_alerts`, `get_realtime_notifications`, `get_kpi_calc_log`, `get_kpi_calc_log_all`,
