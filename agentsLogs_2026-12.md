@@ -2159,3 +2159,65 @@ DEPLOYMENT_HTTP=302
 CI commit yang sama: `run 268 | id=48952342427 | CI | completed | success`.
 
 Isi: `verify:test-freshness` kini MERAH bila JSON lebih tua dari perubahan `src/` atau berasal dari run merah (`success=false`); entry mati `rollback-scripts` dihapus dari registry. Dampak lintas-page: worker → admin → dashboard → owner — tidak terdampak (skrip guard, registry, test, dokumen).
+## 2026-12-12 — P3-F14-BZ batch 14: DROP 8 fungsi lisensi/billing (migrasi 374)
+
+Calon dipilih dari 50 sisa daftar `docs/forensic/dead-functions-234.md`. Klaster AI dan MFA sengaja dilewati: `OPEN_WORK.md` menyebut `ai_flight_risk` sebagai roadmap Phase 3.1, dan worker memakai jalur MFA (`submitWorkerMfa`).
+
+**Verifikasi 7 sumber** (`node .agents/scripts/probe-batch14-374.mjs`, read-only):
+```
+== FUNCTIONS (8) ==
+activate_license(text) | auth=false | anon=false | svc=true | secdef=true | len=1028
+billing_module_enabled(text,text) | auth=false | anon=false | svc=true | secdef=true | len=369
+check_module_entitlement(text,text) | auth=false | anon=false | svc=true | secdef=true | len=1532
+generate_license(text,integer,text) | auth=false | anon=false | svc=true | secdef=true | len=1900
+get_bu_tier(text) | auth=false | anon=false | svc=true | secdef=true | len=365
+get_corporate_licenses() | auth=false | anon=false | svc=true | secdef=true | len=268
+get_tier_pricing() | auth=false | anon=false | svc=true | secdef=true | len=1009
+validate_license(text) | auth=false | anon=false | svc=true | secdef=true | len=806
+MISSING: (none)
+views: 0 · matviews: 0 · policies: 0 · triggers: 0 · other_funcs: 0 · cron: 0 · depend: 0
+src: 0 · supabase/functions: 0
+```
+
+**Dry-run**:
+```
+berkas    : 374_drop_dead_license_billing.sql
+versi     : 374
+checksum  : 71920a710845001ca763b209a28e8089010df46cf5532798a6a7189ef7d4e2db
+status    : belum terdaftar
+
+DRY RUN — tidak ada yang dijalankan. Tambahkan --apply untuk menerapkan.
+DRYRUN_EXIT=0
+```
+STOP → user APPROVE.
+
+**Apply**:
+```
+status    : DITERAPKAN + terdaftar + checksum terverifikasi (910ms)
+APPLY_EXIT=0
+```
+
+**Verifikasi pasca-apply** (query read-only):
+```
+SISA_NAMA= 0
+PUBLIC_FUNCTIONS= 469
+MIGRATIONS= 297 MAX_VERSION= 374
+REG_374= [{"version":"374","filename":"374_drop_dead_license_billing.sql"}]
+```
+
+**Baseline diregenerasi** (`npm run db:baseline`): `000_baseline_schema.sql` 898.4 KB / 5679 baris, tabel 202 | fungsi 351 | view 1 | sequence 92 | cron 5; `010_baseline_config_data.sql` 584 baris, cap migrasi **297**. Diff baseline: 284 baris terhapus, 0 rujukan ke 8 nama yang di-DROP.
+
+**Sinkron angka dokumen**: functions 477 → **469** (`ARCHITECTURE.md` diagram + §7.4, `DISASTER_RECOVERY.md`, `supabase/baseline/README.md`, `docs/forensic/CONSTANTS-INVENTORY.md`, `FuturePlans.md`); migrations tracked 296 → **297**; max version 373 → **374**; `SECURITY.md` 296 → **297** berkas.
+
+**Gerbang mentah (semua exit 0)**:
+```
+verify:numeric     RINGKASAN: 0 drift, 9 warning, 44 klaim dicek
+verify:artifacts   RINGKASAN: 0 drift, 0 warning
+verify:acl-dependencies RINGKASAN: 0 pelanggaran
+verify:test-count  RINGKASAN: 0 drift, 0 warning
+verify:test-freshness RINGKASAN: 0 stale, 0 warning
+Suite: Test Files 50 passed (50)
+```
+Rollback pre-image: `supabase/migrations/rollback/374_rollback.sql` (11338 byte, 8 `CREATE OR REPLACE FUNCTION` + `REVOKE ALL … FROM PUBLIC` + `GRANT EXECUTE … TO service_role`).
+
+Dampak lintas-page: worker → admin → dashboard → owner — tidak terdampak (0 rujukan di `src/` dan edge; fungsi hanya bisa dipanggil `service_role`, dan tidak ada pemanggil).

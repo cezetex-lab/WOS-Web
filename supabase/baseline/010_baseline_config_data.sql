@@ -2253,6 +2253,11 @@ BEGIN
     VALUES ('373', '373_revoke_admin_set_role_drop_nine_dead.sql', '855734645fbbc67c33490903352cb8e23855e40b6f2c800b6637b88253c83b40', 'baseline install (schema dari DB live)');
     v_n := v_n + 1;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '374_drop_dead_license_billing.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('374', '374_drop_dead_license_billing.sql', '71920a710845001ca763b209a28e8089010df46cf5532798a6a7189ef7d4e2db', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
   RAISE NOTICE 'schema_migrations: % baris baru dicap', v_n;
 END $$;
 
