@@ -88,6 +88,8 @@ Batch ini menyentuh approval dan penyimpanan dokumen. Jalankan per kelompok keci
 
 ## Perlu dicek dulu (25) — jangan DROP tanpa keputusan
 
+> **2026-12-12:** 5 nama sudah diputuskan DROP dan diterapkan di migrasi **372** (`admin_get_certifications`, `get_assets`, `get_final_settlement`, `get_near_miss_data`, `get_user_bu_id`). Sisa **20 nama**: 9 tahan + 11 butuh keputusan produk. Bukti: `.agents/logs/drop5-check.log`, `.agents/logs/review25-evidence.log`.
+
 | Nama | Alasan cek |
 |---|---|
 | `admin_set_role`, `admin_pusat_manage_admin` | Mengubah role/akses admin; risiko eskalasi |

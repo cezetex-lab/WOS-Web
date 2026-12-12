@@ -4,7 +4,7 @@
 --
 -- Sumber     : DB live (host, project ref & password sengaja TIDAK ditulis)
 -- Generator  : supabase/scripts/generate-baseline.mjs (FULL)
--- Objek      : 202 tabel, 373 fungsi, 1 view,
+-- Objek      : 202 tabel, 368 fungsi, 1 view,
 --               92 sequence, trigger/policy sesuai tabel
 --
 -- JANGAN disunting tangan. Regenerate dengan generator di atas.
@@ -3773,30 +3773,6 @@ BEGIN
 END;
 
 $function$;
--- admin_get_certifications()
-CREATE OR REPLACE FUNCTION public.admin_get_certifications()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-
-BEGIN RETURN (
-  SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
-    jsonb_build_object('id', c.id, 'nrp', c.nrp, 'nama', c.nama,
-      'cert_name', c.cert_name, 'issuer', c.issuer,
-      'issue_date', c.issue_date, 'expiry_date', c.expiry_date, 'status', c.status)
-    ORDER BY c.expiry_date), '[]'::jsonb))
-  FROM (
-    SELECT c.id, c.nrp, e.nama, c.cert_name, c.issuer, c.issue_date, c.expiry_date, c.status
-    FROM certifications c
-    LEFT JOIN employees_master e ON e.nrp = c.nrp
-    ORDER BY c.expiry_date
-    LIMIT 50
-  ) c);
-END;
-
-$function$;
 -- admin_get_divisions()
 CREATE OR REPLACE FUNCTION public.admin_get_divisions()
  RETURNS jsonb
@@ -7339,16 +7315,6 @@ BEGIN
   );
 END;
 $function$;
--- get_assets(p_category text)
-CREATE OR REPLACE FUNCTION public.get_assets(p_category text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-  jsonb_build_object('id',id,'name',asset_name,'category',category,'status',status,'location',location,'assigned_to',assigned_to)),'[]'::jsonb))
-FROM assets WHERE p_category IS NULL OR category=p_category ORDER BY asset_name); END; $function$;
 -- get_audit_chain()
 CREATE OR REPLACE FUNCTION public.get_audit_chain()
  RETURNS jsonb
@@ -8242,23 +8208,6 @@ BEGIN
   ) sub);
 END;
 $function$;
--- get_final_settlement(p_nrp text)
-CREATE OR REPLACE FUNCTION public.get_final_settlement(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v_sal NUMERIC; v_leave INT; v_tenure NUMERIC;
-BEGIN
-  SELECT net_salary INTO v_sal FROM hr_payroll WHERE nrp=p_nrp ORDER BY created_at DESC LIMIT 1;
-  SELECT kuota_cuti-cuti_terpakai INTO v_leave FROM hr_leave WHERE nrp=p_nrp ORDER BY tahun DESC LIMIT 1;
-  SELECT EXTRACT(YEAR FROM AGE(CURRENT_DATE,COALESCE(tanggal_masuk,CURRENT_DATE))) INTO v_tenure FROM employees_master WHERE nrp=p_nrp;
-  v_sal := COALESCE(v_sal,7000000); v_leave := COALESCE(v_leave,0);
-  RETURN jsonb_build_object('ok',true,'sisa_cuti_paid',v_leave*(v_sal/30),
-    'thr_prorata',v_sal/12,'pesangon',v_sal*GREATEST(v_tenure,1)*1.5,
-    'total',v_leave*(v_sal/30)+v_sal/12+v_sal*GREATEST(v_tenure,1)*1.5);
-END; $function$;
 -- get_flight_risk_details()
 CREATE OR REPLACE FUNCTION public.get_flight_risk_details()
  RETURNS jsonb
@@ -8767,17 +8716,6 @@ BEGIN
     WHERE e.nrp = p_nrp
   );
 END;
-$function$;
--- get_near_miss_data(p_nrp text)
-CREATE OR REPLACE FUNCTION public.get_near_miss_data(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ BEGIN RETURN (
-  SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-    jsonb_build_object('id',id,'nrp',nrp,'incident_date',incident_date,'description',description,'severity',severity)),'[]'::jsonb))
-  FROM (SELECT * FROM hr_safety WHERE near_miss=true AND (p_nrp IS NULL OR nrp=p_nrp) ORDER BY incident_date DESC LIMIT 20) hr_safety); END;
 $function$;
 -- get_notification_config()
 CREATE OR REPLACE FUNCTION public.get_notification_config()
@@ -9577,18 +9515,6 @@ FROM (SELECT em.nrp, em.nama, em.divisi, p.kpi_score, t.days_present
   LEFT JOIN (SELECT nrp,COUNT(*) as days_present FROM hr_attendance WHERE status_hadir='Hadir' AND date>=date_trunc('month',NOW()) GROUP BY nrp) t ON t.nrp=em.nrp
   WHERE em.status_kerja='Aktif'
   ORDER BY GREATEST(100-COALESCE(p.kpi_score,50)-COALESCE(t.days_present,25)*2,0) DESC LIMIT 10) e); END;$function$;
--- get_user_bu_id()
-CREATE OR REPLACE FUNCTION public.get_user_bu_id()
- RETURNS text
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-  SELECT COALESCE(
-    (SELECT business_unit_id FROM employees_master WHERE auth_id = auth.uid() LIMIT 1),
-    'HQ'
-  );
-$function$;
 -- get_user_context_by_auth_id(p_auth_id uuid)
 CREATE OR REPLACE FUNCTION public.get_user_context_by_auth_id(p_auth_id uuid)
  RETURNS jsonb
@@ -14302,7 +14228,6 @@ REVOKE ALL ON FUNCTION public.admin_get_audit_chain() FROM PUBLIC, anon, authent
 REVOKE ALL ON FUNCTION public.admin_get_audit_log() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_get_badges() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_get_budget() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.admin_get_certifications() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_get_divisions() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_get_employee_stats() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_get_employees(p_search text) FROM PUBLIC, anon, authenticated, service_role;
@@ -14433,7 +14358,6 @@ REVOKE ALL ON FUNCTION public.get_ai_tasks() FROM PUBLIC, anon, authenticated, s
 REVOKE ALL ON FUNCTION public.get_announcements() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_anomaly_details() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_anomaly_sentinel() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_assets(p_category text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_audit_chain() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_audit_log_actions() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_audit_log_owner(p_limit integer) FROM PUBLIC, anon, authenticated, service_role;
@@ -14469,7 +14393,6 @@ REVOKE ALL ON FUNCTION public.get_exit_clearance(p_nrp text) FROM PUBLIC, anon, 
 REVOKE ALL ON FUNCTION public.get_exit_interviews(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_fatigue_data(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_field_status(p_bu_id text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_final_settlement(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_flight_risk_details() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_flight_risk_list() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_forum_posts() FROM PUBLIC, anon, authenticated, service_role;
@@ -14490,7 +14413,6 @@ REVOKE ALL ON FUNCTION public.get_my_facility_requests() FROM PUBLIC, anon, auth
 REVOKE ALL ON FUNCTION public.get_my_okrs(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_my_permissions() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_narrative(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_near_miss_data(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_notification_config() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_nursery_data() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_offboarding_checklist(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
@@ -14527,7 +14449,6 @@ REVOKE ALL ON FUNCTION public.get_team_requests(p_nrp text) FROM PUBLIC, anon, a
 REVOKE ALL ON FUNCTION public.get_tier_pricing() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_transport_dispatch() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_turnover_prediction() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_user_bu_id() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_user_context_by_auth_id(p_auth_id uuid) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_whistleblowers() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_worker_activities(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
@@ -15741,8 +15662,6 @@ GRANT EXECUTE ON FUNCTION public.admin_get_badges() TO service_role;
 GRANT EXECUTE ON FUNCTION public.admin_get_budget() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_get_budget() TO postgres;
 GRANT EXECUTE ON FUNCTION public.admin_get_budget() TO service_role;
-GRANT EXECUTE ON FUNCTION public.admin_get_certifications() TO postgres;
-GRANT EXECUTE ON FUNCTION public.admin_get_certifications() TO service_role;
 GRANT EXECUTE ON FUNCTION public.admin_get_divisions() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_get_divisions() TO postgres;
 GRANT EXECUTE ON FUNCTION public.admin_get_divisions() TO service_role;
@@ -16086,8 +16005,6 @@ GRANT EXECUTE ON FUNCTION public.get_anomaly_details() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_anomaly_sentinel() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_anomaly_sentinel() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_anomaly_sentinel() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_assets(p_category text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_assets(p_category text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_audit_chain() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_audit_chain() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_audit_log_actions() TO authenticated;
@@ -16189,8 +16106,6 @@ GRANT EXECUTE ON FUNCTION public.get_fatigue_data(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_field_status(p_bu_id text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_field_status(p_bu_id text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_field_status(p_bu_id text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_final_settlement(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_final_settlement(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_flight_risk_details() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_flight_risk_details() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_flight_risk_list() TO authenticated;
@@ -16249,8 +16164,6 @@ GRANT EXECUTE ON FUNCTION public.get_my_permissions() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_narrative(p_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_narrative(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_narrative(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_near_miss_data(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_near_miss_data(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_notification_config() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_notification_config() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_notification_config() TO service_role;
@@ -16356,8 +16269,6 @@ GRANT EXECUTE ON FUNCTION public.get_transport_dispatch() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_turnover_prediction() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_turnover_prediction() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_turnover_prediction() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_user_bu_id() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_user_bu_id() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_user_context_by_auth_id(p_auth_id uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_user_context_by_auth_id(p_auth_id uuid) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_user_context_by_auth_id(p_auth_id uuid) TO service_role;

@@ -1269,3 +1269,107 @@ tabel offline_sync: 1
 | Sinkron offline | `offline_sync_push(jsonb)` | tabel `offline_sync` masih ada (1 baris info skema); RPC pengganti belum ada | 0 hit `src/` |
 
 Temuan: alur **referral** (tulis) , **recognition** (`send_recognition`), **letter** (`request_letter`), **perf note** (`add_perf_note`), dan **offline sync** tidak punya penulis pengganti bernama lain di `src/`. Saat ini tidak ada layar yang menulis data itu, jadi tidak ada alur yang rusak karena DROP. Bila fitur itu dihidupkan lagi, RPC penulis harus dibuat baru.
+## [2026-12-12] DROP 5 nama dari tinjauan 25 "perlu dicek dulu" (migrasi 372)
+
+Keputusan user: DROP. Nama: `admin_get_certifications()`, `get_assets(text)`, `get_final_settlement(text)`, `get_near_miss_data(text)`, `get_user_bu_id()`.
+
+### Bukti sebelum DROP (`.agents/logs/drop5-check.log`)
+
+```text
+== FUNCTIONS (5) ==
+admin_get_certifications() | auth=false | anon=false | svc=true | secdef=true | gate=no
+   tabel: certifications=9
+get_assets(text) | auth=false | anon=false | svc=true | secdef=true | gate=no
+   tabel: assets=0
+get_final_settlement(text) | auth=false | anon=false | svc=true | secdef=true | gate=no
+   tabel: hr_payroll=9, hr_leave=9
+get_near_miss_data(text) | auth=false | anon=false | svc=true | secdef=true | gate=no
+   tabel: hr_safety=3
+get_user_bu_id() | auth=false | anon=false | svc=true | secdef=true | gate=no
+   tabel: (tidak ada)
+views: 0
+matviews: 0
+policies: 0
+triggers: 0
+other_funcs: 0
+cron: 0
+depend: 0
+src: 1
+   src\features\industry\mill\AssetManagement.tsx:3:// RPC: get_assets, checkout_asset, checkin_asset, admin_get_assets, admin_get_asset_assignments
+supabase/functions: 0
+```
+
+### Dry-run + apply
+
+```text
+berkas    : 372_drop_dead_five_sensitive_readers.sql
+versi     : 372
+checksum  : f20ded58a440cc4ab40a71df12d63f8963db7dd1c2824cb1477d815903d23104
+status    : belum terdaftar
+
+DRY RUN — tidak ada yang dijalankan. Tambahkan --apply untuk menerapkan.
+```
+
+```text
+status    : DITERAPKAN + terdaftar + checksum terverifikasi (690ms)
+```
+
+### Probe sesudah apply
+
+```text
+== FUNCTIONS (0) ==
+views: 0
+matviews: 0
+policies: 0
+triggers: 0
+other_funcs: 0
+cron: 0
+depend: 0
+src: 1
+supabase/functions: 0
+```
+
+### Baseline
+
+```text
+tabel 202 | fungsi 368 | view 1 | sequence 92 | cron 5
+cap migrasi : 295
+```
+
+### Guard MERAH lalu sinkron dokumen
+
+```text
+NUMERIC_EXIT=1
+  DRIFT functions                claim=491 live=486 ARCHITECTURE.md:132
+  DRIFT functions                claim=491 live=486 DISASTER_RECOVERY.md:81
+  DRIFT functions                claim=491 live=486 docs/forensic/CONSTANTS-INVENTORY.md:20
+  DRIFT functions                claim=491 live=486 supabase/baseline/README.md:24
+  DRIFT migrations-tracked       claim=294 live=295 ARCHITECTURE.md:133
+  DRIFT migrations-tracked       claim=294 live=295 docs/forensic/CONSTANTS-INVENTORY.md:21
+  DRIFT max-version              claim=371 live=372 docs/forensic/CONSTANTS-INVENTORY.md:21
+  DRIFT migration-folder-count   claim=294 live=295 SECURITY.md:47
+```
+
+Dokumen disinkronkan: functions 486, migrations tracked 295, folder count 295, §7.1 diagram 486, FuturePlans ~486.
+
+### Gate final
+
+```text
+NUMERIC_EXIT=0
+=== RINGKASAN: 0 drift, 9 warning, 44 klaim dicek ===
+ARTIFACTS_EXIT=0
+TYPES_EXIT=0
+BUILD_EXIT=0
+RPCKEYS_EXIT=0
+Done. failures=0
+TEST_EXIT=0
+total 305 passed 301 failed 0
+```
+
+### Dampak lintas-page: worker → admin → dashboard → owner
+
+Kelima fungsi `auth_exec=false` dan `anon_exec=false`, jadi tidak ada page yang bisa memanggilnya. 0 rujukan kecuali satu komentar. Tabel sumber tetap utuh (certifications 9, hr_payroll 9, hr_leave 9, hr_safety 3). `build` EXIT 0, suite 305 test hijau.
+
+### Status
+
+Public functions **486**. Sisa 20 dari 25 nama: 9 tahan + 11 butuh keputusan produk, plus 62 nama keluarga berisiko.
