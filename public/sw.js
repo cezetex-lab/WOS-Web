@@ -128,21 +128,6 @@ async function networkFirstWithFallback(request, cacheName) {
   }
 }
 
-// Background Sync — replay offline writes
-self.addEventListener('sync', (event) => {
-  if (event.tag === 'sync-queue') {
-    event.waitUntil(syncOfflineQueue());
-  }
-});
-
-async function syncOfflineQueue() {
-  // Notify client to process queue
-  const clients = await self.clients.matchAll();
-  clients.forEach((client) => {
-    client.postMessage({ type: 'SYNC_QUEUE' });
-  });
-}
-
 // Push notifications
 self.addEventListener('push', (event) => {
   const data = event.data ? event.data.json() : {};

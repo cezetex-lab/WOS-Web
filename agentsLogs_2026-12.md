@@ -1655,3 +1655,28 @@ login_worker_by_email(text,text) | auth=true (menulis login_attempts langsung)
 **Catatan.** `get_config_value` membaca `company_config` (83 baris) tanpa gate; bila ditahan, jangan pernah diberi grant. `record_login_attempt` tidak dipakai karena `login_worker`/`login_worker_by_email` menulis `login_attempts` langsung (111 baris).
 
 **Dampak lintas-page:** worker → admin → dashboard → owner: tidak ada. Semua 10 signature tidak dipanggil dari `src/`. Tidak ada perubahan DB pada sesi ini.
+## [2026-12-12] `sw.js`: blok background sync tanpa penerima dihapus
+
+**Masalah.** `public/sw.js` mendaftarkan handler `sync` untuk tag `sync-queue`. Handler memanggil `syncOfflineQueue()`, yang hanya mengirim `postMessage({ type: 'SYNC_QUEUE' })` ke klien. Tidak ada penerima: `grep -rn "SYNC_QUEUE|registration\.sync|'sync'" src/` = **0 hasil**. Tidak ada kode yang mendaftarkan sync, dan tidak ada antrean tulis offline di aplikasi.
+
+**Perubahan.** Blok `self.addEventListener('sync', …)` + fungsi `syncOfflineQueue()` dihapus (14 baris). Fetch/cache/push/notificationclick/message tidak berubah. Nama cache tidak di-bump karena strategi caching tidak berubah.
+
+**Bukti sesudah edit:**
+
+```text
+84:async function cacheFirst(request, cacheName) {
+101:async function networkFirst(request, cacheName) {
+116:async function networkFirstWithFallback(request, cacheName) {
+```
+
+**Gate:**
+
+```text
+npx eslint src/ tests/  → LINT_EXIT=0
+npm run check:types     → TYPES_EXIT=0
+npm run build           → BUILD_EXIT=0 (built in 6.03s)
+```
+
+Catatan: `npx eslint .` (bukan gate proyek) tetap gagal karena menyapu `scripts/` dan `.agents/` lama — itu di luar `npm run lint` yang dipakai CI.
+
+**Dampak lintas-page:** worker → admin → dashboard → owner: tidak ada. Handler `sync` tidak pernah terpicu karena tidak ada `registration.sync.register()`. Fetch/cache/push tetap sama untuk keempat area. Banner offline (`OfflineIndicator`) tidak berubah. Belum di-deploy ke produksi.
