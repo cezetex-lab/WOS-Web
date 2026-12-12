@@ -1439,3 +1439,25 @@ TIDAK ADA: request_letter
 | Offline | `OfflineIndicator.tsx`, `public/sw.js` | tidak ada tombol; banner hanya teks | tidak ada tombol mati, tetapi teks "menyinkronkan data..." menyesatkan: `SYNC_QUEUE` tidak punya listener di `src/` (0 hit) |
 
 **Kesimpulan:** tidak ada tombol tulis mati. Satu temuan kosmetik: banner offline menjanjikan sinkronisasi yang tidak terjadi. Tidak ada kode yang diubah pada sesi ini.
+## [2026-12-12] Banner offline: hapus janji sinkronisasi palsu
+
+**Masalah.** `OfflineIndicator.tsx` menulis "✅ Kembali online — menyinkronkan data..." saat koneksi kembali. Tidak ada yang disinkronkan: `public/sw.js` mengirim pesan `SYNC_QUEUE` ke klien, tetapi `src/` tidak punya listener untuk pesan itu (`grep -rn "SYNC_QUEUE" src/` = 0 hasil). Tidak ada antrean tulis offline di aplikasi.
+
+**Perubahan.** Satu baris di `src/components/OfflineIndicator.tsx`:
+
+```diff
+- <span>✅ Kembali online — menyinkronkan data...</span>
++ <span>✅ Kembali online</span>
+```
+
+Tidak ada mesin antrean baru. Teks offline ("data ditampilkan dari cache lokal") tetap, karena service worker memang menyajikan `index.html` dari cache.
+
+**Gate (output mentah).**
+
+```text
+ESLINT_EXIT=0
+TYPES_EXIT=0
+BUILD_EXIT=0
+```
+
+**Dampak lintas-page:** worker → admin → dashboard → owner — komponen `OfflineIndicator` global; teks berubah di semua halaman, tidak ada logika/role/route yang berubah. `sw.js` tidak diubah.

@@ -44,7 +44,7 @@ export default function OfflineIndicator() {
       {isOffline ? (
         <span>📡 Anda sedang offline — data ditampilkan dari cache lokal</span>
       ) : (
-        <span>✅ Kembali online — menyinkronkan data...</span>
+        <span>✅ Kembali online</span>
       )}
     </div>
   );
