@@ -1461,3 +1461,38 @@ BUILD_EXIT=0
 ```
 
 **Dampak lintas-page:** worker → admin → dashboard → owner — komponen `OfflineIndicator` global; teks berubah di semua halaman, tidak ada logika/role/route yang berubah. `sw.js` tidak diubah.
+## [2026-12-12] Uji klik Simpan — Catatan Kinerja (bukti mentah)
+
+**Tujuan.** Buka layar Catatan Kinerja di browser, klik Simpan satu kali, laporkan hasil mentah: apakah `add_performance_note` mengembalikan `ok` dan catatan muncul di daftar.
+
+**Rute worker tidak bisa dibuka.** `module_definitions` id `worker_perf_notes` (`/worker/performance-notes`) punya `is_active=false`. `DynamicRoutes` hanya memasang rute dari `get_enabled_modules(area)`, jadi `/worker/performance-notes` dialihkan ke `/worker`. Rute admin `/admin/performance` (`mod_008`) aktif dan memakai komponen yang sama (`PerformanceNotes`).
+
+**Login.** Login worker `nrp008@insightwos.internal` sukses (`login_worker_by_email` → `{"ok":true,"nrp":"NRP008","role":"worker"}`), tetapi rute tetap tidak ada. Login admin `pusat@insightwos.com` via tab Admin: verifikasi password → OTP dev-mode tampil di layar (`650259`) → masuk `/admin`.
+
+**Klik Simpan (satu kali).** Isi textarea: `Uji simpan catatan kinerja 2026-12-12`, tipe `Feedback`, Target NRP kosong. Permintaan jaringan mentah:
+
+```text
+POST https://verwobaejumvpagwynae.supabase.co/rest/v1/rpc/add_performance_note  200
+postData: {"p_nrp":"NRP100","p_author":"NRP100","p_type":"feedback","p_content":"Uji simpan catatan kinerja 2026-12-12"}
+responseBody: {"ok": true, "msg": "Catatan ditambahkan."}
+```
+
+**Daftar setelah klik** (snapshot aksesibilitas, kartu teratas):
+
+```text
+💬 Feedback
+12/12/2026
+Uji simpan catatan kinerja 2026-12-12
+Oleh: NRP100 → NRP100
+```
+
+**Cross-check DB** (`performance_notes`, query `pg`):
+
+```text
+before: 0 baris untuk nrp='NRP100'
+after : {"nrp":"NRP100","author_nrp":"NRP100","note_type":"feedback","content":"Uji simpan catatan kinerja 2026-12-12","created_at":"2026-12-12T06:04:16.224Z"}
+```
+
+**Batas worker.** `add_performance_note` (live) sekarang bergerbang: `IF NOT (authz_is_owner() OR authz_check_admin('performance.review')) THEN RETURN {"ok":false,"msg":"Akses ditolak."}`. Jadi klik Simpan sebagai worker akan menghasilkan `ok:false`; tombol hanya berhasil untuk owner/admin dengan izin `performance.review`. Layar juga tidak menampilkan pesan saat RPC gagal (`addNote` hanya menutup modal bila `data?.ok`), sehingga kegagalan tidak terlihat oleh pengguna.
+
+**Gate.** Tidak ada perubahan kode. `ESLINT_EXIT=0`, `TYPES_EXIT=0` tidak dijalankan ulang (tanpa perubahan src) — sesi ini hanya uji runtime + catatan.
