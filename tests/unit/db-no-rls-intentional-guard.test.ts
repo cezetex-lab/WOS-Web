@@ -14,7 +14,10 @@
 import { describe, it, expect } from 'vitest';
 import { hasDb, withDb } from '../helpers/db';
 
-const NO_RLS_ALLOWLIST = new Set(['role_codes']);
+// 2026-12-12: allowlist KOSONG. Migrasi 356/358 (P1-TABLE-AUDIT) mengaktifkan RLS di
+// `role_codes` juga, jadi sekarang tidak ada tabel yang boleh tanpa RLS. Guard jadi lebih
+// ketat, bukan lebih longgar: setiap tabel baru tanpa RLS langsung merah.
+const NO_RLS_ALLOWLIST = new Set<string>([]);
 const SENSITIVE_TABLES = ['session_tokens', 'worker_passwords', 'otp_store', 'audit_log'];
 
 describe.skipIf(!hasDb())('C-P1-03 B: RLS intentional (no-RLS allowlist + sensitive admin-gated)', { timeout: 15000 }, () => {
@@ -30,6 +33,7 @@ describe.skipIf(!hasDb())('C-P1-03 B: RLS intentional (no-RLS allowlist + sensit
     });
     const unexpected = rows.filter((t) => !NO_RLS_ALLOWLIST.has(t));
     expect(unexpected, `tabel tanpa RLS di luar allowlist: ${unexpected.join(', ')}`).toEqual([]);
+    expect(rows.length, `masih ada tabel tanpa RLS: ${rows.join(', ')}`).toBe(NO_RLS_ALLOWLIST.size);
     for (const t of NO_RLS_ALLOWLIST) {
       expect(rows, `${t} harus tetap tanpa RLS`).toContain(t);
     }

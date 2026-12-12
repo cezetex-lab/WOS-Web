@@ -694,3 +694,97 @@ Semua 23 fungsi `auth_exec=false` dan `anon_exec=false`, jadi tidak bisa dipangg
 ### Status
 
 Public functions 581 → **558**. Sisa rencana batch 11–13 belum dieksekusi. Batch 10 SELESAI.
+## [2026-12-12] Perbaikan 8 test merah: angka dokumen §7.1/FuturePlans, tiga guard DB, baris Work Queue P2-F14-AO
+
+### A — Angka dokumen
+
+`doc-claims-vs-live` merah karena `ARCHITECTURE.md` §7.1 dan `FuturePlans.md` §1.3 masih memakai angka lama.
+
+```text
+AssertionError: Angka di dokumen sudah tidak cocok dengan kenyataan. Perbarui dokumennya:
+  ARCHITECTURE.md §7.1 diagram — tables: dokumen=208 tapi live=202 (harus =)
+  ARCHITECTURE.md §7.1 diagram — functions: dokumen=656 tapi live=558 (harus =)
+  FuturePlans.md §1.3 Total Tables: dokumen=209 tapi live=203 (harus =)
+  FuturePlans.md §1.3 Total Functions: dokumen=656 tapi live=558 (harus =)
+```
+
+Diubah: §7.1 diagram → 202 tabel / 558 fungsi; FuturePlans §1.3 → ~203 tabel / ~558 fungsi.
+
+```text
+EXIT=0
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+```
+
+### B — Tiga guard DB
+
+Probe live (`.agents/logs/guard-findings-probe.log`):
+
+```text
+== hr_certifications rel (1) ==
+   {"relname":"hr_certifications","relrowsecurity":false,"relforcerowsecurity":false,"policies":"0","auth_select":false,"anon_select":false}
+== hr_certifications rows (1) ==
+   {"n":0}
+== hr_certifications policies (0) ==
+== settings policies (2) ==
+   {"policyname":"deny_select_all","cmd":"SELECT","qual":"false","with_check":null}
+   {"policyname":"st_update","cmd":"UPDATE","qual":"is_admin_or_owner()","with_check":null}
+== settings rel (1) ==
+   {"relrowsecurity":true,"relforcerowsecurity":true}
+```
+
+LIKE unescaped (`.agents/logs/like-findings-probe.log`), 7 fungsi, semua literal `admin_%`:
+
+```text
+FN get_anomaly_sentinel() | lit=admin_%
+FN admin_set_employee_role(text,text,text) | lit=admin_%
+FN admin_get_estate_blocks() | lit=admin_%
+FN admin_get_facility_requests() | lit=admin_%
+FN admin_get_surveys() | lit=admin_%
+FN get_auto_healing_actions() | lit=admin_%
+FN get_industry_admin_stats(text) | lit=admin_%
+TOTAL 7
+```
+
+Pembaca `hr_certifications`: hanya `get_worker_certifications(text)` (SECURITY DEFINER). Grant tabel hanya `postgres`; `authenticated`/`anon` tidak punya grant.
+
+**Perbaikan DB — migrasi 367** (`367_fix_rls_hr_certifications_and_like_escape.sql`):
+
+```text
+berkas    : 367_fix_rls_hr_certifications_and_like_escape.sql
+versi     : 367
+checksum  : 0e18453e556d7f65190c90b35d9cec3175c1671e3542cc07fe03118cbe1aa382
+status    : DITERAPKAN + terdaftar + checksum terverifikasi (643ms)
+```
+
+Isi migrasi: `ENABLE ROW LEVEL SECURITY` pada `hr_certifications` TANPA FORCE (pembaca DEFINER tetap bisa baca) + policy `deny_select_all` `USING (false)`; escape `LIKE 'admin_%'` → `LIKE 'admin\_%'` di 7 fungsi lewat DO block dengan assert tepat 1 literal per fungsi.
+
+**Dua guard yang premisnya basi, diperbaiki (bukan dilemahkan):**
+
+- `db-password-reset-channel`: dulu menuntut 0 policy SELECT di `settings`. Sejak P1-TABLE-AUDIT (356/358) ada `deny_select_all` yang MENUTUP. Kini guard menolak hanya policy SELECT yang bisa mengembalikan baris (`qual` bukan `false`).
+- `db-no-rls-intentional-guard`: allowlist `role_codes` tidak berlaku lagi karena migrasi 356/358 mengaktifkan RLS di tabel itu. Allowlist dikosongkan dan ditambah assert `rows.length === 0`, jadi guard lebih ketat.
+
+### C — Baris Work Queue `P2-F14-AO`
+
+Empat test `mcp-readonly-gate` merah karena baris `P2-F14-AO` hilang dari tabel Work Queue §5.8 `AGENTS.md`. Baris dikembalikan (status ✅ CLOSED, Bukti memuat `read_only=true`, cocok dengan `connector_state: read_only_enforced` di `docs/forensic/mcp-preflight/latest.json`).
+
+```text
+EXIT=0
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+```
+
+### Gate penuh sesudah semua perbaikan
+
+```text
+TEST_EXIT=0
+ Test Files  50 passed (50)
+TYPES_EXIT=0
+ARTIFACTS_EXIT=0
+NUMERIC_EXIT=0
+RPCKEYS_EXIT=0
+Done. failures=0
+BUILD_EXIT=0
+```
+
+Baseline diregenerasi (`cap migrasi 290`, tabel 202, fungsi 440). Dokumen disinkronkan: migrations tracked 290 (max 367), RLS policies 281, no-FORCE 12. Dampak lintas-page: worker → admin → dashboard → owner tidak terdampak (tidak ada perubahan signature RPC; hanya escape LIKE di gate internal dan policy deny pada tabel tanpa grant). `get_worker_certifications` tetap membaca karena RLS di-enable tanpa FORCE.

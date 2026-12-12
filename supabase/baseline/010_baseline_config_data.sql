@@ -2218,6 +2218,11 @@ BEGIN
     VALUES ('366', '366_drop_dead_catalog_worker_readers.sql', '68daa68f061d0b0bc7ae58baa3f5b4e436c46acb8f2c07f82911fe852e9508ae', 'baseline install (schema dari DB live)');
     v_n := v_n + 1;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '367_fix_rls_hr_certifications_and_like_escape.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('367', '367_fix_rls_hr_certifications_and_like_escape.sql', '0e18453e556d7f65190c90b35d9cec3175c1671e3542cc07fe03118cbe1aa382', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
   RAISE NOTICE 'schema_migrations: % baris baru dicap', v_n;
 END $$;
 

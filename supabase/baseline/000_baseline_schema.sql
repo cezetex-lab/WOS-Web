@@ -4086,7 +4086,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_estate_blocks()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin_%') OR authz_is_owner()) THEN
+  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin\_%') OR authz_is_owner()) THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   RETURN (
@@ -4155,7 +4155,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_facility_requests()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin_%') OR authz_is_owner()) THEN
+  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin\_%') OR authz_is_owner()) THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   RETURN (
@@ -4745,7 +4745,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_surveys()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin_%') OR authz_is_owner()) THEN
+  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin\_%') OR authz_is_owner()) THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   RETURN (
@@ -5262,7 +5262,7 @@ BEGIN
 
   v_level := CASE
     WHEN p_role IN ('owner','director') THEN 5
-    WHEN p_role LIKE 'admin_%' THEN 4
+    WHEN p_role LIKE 'admin\_%' THEN 4
     WHEN p_role = 'manager' THEN 3
     WHEN p_role = 'supervisor' THEN 2
     ELSE 1
@@ -7716,7 +7716,7 @@ CREATE OR REPLACE FUNCTION public.get_anomaly_sentinel()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin_%') OR authz_is_owner()) THEN
+  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin\_%') OR authz_is_owner()) THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   RETURN (
@@ -7845,7 +7845,7 @@ CREATE OR REPLACE FUNCTION public.get_auto_healing_actions()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin_%') OR authz_is_owner()) THEN
+  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin\_%') OR authz_is_owner()) THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   RETURN (
@@ -9233,7 +9233,7 @@ CREATE OR REPLACE FUNCTION public.get_industry_admin_stats(p_industry text)
 AS $function$
 DECLARE v_ctx JSONB := get_current_user_context(); v_role TEXT; v_scope TEXT; v_result JSONB;
 BEGIN
-  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin_%') OR authz_is_owner()) THEN
+  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin\_%') OR authz_is_owner()) THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   IF v_ctx IS NULL THEN
@@ -14277,6 +14277,7 @@ ALTER TABLE public.hr_calendar ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.hr_calendar FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.hr_capability ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.hr_capability FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.hr_certifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.hr_coaching ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.hr_coaching FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.hr_coaching_catalog ENABLE ROW LEVEL SECURITY;
@@ -14778,6 +14779,8 @@ DROP POLICY IF EXISTS hr_calenda_auth ON public.hr_calendar;
 CREATE POLICY hr_calenda_auth ON public.hr_calendar FOR SELECT TO PUBLIC USING ((auth.uid() IS NOT NULL));
 DROP POLICY IF EXISTS hr_capabil_authz ON public.hr_capability;
 CREATE POLICY hr_capabil_authz ON public.hr_capability FOR SELECT TO PUBLIC USING (((auth.uid() IS NOT NULL) AND (authz_in_scope(nrp) OR authz_has_permission('employee.view_all'::text))));
+DROP POLICY IF EXISTS deny_select_all ON public.hr_certifications;
+CREATE POLICY deny_select_all ON public.hr_certifications FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS hr_coachin_authz ON public.hr_coaching;
 CREATE POLICY hr_coachin_authz ON public.hr_coaching FOR SELECT TO PUBLIC USING (((auth.uid() IS NOT NULL) AND (authz_in_scope(nrp) OR authz_has_permission('employee.view_all'::text))));
 DROP POLICY IF EXISTS coaching_catalog_admin ON public.hr_coaching_catalog;

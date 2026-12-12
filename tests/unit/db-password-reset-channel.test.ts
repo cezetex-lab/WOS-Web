@@ -145,17 +145,22 @@ describe.skipIf(!hasDb())('P1-46-01: kanal reset password di public.settings', {
         'padahal edge mengandalkan "hanya service_role" sebagai jaminan.',
     ).toBe(true);
 
+    // Sejak P1-TABLE-AUDIT (migrasi 356/358) tabel default-deny diberi policy SELECT
+    // eksplisit `deny_select_all` (USING false). Policy itu MENUTUP, bukan membuka.
+    // Yang dilarang: policy SELECT yang benar-benar bisa mengembalikan baris.
     const pol = await withDb((c) =>
-      c.query<{ n: number }>(
-        `select count(*)::int n from pg_policies
+      c.query<{ policyname: string; qual: string | null }>(
+        `select policyname, qual from pg_policies
           where schemaname = 'public' and tablename = 'settings' and cmd = 'SELECT'`,
       ),
     );
+    const readable = pol.rows.filter((p) => (p.qual ?? '').trim().toLowerCase() !== 'false');
     expect(
-      pol.rows[0].n,
-      'muncul policy SELECT di settings — artinya authenticated bisa membaca flag kanal ' +
-        'reset password langsung dari klien, memperluas permukaan yang tadinya service_role saja.',
-    ).toBe(0);
+      readable.map((p) => p.policyname),
+      'muncul policy SELECT di settings yang bisa mengembalikan baris — artinya authenticated ' +
+        'bisa membaca flag kanal reset password langsung dari klien, memperluas permukaan yang ' +
+        'tadinya service_role saja. Policy deny (USING false) tidak dihitung.',
+    ).toEqual([]);
   });
 });
 
