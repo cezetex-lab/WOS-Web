@@ -351,10 +351,14 @@ const CAPABILITIES: CapabilityClaim[] = [
     tables: ['offline_sync'],
   },
   {
+    // Migrasi 375 (2026-12-12) DROP tiga helper AI mati ini, jadi klaim berubah dari
+    // 'exists' ke 'absent': fitur predictive analytics belum ada dan harus dibangun
+    // dari nol sesuai FuturePlans §3.1. `get_turnover_prediction` tidak dicantumkan
+    // karena masih ada di live dan dipakai halaman admin.
     label: 'Predictive analytics (flight risk, anomali)',
     anchor: 'Predictive Analytics',
-    status: 'exists',
-    rpcs: ['ai_flight_risk', 'ai_detect_anomalies', 'get_turnover_prediction', 'ai_summarize_employee'],
+    status: 'absent',
+    rpcs: ['ai_flight_risk', 'ai_detect_anomalies', 'ai_summarize_employee'],
   },
   {
     label: 'Anonymous reporting / whistleblowing',

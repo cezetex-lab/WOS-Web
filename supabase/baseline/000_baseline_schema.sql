@@ -4,7 +4,7 @@
 --
 -- Sumber     : DB live (host, project ref & password sengaja TIDAK ditulis)
 -- Generator  : supabase/scripts/generate-baseline.mjs (FULL)
--- Objek      : 202 tabel, 351 fungsi, 1 view,
+-- Objek      : 202 tabel, 310 fungsi, 1 view,
 --               92 sequence, trigger/policy sesuai tabel
 --
 -- JANGAN disunting tangan. Regenerate dengan generator di atas.
@@ -4204,46 +4204,6 @@ BEGIN
   );
 END;
 $function$;
--- admin_get_payroll_secure(p_period text)
-CREATE OR REPLACE FUNCTION public.admin_get_payroll_secure(p_period text DEFAULT NULL::text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_role TEXT;
-BEGIN
-  v_role := COALESCE(
-    current_setting('request.jwt.claims', true)::json->>'role',
-    ''
-  );
-  
-  -- Only admin_pusat, admin_hrd, admin_finance can see full payroll
-  IF v_role NOT IN ('admin_pusat', 'admin_hrd', 'admin_finance') THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak');
-  END IF;
-  
-  RETURN COALESCE((
-    SELECT jsonb_build_object('ok', true, 'data', jsonb_agg(
-      jsonb_build_object(
-        'nrp', nrp,
-        'periode', periode,
-        'base_salary', base_salary,
-        'allowance', allowance,
-        'deduction', deduction,
-        'overtime_pay', overtime_pay,
-        'bonus', bonus,
-        'net_salary', net_salary,
-        'created_at', created_at
-      )
-    ))
-    FROM hr_payroll
-    WHERE p_period IS NULL OR periode = p_period
-    ORDER BY created_at DESC
-  ), jsonb_build_object('ok', true, 'data', '[]'::jsonb));
-END;
-$function$;
 -- admin_get_payroll_summary(p_period text)
 CREATE OR REPLACE FUNCTION public.admin_get_payroll_summary(p_period text DEFAULT NULL::text)
  RETURNS jsonb
@@ -4559,30 +4519,6 @@ BEGIN
   );
 END;
 $function$;
--- admin_get_whistleblower()
-CREATE OR REPLACE FUNCTION public.admin_get_whistleblower()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-
-BEGIN RETURN (
-  SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
-    jsonb_build_object('id', w.id, 'category', w.category, 'description', w.description,
-      'status', w.status, 'investigator_nrp', w.investigator_nrp,
-      'resolution_notes', w.resolution_notes, 'created_at', w.created_at)
-    ORDER BY w.created_at DESC), '[]'::jsonb))
-  FROM (
-    SELECT w.id, w.category, w.description, w.status, w.investigator_nrp,
-           w.resolution_notes, w.created_at
-    FROM whistleblowers w
-    ORDER BY w.created_at DESC
-    LIMIT 30
-  ) w);
-END;
-
-$function$;
 -- admin_reject_facility_request(p_id text, p_note text)
 CREATE OR REPLACE FUNCTION public.admin_reject_facility_request(p_id text, p_note text DEFAULT NULL::text)
  RETURNS jsonb
@@ -4754,26 +4690,6 @@ BEGIN
     RETURN jsonb_build_object('ok', TRUE, 'msg', 'Shift swap ditolak.');
   END IF;
   RETURN jsonb_build_object('ok', FALSE, 'msg', 'Tidak ditemukan / sudah diproses.');
-END;
-$function$;
--- admin_reset_mfa(p_nrp text)
-CREATE OR REPLACE FUNCTION public.admin_reset_mfa(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v_caller TEXT;
-BEGIN
-  v_caller := authz_current_nrp();
-  IF NOT authz_check_admin('employee.manage') AND NOT EXISTS (
-    SELECT 1 FROM system_owner_identity WHERE auth_id = auth.uid() AND is_active = true
-  ) THEN RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak');
-  END IF;
-  DELETE FROM mfa_factors WHERE nrp = p_nrp;
-  INSERT INTO audit_log (action, detail, timestamp)
-  VALUES ('ADMIN_RESET_MFA', jsonb_build_object('admin_nrp', v_caller, 'target_nrp', p_nrp)::text, NOW());
-  RETURN jsonb_build_object('ok', true, 'msg', 'MFA untuk ' || p_nrp || ' berhasil direset');
 END;
 $function$;
 -- admin_reset_worker_password(p_nrp text, p_new_password text)
@@ -5048,20 +4964,6 @@ BEGIN
   );
 END;
 $function$;
--- ai_detect_anomalies()
-CREATE OR REPLACE FUNCTION public.ai_detect_anomalies()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ BEGIN IF NOT authz_check_admin('employee.view_all') THEN RETURN jsonb_build_object('ok', false, 'msg', 'Admin only'); END IF; RETURN (SELECT jsonb_build_object('ok', true, 'anomalies', COALESCE(jsonb_agg(row_to_json(t)),'[]'::jsonb)) FROM (SELECT nrp, date, status_hadir, menit_terlambat FROM hr_attendance WHERE menit_terlambat > 60 AND date >= NOW()-INTERVAL '30 days' ORDER BY menit_terlambat DESC LIMIT 20) t); END; $function$;
--- ai_flight_risk(p_nrp text)
-CREATE OR REPLACE FUNCTION public.ai_flight_risk(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ DECLARE v_tenure_months INT; v_avg_kpi NUMERIC; v_leave_ratio NUMERIC; v_risk TEXT; v_score NUMERIC; BEGIN SELECT EXTRACT(EPOCH FROM (NOW()-tanggal_masuk))/2592000 INTO v_tenure_months FROM employees_master WHERE nrp=p_nrp; SELECT AVG(kpi_score) INTO v_avg_kpi FROM hr_performance WHERE nrp=p_nrp; SELECT cuti_terpakai::NUMERIC/NULLIF(kuota_cuti,0) INTO v_leave_ratio FROM hr_leave WHERE nrp=p_nrp ORDER BY created_at DESC LIMIT 1; v_score := 0; IF COALESCE(v_tenure_months,12) < 6 THEN v_score := v_score + 30; END IF; IF COALESCE(v_avg_kpi,70) < 60 THEN v_score := v_score + 30; END IF; IF COALESCE(v_leave_ratio,0) > 0.8 THEN v_score := v_score + 20; END IF; IF v_score >= 70 THEN v_risk := 'HIGH'; ELSIF v_score >= 40 THEN v_risk := 'MEDIUM'; ELSE v_risk := 'LOW'; END IF; RETURN jsonb_build_object('ok', true, 'nrp', p_nrp, 'risk_score', v_score, 'risk_level', v_risk, 'factors', jsonb_build_object('tenure_months', v_tenure_months, 'avg_kpi', v_avg_kpi, 'leave_ratio', v_leave_ratio)); END; $function$;
 -- ai_record_query(p_nrp text, p_tokens integer)
 CREATE OR REPLACE FUNCTION public.ai_record_query(p_nrp text, p_tokens integer DEFAULT 0)
  RETURNS void
@@ -5077,42 +4979,6 @@ BEGIN
     tokens_used = ai_rate_limits.tokens_used + p_tokens;
 END;
 $function$;
--- ai_summarize_employee(p_nrp text)
-CREATE OR REPLACE FUNCTION public.ai_summarize_employee(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ DECLARE v_emp RECORD; v_perf JSONB; v_att JSONB; v_result JSONB; BEGIN IF NOT authz_check_admin('employee.view_all') THEN RETURN jsonb_build_object('ok', false, 'msg', 'Admin only'); END IF; SELECT nama, divisi, posisi, business_unit INTO v_emp FROM employees_master WHERE nrp=p_nrp; IF NOT FOUND THEN RETURN jsonb_build_object('ok', false, 'msg', 'Employee not found'); END IF; SELECT jsonb_build_object('avg_kpi', ROUND(AVG(kpi_score),1), 'periods', COUNT(*)) INTO v_perf FROM hr_performance WHERE nrp=p_nrp; SELECT jsonb_build_object('attendance_rate', ROUND(COUNT(*) FILTER(WHERE status_hadir='Hadir')::NUMERIC/NULLIF(COUNT(*),0)*100,1)) INTO v_att FROM hr_attendance WHERE nrp=p_nrp AND date >= NOW() - INTERVAL '6 months'; v_result := jsonb_build_object('employee', jsonb_build_object('nrp',p_nrp,'nama',v_emp.nama,'divisi',v_emp.divisi,'posisi',v_emp.posisi), 'performance', COALESCE(v_perf, '{}'::jsonb), 'attendance', COALESCE(v_att, '{}'::jsonb), 'summary', 'Performance summary for ' || v_emp.nama); INSERT INTO audit_log (action, detail, timestamp) VALUES ('AI_SUMMARIZE', jsonb_build_object('nrp',p_nrp)::text, NOW()); RETURN jsonb_build_object('ok', true, 'data', v_result); END; $function$;
--- apply_data_retention()
-CREATE OR REPLACE FUNCTION public.apply_data_retention()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ DECLARE
-  v_rule RECORD; v_deleted INT; v_total INT := 0; v_results JSONB := '[]'::jsonb;
-BEGIN
-  FOR v_rule IN SELECT * FROM data_retention_rules WHERE is_active = true LOOP
-    IF v_rule.table_name = 'session_tokens' THEN
-      EXECUTE format('DELETE FROM %I WHERE expires_at < NOW() - INTERVAL %L', v_rule.table_name, v_rule.retention_days || ' days');
-    ELSIF v_rule.table_name = 'login_attempts' THEN
-      -- FIX: login_attempts uses created_at, NOT attempt_time
-      EXECUTE format('DELETE FROM %I WHERE created_at < NOW() - INTERVAL %L', v_rule.table_name, v_rule.retention_days || ' days');
-    ELSE
-      BEGIN
-        EXECUTE format('DELETE FROM %I WHERE created_at < NOW() - INTERVAL %L', v_rule.table_name, v_rule.retention_days || ' days');
-      EXCEPTION WHEN OTHERS THEN RAISE NOTICE 'Retention skip %: %', v_rule.table_name, SQLERRM;
-      END;
-    END IF;
-    GET DIAGNOSTICS v_deleted = ROW_COUNT;
-    v_total := v_total + v_deleted;
-    v_results := v_results || jsonb_build_object('table', v_rule.table_name, 'deleted', v_deleted);
-  END LOOP;
-  INSERT INTO audit_log (action, result, message, created_at)
-  VALUES ('DATA_RETENTION_CLEANUP', 'INFO', jsonb_build_object('total_deleted', v_total, 'details', v_results)::text, NOW());
-  RETURN jsonb_build_object('ok', true, 'total_deleted', v_total, 'details', v_results);
-END; $function$;
 -- apply_migration(p_version text, p_filename text, p_checksum text, p_description text, p_execution_ms integer)
 CREATE OR REPLACE FUNCTION public.apply_migration(p_version text, p_filename text, p_checksum text, p_description text DEFAULT NULL::text, p_execution_ms integer DEFAULT NULL::integer)
  RETURNS boolean
@@ -5169,20 +5035,6 @@ BEGIN
   RETURN jsonb_build_object('ok', FALSE, 'msg', 'Request tidak ditemukan / sudah diproses.');
 END;
 $function$;
--- ask_copilot(p_nrp text, p_question text)
-CREATE OR REPLACE FUNCTION public.ask_copilot(p_nrp text, p_question text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v_answer TEXT;
-BEGIN
-  v_answer := 'Ini adalah jawaban demo untuk: "'||p_question||'". ';
-  v_answer := v_answer || 'Untuk jawaban AI nyata, integrasikan OpenAI/Gemini API dengan RAG.';
-  INSERT INTO audit_log(actor,action,detail) VALUES(p_nrp,'COPILOT_ASK',p_question);
-  RETURN jsonb_build_object('ok',true,'answer',v_answer);
-END; $function$;
 -- audit_log_hash_chain()
 CREATE OR REPLACE FUNCTION public.audit_log_hash_chain()
  RETURNS trigger
@@ -5271,16 +5123,6 @@ CREATE OR REPLACE FUNCTION public.authz_get_bu()
 AS $function$
   SELECT business_unit_id FROM employees_master WHERE auth_id = auth.uid() LIMIT 1;
 $function$;
--- authz_get_scope()
-CREATE OR REPLACE FUNCTION public.authz_get_scope()
- RETURNS text
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-  SELECT scope_type FROM user_role_assignments
-  WHERE nrp = authz_current_nrp() AND is_primary = TRUE LIMIT 1;
-$function$;
 -- authz_has_permission(p_permission_code text)
 CREATE OR REPLACE FUNCTION public.authz_has_permission(p_permission_code text)
  RETURNS boolean
@@ -5301,23 +5143,6 @@ BEGIN
     JOIN permission_set_items psi ON psi.permission_set = rps.permission_set
     WHERE ura.nrp = authz_current_nrp()
       AND psi.permission_code = p_permission_code
-  );
-END;
-$function$;
--- authz_has_role(p_role_code text)
-CREATE OR REPLACE FUNCTION public.authz_has_role(p_role_code text)
- RETURNS boolean
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN
-  IF EXISTS (SELECT 1 FROM system_owner_identity WHERE auth_id = auth.uid() AND is_active = TRUE) THEN
-    RETURN TRUE;
-  END IF;
-  RETURN EXISTS (
-    SELECT 1 FROM user_role_assignments
-    WHERE nrp = authz_current_nrp() AND role_code = p_role_code
   );
 END;
 $function$;
@@ -5765,74 +5590,6 @@ BEGIN
   RETURN jsonb_build_object('ok', true, 'msg', 'Password berhasil diubah');
 END;
 $function$;
--- check_access_(p_nrp text, p_min_level integer, p_min_tier text)
-CREATE OR REPLACE FUNCTION public.check_access_(p_nrp text, p_min_level integer, p_min_tier text)
- RETURNS boolean
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_is_owner BOOLEAN;
-  v_has_perm BOOLEAN;
-BEGIN
-  SELECT EXISTS (SELECT 1 FROM system_owner_identity WHERE auth_id = auth.uid() AND is_active = TRUE) INTO v_is_owner;
-  IF v_is_owner THEN RETURN TRUE; END IF;
-  CASE p_min_tier
-    WHEN 'MINIMALIS' THEN v_has_perm := authz_has_permission('profile.view');
-    WHEN 'STANDAR' THEN v_has_perm := authz_has_permission('payroll.view_own');
-    WHEN 'PREMIUM' THEN v_has_perm := authz_has_permission('kpi.view_team');
-    WHEN 'ENTERPRISE' THEN v_has_perm := authz_has_permission('employee.view_all');
-    ELSE v_has_perm := TRUE;
-  END CASE;
-  RETURN v_has_perm;
-END;
-$function$;
--- check_action_permission(p_module text, p_action text)
-CREATE OR REPLACE FUNCTION public.check_action_permission(p_module text, p_action text)
- RETURNS boolean
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_ctx JSONB;
-  v_role TEXT;
-  v_permissions JSONB;
-  v_perm TEXT;
-BEGIN
-  v_ctx := get_current_user_context();
-  IF v_ctx IS NULL THEN RETURN FALSE; END IF;
-
-  -- Owner bypasses all action checks
-  IF (v_ctx->>'is_owner')::BOOLEAN THEN RETURN TRUE; END IF;
-
-  v_role := v_ctx->>'role';
-
-  -- Get permissions from admin_roles
-  SELECT permissions INTO v_permissions
-  FROM admin_roles
-  WHERE role_code = v_role AND is_active = TRUE;
-
-  IF v_permissions IS NULL THEN
-    -- Fallback: check role_page_access for basic access
-    IF v_role = 'admin_pusat' THEN RETURN TRUE; END IF;
-    RETURN FALSE;
-  END IF;
-
-  -- Check wildcard permission
-  IF v_permissions ? '*' THEN RETURN TRUE; END IF;
-
-  -- Check module.action permission (e.g. leave.approve)
-  v_perm := p_module || '.' || p_action;
-  IF v_permissions ? v_perm THEN RETURN TRUE; END IF;
-
-  -- Check module.* permission
-  IF v_permissions ? (p_module || '.*') THEN RETURN TRUE; END IF;
-
-  RETURN FALSE;
-END;
-$function$;
 -- check_login_lockout(p_identifier text, p_attempt_type text)
 CREATE OR REPLACE FUNCTION public.check_login_lockout(p_identifier text, p_attempt_type text DEFAULT 'worker'::text)
  RETURNS jsonb
@@ -5909,25 +5666,6 @@ BEGIN
     'failed_attempts', v_failed_count,
     'audit_logged', v_write_allowed
   );
-END;
-$function$;
--- check_mfa_status(p_nrp text)
-CREATE OR REPLACE FUNCTION public.check_mfa_status(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_mfa RECORD;
-BEGIN
-  SELECT * INTO v_mfa FROM mfa_store WHERE nrp = p_nrp AND enabled = true;
-  
-  IF v_mfa IS NULL THEN
-    RETURN jsonb_build_object('ok', true, 'enabled', false);
-  END IF;
-  
-  RETURN jsonb_build_object('ok', true, 'enabled', true);
 END;
 $function$;
 -- check_migrations(p_expected_files text[])
@@ -6345,78 +6083,6 @@ BEGIN
   RETURN pgp_sym_decrypt(p_encrypted, v_key);
 END;
 $function$;
--- delete_my_data(p_nrp text)
-CREATE OR REPLACE FUNCTION public.delete_my_data(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_is_owner BOOLEAN;
-  v_caller TEXT;
-  v_is_self BOOLEAN;
-BEGIN
-  v_caller := authz_current_nrp();
-  SELECT EXISTS (SELECT 1 FROM system_owner_identity WHERE auth_id = auth.uid() AND is_active = TRUE) INTO v_is_owner;
-  v_is_self := (p_nrp = v_caller);
-
-  -- Path 1: Self-delete (GDPR Art.17) - no extra permission needed
-  IF v_is_self THEN
-    UPDATE hr_payroll SET nrp = 'DELETED_' || nrp WHERE nrp = p_nrp;
-    UPDATE hr_performance SET nrp = 'DELETED_' || nrp WHERE nrp = p_nrp;
-    UPDATE hr_attendance SET nrp = 'DELETED_' || nrp WHERE nrp = p_nrp;
-    UPDATE hr_leave SET nrp = 'DELETED_' || nrp WHERE nrp = p_nrp;
-    UPDATE hr_overtime SET nrp = 'DELETED_' || nrp WHERE nrp = p_nrp;
-    UPDATE hr_skills SET nrp = 'DELETED_' || nrp WHERE nrp = p_nrp;
-    UPDATE hr_benefits SET nrp = 'DELETED_' || nrp WHERE nrp = p_nrp;
-    UPDATE hr_learning SET nrp = 'DELETED_' || nrp WHERE nrp = p_nrp;
-    UPDATE hr_requests SET nrp = 'DELETED_' || nrp WHERE nrp = p_nrp;
-    UPDATE hr_safety SET nrp = 'DELETED_' || nrp WHERE nrp = p_nrp;
-    UPDATE hr_engagement SET nrp = 'DELETED_' || nrp WHERE nrp = p_nrp;
-    INSERT INTO audit_log (action, detail, timestamp)
-    VALUES ('GDPR_SELF_DELETE', 'Self-delete: NRP ' || p_nrp || ' anonymized per GDPR Art.17', NOW());
-    RETURN jsonb_build_object('ok', true, 'msg', 'Data Anda telah dianonimkan sesuai GDPR');
-  END IF;
-
-  -- Path 2: Admin/Owner delete - requires permission
-  IF NOT v_is_owner AND NOT authz_in_scope(p_nrp) THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak');
-  END IF;
-  IF NOT v_is_owner AND NOT authz_has_permission('employee.deactivate') THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Tidak ada hak menghapus data');
-  END IF;
-
-  UPDATE hr_payroll SET nrp = 'DELETED_' || nrp WHERE nrp = p_nrp;
-  UPDATE hr_performance SET nrp = 'DELETED_' || nrp WHERE nrp = p_nrp;
-  UPDATE hr_attendance SET nrp = 'DELETED_' || nrp WHERE nrp = p_nrp;
-  UPDATE hr_leave SET nrp = 'DELETED_' || nrp WHERE nrp = p_nrp;
-  UPDATE hr_overtime SET nrp = 'DELETED_' || nrp WHERE nrp = p_nrp;
-  UPDATE hr_skills SET nrp = 'DELETED_' || nrp WHERE nrp = p_nrp;
-  UPDATE hr_benefits SET nrp = 'DELETED_' || nrp WHERE nrp = p_nrp;
-  UPDATE hr_learning SET nrp = 'DELETED_' || nrp WHERE nrp = p_nrp;
-  UPDATE hr_requests SET nrp = 'DELETED_' || nrp WHERE nrp = p_nrp;
-  UPDATE hr_safety SET nrp = 'DELETED_' || nrp WHERE nrp = p_nrp;
-  UPDATE hr_engagement SET nrp = 'DELETED_' || nrp WHERE nrp = p_nrp;
-  INSERT INTO audit_log (action, detail, timestamp)
-  VALUES ('GDPR_ADMIN_DELETE', 'Admin delete: NRP ' || p_nrp || ' by ' || v_caller, NOW());
-  RETURN jsonb_build_object('ok', true, 'msg', 'Data telah dianonimkan');
-END;
-$function$;
--- download_payslip(p_nrp text, p_periode text)
-CREATE OR REPLACE FUNCTION public.download_payslip(p_nrp text, p_periode text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ DECLARE v_caller TEXT; v_pay RECORD; BEGIN v_caller := authz_current_nrp(); IF v_caller IS NULL OR (p_nrp != v_caller AND NOT authz_check_admin('employee.view_all')) THEN RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak'); END IF; SELECT * INTO v_pay FROM hr_payroll WHERE nrp=p_nrp AND periode=p_periode; IF NOT FOUND THEN RETURN jsonb_build_object('ok', false, 'msg', 'Payroll tidak ditemukan'); END IF; RETURN jsonb_build_object('ok', true, 'nrp', v_pay.nrp, 'periode', v_pay.periode, 'base_salary', v_pay.base_salary, 'allowance', v_pay.allowance, 'overtime_pay', v_pay.overtime_pay, 'deduction', v_pay.deduction, 'net_salary', v_pay.net_salary); END; $function$;
--- download_tax_form(p_nrp text, p_year integer)
-CREATE OR REPLACE FUNCTION public.download_tax_form(p_nrp text, p_year integer)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ DECLARE v_caller TEXT; v_total NUMERIC; BEGIN v_caller := authz_current_nrp(); IF v_caller IS NULL OR (p_nrp != v_caller AND NOT authz_check_admin('employee.view_all')) THEN RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak'); END IF; SELECT COALESCE(SUM(net_salary),0) INTO v_total FROM hr_payroll WHERE nrp=p_nrp AND periode LIKE p_year || '-%'; RETURN jsonb_build_object('ok', true, 'nrp', p_nrp, 'year', p_year, 'total_income', v_total, 'form_type', '1721-A1'); END; $function$;
 -- employees_master_delete_trigger()
 CREATE OR REPLACE FUNCTION public.employees_master_delete_trigger()
  RETURNS trigger
@@ -6590,28 +6256,6 @@ BEGIN
   WHERE nrp = NEW.nrp;
 
   RETURN NEW;
-END;
-$function$;
--- encrypt_existing_pii()
-CREATE OR REPLACE FUNCTION public.encrypt_existing_pii()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_count INT := 0;
-BEGIN
-  UPDATE employees_master SET
-    nik_encrypted = encrypt_pii(nik),
-    alamat_encrypted = encrypt_pii(alamat),
-    no_hp_encrypted = encrypt_pii(no_hp)
-  WHERE nik_encrypted IS NULL
-    AND (nik IS NOT NULL OR alamat IS NOT NULL OR no_hp IS NOT NULL);
-  GET DIAGNOSTICS v_count = ROW_COUNT;
-  INSERT INTO audit_log (action, detail, timestamp)
-  VALUES ('ENCRYPT_PII', 'Encrypted ' || v_count || ' employee records', NOW());
-  RETURN jsonb_build_object('ok', true, 'encrypted', v_count);
 END;
 $function$;
 -- encrypt_pii(p_text text)
@@ -6805,40 +6449,6 @@ BEGIN
   RETURN jsonb_build_object('ok',true,'date',p_date,'hadir',v_hadir,'total',v_total);
 END;
 $function$;
--- generate_narrative(p_tab text, p_nrp text)
-CREATE OR REPLACE FUNCTION public.generate_narrative(p_tab text, p_nrp text DEFAULT NULL::text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_nrp TEXT; v_nama TEXT; v_kpi NUMERIC; v_absence NUMERIC; v_result JSONB;
-BEGIN
-  IF p_nrp IS NULL THEN
-    SELECT nrp INTO v_nrp FROM employees_master WHERE auth_id = auth.uid() LIMIT 1;
-  ELSE v_nrp := p_nrp; END IF;
-  SELECT nama INTO v_nama FROM employees_master WHERE nrp = v_nrp;
-  SELECT kpi_score INTO v_kpi FROM hr_performance WHERE nrp = v_nrp ORDER BY period DESC LIMIT 1;
-  SELECT COALESCE(ROUND(SUM(CASE WHEN status != 'Hadir' THEN 1 ELSE 0 END)::NUMERIC/NULLIF(COUNT(*),0)*100,1),0)
-  INTO v_absence FROM hr_attendance WHERE nrp = v_nrp AND date >= (NOW()-INTERVAL '30 days')::date;
-  v_result := jsonb_build_object(
-    'nrp', v_nrp,
-    'nama', COALESCE(v_nama, 'Unknown'),
-    'tab', p_tab,
-    'sapaan', 'Halo ' || COALESCE(v_nama, 'Karyawan') || ',',
-    'analisis', CASE
-      WHEN p_tab = 'kpi' THEN 'Skor KPI Anda ' || COALESCE(v_kpi::TEXT, '-')
-      WHEN p_tab = 'attendance' THEN 'Ketidakhadiran 30 hari: ' || v_absence || '%'
-      ELSE 'Data sedang dianalisis.' END,
-    'action_plan', CASE
-      WHEN p_tab = 'kpi' AND v_kpi < 60 THEN ('["Fokus kehadiran","Selesaikan training"]')::jsonb
-      ELSE '[]'::jsonb END,
-    'outcome', 'Perbaikan bertahap meningkatkan skor 5-10 poin dalam 1 bulan.'
-  );
-  RETURN v_result;
-END;
-$function$;
 -- generate_worker_otp(p_nrp text, p_nik text, p_password text)
 CREATE OR REPLACE FUNCTION public.generate_worker_otp(p_nrp text, p_nik text, p_password text)
  RETURNS jsonb
@@ -6952,16 +6562,6 @@ CREATE OR REPLACE FUNCTION public.get_active_surveys()
 AS $function$
 BEGIN RETURN jsonb_build_object('ok',true,'data',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'title',title,'questions',questions)) FROM hr_surveys WHERE status='active'),'[]'::jsonb)); END;
 $function$;
--- get_ai_tasks()
-CREATE OR REPLACE FUNCTION public.get_ai_tasks()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-  jsonb_build_object('id',id,'agent',agent_name,'type',task_type,'title',title,'status',status,'priority',priority)),'[]'::jsonb))
-FROM (SELECT * FROM hr_ai_tasks ORDER BY created_at DESC LIMIT 20) hr_ai_tasks); END; $function$;
 -- get_announcements()
 CREATE OR REPLACE FUNCTION public.get_announcements()
  RETURNS jsonb
@@ -6972,18 +6572,6 @@ AS $function$
 BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
   jsonb_build_object('id',id,'title',title,'message',message,'priority',priority,'target_audience',target_audience) ORDER BY created_at DESC),'[]'::jsonb))
 FROM (SELECT * FROM announcements ORDER BY created_at DESC LIMIT 10) announcements); END; $function$;
--- get_anomaly_details()
-CREATE OR REPLACE FUNCTION public.get_anomaly_details()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-  jsonb_build_object('id',id,'type',task_type,'title',title,'priority',priority,'status',status,'details',details_json,'created_at',created_at)
-  ORDER BY created_at DESC),'[]'::jsonb))
-FROM (SELECT * FROM hr_ai_tasks ORDER BY created_at DESC LIMIT 20) hr_ai_tasks); END;
-$function$;
 -- get_anomaly_sentinel()
 CREATE OR REPLACE FUNCTION public.get_anomaly_sentinel()
  RETURNS jsonb
@@ -7362,20 +6950,6 @@ BEGIN
   );
 END;
 $function$;
--- get_compensation_intelligence(p_nrp text)
-CREATE OR REPLACE FUNCTION public.get_compensation_intelligence(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v RECORD; v_avg NUMERIC;
-BEGIN
-  SELECT net_salary INTO v FROM hr_payroll WHERE nrp=p_nrp ORDER BY created_at DESC LIMIT 1;
-  SELECT AVG(net_salary) INTO v_avg FROM hr_payroll WHERE periode=(SELECT MAX(periode) FROM hr_payroll);
-  RETURN jsonb_build_object('ok',true,'my_salary',COALESCE(v,0),'avg_salary',COALESCE(v_avg,0),
-    'percentile',CASE WHEN v_avg>0 THEN ROUND(v/v_avg*100,1) ELSE 0 END);
-END; $function$;
 -- get_continuous_perf_team(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_continuous_perf_team(p_nrp text)
  RETURNS jsonb
@@ -7394,37 +6968,6 @@ BEGIN RETURN (
       LEFT JOIN employees_master e ON e.nrp=p.nrp
       WHERE p.periode IS NOT NULL
       ORDER BY p.periode DESC LIMIT 20) p); END;
-$function$;
--- get_conversation_stats()
-CREATE OR REPLACE FUNCTION public.get_conversation_stats()
- RETURNS jsonb
- LANGUAGE plpgsql
-AS $function$
-DECLARE
-  result JSONB;
-BEGIN
-  SELECT jsonb_build_object(
-    'total_conversations', COUNT(*),
-    'total_tokens', COALESCE(SUM(tokens_used), 0),
-    'avg_tokens_per_query', COALESCE(ROUND(AVG(tokens_used)), 0),
-    'context_breakdown', (
-      SELECT jsonb_object_agg(context, cnt)
-      FROM (
-        SELECT context, COUNT(*) as cnt
-        FROM ai_conversations
-        GROUP BY context
-      ) sub
-    ),
-    'feedback_summary', jsonb_build_object(
-      'good', COUNT(*) FILTER (WHERE feedback = 1),
-      'neutral', COUNT(*) FILTER (WHERE feedback = 0),
-      'bad', COUNT(*) FILTER (WHERE feedback = -1)
-    )
-  ) INTO result
-  FROM ai_conversations;
-  
-  RETURN result;
-END;
 $function$;
 -- get_current_user_context()
 CREATE OR REPLACE FUNCTION public.get_current_user_context()
@@ -7506,16 +7049,6 @@ EXCEPTION WHEN OTHERS THEN
   RETURN jsonb_build_object('ok', false, 'msg', 'Terjadi kesalahan sistem');
 END;
 $function$;
--- get_disciplinary_records()
-CREATE OR REPLACE FUNCTION public.get_disciplinary_records()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-  jsonb_build_object('nrp',d.nrp,'nama',e.nama,'sp_level',d.sp_level,'reason',d.reason,'issued_date',d.issued_date)),'[]'::jsonb))
-FROM disciplinary_records d LEFT JOIN employees_master e ON e.nrp=d.nrp ORDER BY d.issued_date DESC); END; $function$;
 -- get_early_warning()
 CREATE OR REPLACE FUNCTION public.get_early_warning()
  RETURNS jsonb
@@ -7527,48 +7060,6 @@ BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
   jsonb_build_object('id',id,'nrp',nrp,'category',category,'title',title,'message',message,'is_read',is_read,'created_at',created_at)
   ORDER BY created_at DESC),'[]'::jsonb))
 FROM (SELECT * FROM hr_notifications WHERE is_read=false ORDER BY created_at DESC LIMIT 10) hr_notifications); END;
-$function$;
--- get_employee_pii(p_nrp text)
-CREATE OR REPLACE FUNCTION public.get_employee_pii(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_caller TEXT;
-  v_emp RECORD;
-  v_is_admin BOOLEAN;
-BEGIN
-  v_caller := authz_current_nrp();
-  v_is_admin := authz_check_admin('employee.view_all');
-
-  -- Workers can only see own PII (masked)
-  IF p_nrp != v_caller AND NOT v_is_admin THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Akses ditolak');
-  END IF;
-
-  SELECT * INTO v_emp FROM employees_master WHERE nrp = p_nrp;
-  IF NOT FOUND THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Employee tidak ditemukan');
-  END IF;
-
-  IF v_is_admin THEN
-    -- Admin sees decrypted
-    RETURN jsonb_build_object('ok', true,
-      'nrp', v_emp.nrp,
-      'nik', decrypt_pii(v_emp.nik_encrypted),
-      'alamat', decrypt_pii(v_emp.alamat_encrypted),
-      'no_hp', decrypt_pii(v_emp.no_hp_encrypted));
-  ELSE
-    -- Worker sees masked
-    RETURN jsonb_build_object('ok', true,
-      'nrp', v_emp.nrp,
-      'nik', mask_pii(decrypt_pii(v_emp.nik_encrypted)),
-      'alamat', mask_pii(decrypt_pii(v_emp.alamat_encrypted)),
-      'no_hp', mask_pii(decrypt_pii(v_emp.no_hp_encrypted)));
-  END IF;
-END;
 $function$;
 -- get_employee_reset_target(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_employee_reset_target(p_nrp text)
@@ -7843,24 +7334,6 @@ BEGIN
     ORDER BY f.date DESC
   ) sub);
 END;
-$function$;
--- get_flight_risk_details()
-CREATE OR REPLACE FUNCTION public.get_flight_risk_details()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ BEGIN RETURN (
-  SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-    jsonb_build_object('nrp',e.nrp,'nama',e.nama,'divisi',e.divisi,'posisi',e.posisi,
-    'kpi_score',COALESCE(p.kpi_score,0),'telat_count',COALESCE(t.telat_count,0),
-    'sp_count',COALESCE(s.sp_count,0),'risk_score',ROUND(COALESCE(p.kpi_score,100)*0.3 + COALESCE(t.telat_count,0)*10*0.4 + COALESCE(s.sp_count,0)*15*0.3,0))
-    ORDER BY COALESCE(p.kpi_score,100) ASC),'[]'::jsonb))
-  FROM employees_master e
-  LEFT JOIN hr_performance p ON p.nrp=e.nrp AND p.period=(SELECT MAX(period) FROM hr_performance)
-  LEFT JOIN (SELECT nrp,COUNT(*) as telat_count FROM hr_attendance WHERE status_hadir='Telat' AND date>=date_trunc('month',NOW()) GROUP BY nrp) t ON t.nrp=e.nrp
-  LEFT JOIN (SELECT nrp,COUNT(*) as sp_count FROM hr_relations WHERE type='SP' GROUP BY nrp) s ON s.nrp=e.nrp
-  WHERE COALESCE(p.kpi_score,100)<70 OR COALESCE(t.telat_count,0)>5); END;
 $function$;
 -- get_flight_risk_list()
 CREATE OR REPLACE FUNCTION public.get_flight_risk_list()
@@ -8825,16 +8298,6 @@ BEGIN
   ), '[]'::jsonb));
 END;
 $function$;
--- get_salary_adjustments()
-CREATE OR REPLACE FUNCTION public.get_salary_adjustments()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
-  jsonb_build_object('nrp',s.nrp,'nama',e.nama,'current',s.current_salary,'recommended',s.recommended_salary,'pct',s.increase_pct,'status',s.status)),'[]'::jsonb))
-FROM salary_adjustments s LEFT JOIN employees_master e ON e.nrp=s.nrp); END; $function$;
 -- get_screening_results()
 CREATE OR REPLACE FUNCTION public.get_screening_results()
  RETURNS jsonb
@@ -9387,23 +8850,6 @@ BEGIN
   RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(row_to_json(t)),'[]'::jsonb)) FROM (SELECT * FROM hr_leave WHERE nrp = p_nrp ORDER BY tahun DESC LIMIT 5) t);
 END;
 $function$;
--- get_worker_medical(p_nrp text)
-CREATE OR REPLACE FUNCTION public.get_worker_medical(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_is_owner BOOLEAN;
-BEGIN
-  SELECT EXISTS (SELECT 1 FROM system_owner_identity WHERE auth_id = auth.uid() AND is_active = TRUE) INTO v_is_owner;
-  IF NOT v_is_owner AND NOT authz_in_scope(p_nrp) THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak.');
-  END IF;
-  RETURN jsonb_build_object('ok', TRUE, 'data', '[]'::jsonb);
-END;
-$function$;
 -- get_worker_narrative(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_worker_narrative(p_nrp text)
  RETURNS jsonb
@@ -9767,31 +9213,6 @@ BEGIN
   ) sub);
 END;
 $function$;
--- grant_consent(p_nrp text, p_type text, p_given boolean)
-CREATE OR REPLACE FUNCTION public.grant_consent(p_nrp text, p_type text, p_given boolean)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v_caller TEXT;
-BEGIN
-  v_caller := authz_current_nrp();
-  IF p_nrp != v_caller THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Hanya bisa ubah consent sendiri');
-  END IF;
-  INSERT INTO user_consents (nrp, consent_type, consent_given, created_at)
-  VALUES (p_nrp, p_type, p_given, NOW())
-  ON CONFLICT (nrp, consent_type) DO UPDATE SET
-    consent_given = EXCLUDED.consent_given,
-    revoked_at = CASE WHEN NOT EXCLUDED.consent_given THEN NOW() ELSE NULL END,
-    created_at = NOW();
-  INSERT INTO audit_log (action, result, message, created_at)
-  VALUES ('CONSENT_' || CASE WHEN p_given THEN 'GRANT' ELSE 'REVOKE' END,
-    'INFO', jsonb_build_object('nrp', p_nrp, 'type', p_type, 'given', p_given)::text, NOW());
-  RETURN jsonb_build_object('ok', true, 'msg', 'Consent updated');
-END;
-$function$;
 -- hit_rate_limit(p_identifier text, p_action text, p_max integer, p_window_seconds integer)
 CREATE OR REPLACE FUNCTION public.hit_rate_limit(p_identifier text, p_action text, p_max integer DEFAULT 5, p_window_seconds integer DEFAULT 900)
  RETURNS boolean
@@ -10117,223 +9538,6 @@ BEGIN
   RETURN LEFT(p_text, 2) || REPEAT('*', LENGTH(p_text) - 4) || RIGHT(p_text, 2);
 END;
 $function$;
--- match_documents(query_embedding vector, match_count integer, filter_context text)
-CREATE OR REPLACE FUNCTION public.match_documents(query_embedding vector, match_count integer DEFAULT 5, filter_context text DEFAULT NULL::text)
- RETURNS TABLE(id uuid, title text, content text, context text, similarity double precision, metadata jsonb)
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_caller TEXT;
-  v_bu TEXT;
-  v_role_level INT;
-BEGIN
-  SELECT nrp, business_unit_id, role_level INTO v_caller, v_bu, v_role_level
-  FROM employees_master WHERE auth_id = auth.uid() LIMIT 1;
-
-  IF v_role_level >= 4 OR EXISTS (
-    SELECT 1 FROM system_owner_identity WHERE auth_id = auth.uid() AND is_active = true
-  ) THEN
-    RETURN QUERY
-    SELECT d.id, d.title, LEFT(d.content, 500)::text AS content, d.context,
-      1 - (d.embedding <=> query_embedding) AS similarity, d.metadata
-    FROM ai_documents d
-    WHERE (filter_context IS NULL OR d.context = filter_context)
-      AND d.embedding IS NOT NULL
-    ORDER BY d.embedding <=> query_embedding
-    LIMIT match_count;
-    RETURN;
-  END IF;
-
-  RETURN QUERY
-  SELECT d.id, d.title, LEFT(d.content, 500)::text AS content, d.context,
-    1 - (d.embedding <=> query_embedding) AS similarity, d.metadata
-  FROM ai_documents d
-  WHERE (filter_context IS NULL OR d.context = filter_context)
-    AND d.embedding IS NOT NULL
-    AND (
-      (d.metadata->>'bu') IS NULL
-      OR d.metadata->>'bu' = v_bu
-      OR v_bu IS NULL
-    )
-  ORDER BY d.embedding <=> query_embedding
-  LIMIT match_count;
-END;
-$function$;
--- mfa_check_status(p_nrp text)
-CREATE OR REPLACE FUNCTION public.mfa_check_status(p_nrp text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_factor RECORD;
-BEGIN
-  SELECT id, enabled, verified_at, label
-  INTO v_factor
-  FROM mfa_factors
-  WHERE nrp = p_nrp AND enabled = true
-  LIMIT 1;
-  
-  IF FOUND THEN
-    RETURN jsonb_build_object(
-      'ok', true,
-      'mfa_enabled', true,
-      'factor_id', v_factor.id,
-      'label', v_factor.label,
-      'verified_at', v_factor.verified_at
-    );
-  ELSE
-    RETURN jsonb_build_object('ok', true, 'mfa_enabled', false);
-  END IF;
-END;
-$function$;
--- mfa_disable(p_nrp text, p_code text)
-CREATE OR REPLACE FUNCTION public.mfa_disable(p_nrp text, p_code text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_verify JSONB;
-BEGIN
-  -- Must verify TOTP before disabling
-  v_verify := mfa_verify_login(p_nrp, p_code);
-  
-  IF NOT (v_verify->>'ok')::boolean THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Kode TOTP salah. Tidak bisa disable MFA.');
-  END IF;
-  
-  UPDATE mfa_factors SET enabled = false, updated_at = NOW() WHERE nrp = p_nrp AND enabled = true;
-  
-  RETURN jsonb_build_object('ok', true, 'msg', 'MFA berhasil dinonaktifkan.');
-END;
-$function$;
--- mfa_enroll(p_nrp text, p_label text)
-CREATE OR REPLACE FUNCTION public.mfa_enroll(p_nrp text, p_label text DEFAULT 'insightWOS'::text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_secret TEXT;
-  v_secret_b32 TEXT;
-  v_factor_id TEXT;
-  v_otpauth_url TEXT;
-BEGIN
-  -- Check if already enrolled
-  IF EXISTS (SELECT 1 FROM mfa_factors WHERE nrp = p_nrp AND enabled = true) THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'MFA sudah aktif. Disable dulu sebelum enroll ulang.');
-  END IF;
-  
-  -- Generate 20-byte random secret
-  v_secret := encode(gen_random_bytes(20), 'hex');
-  
-  -- Convert hex to base32 for TOTP
-  -- PostgreSQL doesn't have native base32, so we store hex and convert in frontend
-  v_secret_b32 := upper(replace(
-    encode(decode(v_secret, 'hex'), 'base64'),
-    '=', ''
-  ));
-  
-  -- Create factor record
-  v_factor_id := encode(gen_random_bytes(8), 'hex');
-  
-  INSERT INTO mfa_factors (id, nrp, secret, issuer, label, enabled)
-  VALUES (v_factor_id, p_nrp, v_secret, 'insightWOS', p_label, false);
-  
-  -- Build otpauth URL for QR code generation
-  v_otpauth_url := 'otpauth://totp/insightWOS:' || p_nrp || '?secret=' || v_secret_b32 || '&issuer=insightWOS&algorithm=SHA1&digits=6&period=30';
-  
-  RETURN jsonb_build_object(
-    'ok', true,
-    'factor_id', v_factor_id,
-    'secret', v_secret_b32,
-    'otpauth_url', v_otpauth_url,
-    'msg', 'Scan QR code dengan authenticator app, lalu verifikasi kode TOTP'
-  );
-END;
-$function$;
--- mfa_verify_and_activate(p_nrp text, p_factor_id text, p_code text)
-CREATE OR REPLACE FUNCTION public.mfa_verify_and_activate(p_nrp text, p_factor_id text, p_code text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_factor RECORD;
-  v_current_time BIGINT;
-  v_counter BIGINT;
-  v_computed TEXT;
-  v_match BOOLEAN := false;
-  i INT;
-BEGIN
-  -- Get factor
-  SELECT * INTO v_factor
-  FROM mfa_factors
-  WHERE id = p_factor_id AND nrp = p_nrp AND enabled = false;
-  
-  IF NOT FOUND THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'MFA factor tidak ditemukan atau sudah aktif.');
-  END IF;
-  
-  -- TOTP verification: check current time window and ±1 window
-  v_current_time := EXTRACT(EPOCH FROM NOW())::BIGINT;
-  
-  FOR i IN -1..1 LOOP
-    v_counter := (v_current_time / 30) + i;
-    
-    -- Compute HMAC-SHA1
-    v_computed := LOWER(encode(
-      hmac(
-        E'\x' || LPAD(TO_HEX(v_counter), 16, '0'),
-        decode(v_factor.secret, 'hex'),
-        'sha1'
-      ),
-      'hex'
-    ));
-    
-    -- Dynamic truncation (RFC 4226)
-    DECLARE
-      v_offset INT;
-      v_binary INT;
-      v_otp TEXT;
-    BEGIN
-      v_offset := ('x' || RIGHT(v_computed, 1))::bit(8)::int + 1;
-      v_binary := (
-        ('x' || SUBSTRING(v_computed FROM v_offset * 2 + 1 FOR 8))::bit(32)::bigint
-        % 1000000
-      )::int;
-      v_otp := LPAD(v_binary::TEXT, 6, '0');
-      
-      IF v_otp = p_code THEN
-        v_match := true;
-        EXIT;
-      END IF;
-    END;
-  END LOOP;
-  
-  IF NOT v_match THEN
-    RETURN jsonb_build_object('ok', false, 'msg', 'Kode TOTP salah. Coba lagi.');
-  END IF;
-  
-  -- Activate MFA
-  UPDATE mfa_factors
-  SET enabled = true, verified_at = NOW(), updated_at = NOW()
-  WHERE id = p_factor_id;
-  
-  RETURN jsonb_build_object(
-    'ok', true,
-    'msg', 'MFA berhasil diaktifkan! Gunakan authenticator app untuk login.',
-    'enabled', true
-  );
-END;
-$function$;
 -- mfa_verify_login(p_nrp text, p_code text)
 CREATE OR REPLACE FUNCTION public.mfa_verify_login(p_nrp text, p_code text)
  RETURNS jsonb
@@ -10481,21 +9685,6 @@ BEGIN
   RETURN jsonb_build_object('ok', TRUE, 'msg', 'BU created: ' || v_id, 'bu_id', v_id);
 END;
 $function$;
--- owner_create_changelog(p_version text, p_title text, p_description text, p_changes jsonb)
-CREATE OR REPLACE FUNCTION public.owner_create_changelog(p_version text, p_title text, p_description text DEFAULT NULL::text, p_changes jsonb DEFAULT '[]'::jsonb)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v_ctx JSONB := get_current_user_context(); v_id TEXT;
-BEGIN
-  IF v_ctx IS NULL OR NOT (v_ctx->>'is_owner')::BOOLEAN THEN RETURN jsonb_build_object('ok', FALSE, 'msg', 'Owner only.'); END IF;
-  v_id := 'CL' || LPAD((SELECT COALESCE(MAX(SUBSTRING(id FROM 3)::INT), 0) + 1 FROM system_changelog WHERE id ~ '^CL[0-9]+$')::TEXT, 4, '0');
-  INSERT INTO system_changelog (id, version, title, description, changes) VALUES (v_id, p_version, TRIM(p_title), p_description, p_changes);
-  RETURN jsonb_build_object('ok', TRUE, 'msg', 'Changelog created: ' || v_id, 'id', v_id);
-END;
-$function$;
 -- owner_create_employee(p_nrp text, p_nama text, p_email text, p_divisi text, p_posisi text, p_bu_id text, p_status_kerja text, p_role text, p_role_level integer)
 CREATE OR REPLACE FUNCTION public.owner_create_employee(p_nrp text, p_nama text, p_email text DEFAULT NULL::text, p_divisi text DEFAULT NULL::text, p_posisi text DEFAULT NULL::text, p_bu_id text DEFAULT NULL::text, p_status_kerja text DEFAULT 'PKWTT'::text, p_role text DEFAULT 'worker'::text, p_role_level integer DEFAULT 1)
  RETURNS jsonb
@@ -10592,25 +9781,6 @@ BEGIN
   INSERT INTO audit_log_owner (owner_nrp, action, target_type, target_id, old_value)
   VALUES ('OWNER001', 'DEACTIVATE_EMPLOYEE', 'employee', p_nrp, v_old);
   RETURN jsonb_build_object('ok', TRUE, 'msg', 'Employee deactivated: ' || p_nrp);
-END;
-$function$;
--- owner_delete_admin_role(p_role_id integer)
-CREATE OR REPLACE FUNCTION public.owner_delete_admin_role(p_role_id integer)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v_ctx JSONB := get_current_user_context(); v_code TEXT;
-BEGIN
-  IF v_ctx IS NULL OR NOT check_owner_identity() THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Owner only.');
-  END IF;
-  SELECT role_code INTO v_code FROM admin_roles WHERE id = p_role_id;
-  UPDATE admin_roles SET is_active = FALSE WHERE id = p_role_id;
-  INSERT INTO audit_log_owner (owner_nrp, action, target_type, target_id, new_value)
-  VALUES ((v_ctx->>'nrp'), 'DELETE_ADMIN_ROLE', 'admin_role', v_code, '{}'::JSONB);
-  RETURN jsonb_build_object('ok', TRUE, 'msg', 'Admin role deactivated.');
 END;
 $function$;
 -- owner_delete_announcement(p_id text)
@@ -11034,31 +10204,6 @@ BEGIN
   );
 END;
 $function$;
--- owner_override_context(p_admin_action text, p_module text, p_record_id text)
-CREATE OR REPLACE FUNCTION public.owner_override_context(p_admin_action text, p_module text, p_record_id text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v_ctx JSONB := get_current_user_context();
-BEGIN
-  IF v_ctx IS NULL THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Not authenticated.');
-  END IF;
-  IF NOT (v_ctx->>'is_owner')::BOOLEAN THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Owner only.');
-  END IF;
-  -- Log the override
-  PERFORM log_owner_override(p_admin_action, p_module, p_record_id, jsonb_build_object(
-    'admin_context', TRUE,
-    'original_action', p_admin_action,
-    'module', p_module,
-    'record_id', p_record_id
-  ));
-  RETURN jsonb_build_object('ok', TRUE, 'msg', 'Override logged.');
-END;
-$function$;
 -- owner_set_tier(p_bu_id text, p_tier integer)
 CREATE OR REPLACE FUNCTION public.owner_set_tier(p_bu_id text, p_tier integer)
  RETURNS jsonb
@@ -11176,44 +10321,6 @@ BEGIN
   VALUES ('OWNER001', 'UPDATE_BU', 'business_unit', p_bu_id, v_old,
     jsonb_build_object('unit_name', p_unit_name, 'description', p_description, 'is_active', p_is_active));
   RETURN jsonb_build_object('ok', TRUE, 'msg', 'BU updated: ' || p_bu_id);
-END;
-$function$;
--- owner_update_employee(p_nrp text, p_nama text, p_email text, p_divisi text, p_posisi text, p_bu_id text, p_status_kerja text, p_role text, p_role_level integer)
-CREATE OR REPLACE FUNCTION public.owner_update_employee(p_nrp text, p_nama text DEFAULT NULL::text, p_email text DEFAULT NULL::text, p_divisi text DEFAULT NULL::text, p_posisi text DEFAULT NULL::text, p_bu_id text DEFAULT NULL::text, p_status_kerja text DEFAULT NULL::text, p_role text DEFAULT NULL::text, p_role_level integer DEFAULT NULL::integer)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_ctx JSONB := get_current_user_context();
-  v_old JSONB;
-BEGIN
-  IF v_ctx IS NULL OR NOT (v_ctx->>'is_owner')::BOOLEAN THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Owner only.');
-  END IF;
-  SELECT row_to_json(em) INTO v_old FROM employees_master em WHERE nrp = p_nrp;
-  IF v_old IS NULL THEN
-    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Employee tidak ditemukan.');
-  END IF;
-  UPDATE employees_master SET
-    nama = COALESCE(p_nama, nama),
-    email = COALESCE(p_email, email),
-    divisi = COALESCE(p_divisi, divisi),
-    posisi = COALESCE(p_posisi, posisi),
-    business_unit_id = COALESCE(p_bu_id, business_unit_id),
-    status_kerja = COALESCE(p_status_kerja, status_kerja),
-    role_level = COALESCE(p_role_level, role_level),
-    updated_at = NOW()
-  WHERE nrp = p_nrp;
-  IF p_role IS NOT NULL THEN
-    INSERT INTO user_roles (nrp, role, role_level) VALUES (p_nrp, p_role, COALESCE(p_role_level, 1))
-    ON CONFLICT (nrp) DO UPDATE SET role = p_role, role_level = COALESCE(p_role_level, user_roles.role_level);
-  END IF;
-  INSERT INTO audit_log_owner (owner_nrp, action, target_type, target_id, old_value, new_value)
-  VALUES ('OWNER001', 'UPDATE_EMPLOYEE', 'employee', p_nrp, v_old,
-    jsonb_build_object('nama', p_nama, 'divisi', p_divisi, 'posisi', p_posisi, 'bu_id', p_bu_id, 'role', p_role));
-  RETURN jsonb_build_object('ok', TRUE, 'msg', 'Employee updated: ' || p_nrp);
 END;
 $function$;
 -- owner_update_retention_rule(p_id text, p_retention_days integer, p_archive_enabled boolean)
@@ -11516,23 +10623,6 @@ BEGIN
   RETURN run_daily_intelligence();
 END;
 $function$;
--- run_monthly_intelligence()
-CREATE OR REPLACE FUNCTION public.run_monthly_intelligence()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE v_ot NUMERIC; v_gap INT;
-BEGIN
-  SELECT COALESCE(SUM(overtime_pay)/NULLIF(SUM(production_volume),0),0) INTO v_ot
-  FROM hr_payroll p LEFT JOIN hr_production pr ON pr.nrp=p.nrp AND pr.period=p.periode
-  WHERE p.periode=to_char(NOW()-INTERVAL '1 month','YYYY-MM');
-  SELECT COUNT(*) INTO v_gap FROM employees_master em WHERE em.is_active=false AND em.resign_date>(NOW()-INTERVAL '3 month')::date;
-  INSERT INTO audit_log (action,detail,timestamp) VALUES ('MONTHLY_INTEL','OT/ton: '||v_ot||', gaps: '||v_gap,NOW());
-  RETURN jsonb_build_object('ok',true,'ot_cost_per_ton',v_ot,'talent_gap',v_gap);
-END;
-$function$;
 -- run_monthly_kpi(p_period text)
 CREATE OR REPLACE FUNCTION public.run_monthly_kpi(p_period text)
  RETURNS jsonb
@@ -11582,36 +10672,6 @@ BEGIN
   RETURN jsonb_build_object('ok',true,'current_hc',v_hc,'projected_hc',v_new_hc,
     'current_profit',v_profit,'projected_profit',v_new_profit);
 END; $function$;
--- run_workforce_simulation(p_years integer, p_pct numeric, p_division text)
-CREATE OR REPLACE FUNCTION public.run_workforce_simulation(p_years integer DEFAULT 3, p_pct numeric DEFAULT 10, p_division text DEFAULT NULL::text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-DECLARE
-  v_total INT; v_affected INT; v_pkwt INT; v_critical INT;
-BEGIN
-  SELECT COUNT(*) INTO v_total FROM employees_master WHERE is_active = true;
-  SELECT COUNT(*) INTO v_pkwt FROM employees_master WHERE is_active = true AND employment_type = 'PKWT';
-  v_affected := ROUND(v_total * p_pct / 100 * p_years / 10);
-  v_critical := GREATEST(0, v_affected - v_pkwt);
-  INSERT INTO audit_log (action,detail,timestamp) VALUES (
-    'SIMULATION', jsonb_build_object(
-    'years', p_years, 'pct', p_pct,
-    'headcount', v_total, 'affected', v_affected,
-    'pkwt', v_pkwt, 'critical', v_critical
-  )::text, NOW());
-  RETURN jsonb_build_object(
-    'ok', true,
-    'headcount', v_total,
-    'affected', v_affected,
-    'pkwt', v_pkwt,
-    'critical_positions', v_critical,
-    'operational_risk', CASE WHEN v_critical > 5 THEN 'HIGH' WHEN v_critical > 2 THEN 'MEDIUM' ELSE 'LOW' END
-  );
-END;
-$function$;
 -- set_cache(p_key text, p_data jsonb, p_ttl integer)
 CREATE OR REPLACE FUNCTION public.set_cache(p_key text, p_data jsonb, p_ttl integer DEFAULT 300)
  RETURNS void
@@ -11731,25 +10791,6 @@ CREATE OR REPLACE FUNCTION public.submit_whistleblower(p_category text, p_desc t
 AS $function$
 BEGIN INSERT INTO whistleblowers(id,category,description) VALUES('WB'||encode(gen_random_bytes(4),'hex'),p_category,p_desc);
 RETURN jsonb_build_object('ok',true,'msg','Laporan terkirim secara anonim.'); END; $function$;
--- tier_msg_(p_feature text, p_min_tier text)
-CREATE OR REPLACE FUNCTION public.tier_msg_(p_feature text, p_min_tier text)
- RETURNS text
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN RETURN 'Fitur "' || p_feature || '" memerlukan paket ' || p_min_tier || ' atau level lebih tinggi.'; END;
-$function$;
--- update_ai_task_status(p_id text, p_status text)
-CREATE OR REPLACE FUNCTION public.update_ai_task_status(p_id text, p_status text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$
-BEGIN UPDATE hr_ai_tasks SET status=p_status WHERE id=p_id;
-IF FOUND THEN RETURN jsonb_build_object('ok',true,'msg','Status diperbarui.'); END IF;
-RETURN jsonb_build_object('ok',false,'msg','Tidak ditemukan.'); END; $function$;
 -- update_audit_timestamp()
 CREATE OR REPLACE FUNCTION public.update_audit_timestamp()
  RETURNS trigger
@@ -13777,7 +12818,6 @@ REVOKE ALL ON FUNCTION public.admin_get_okr() FROM PUBLIC, anon, authenticated, 
 REVOKE ALL ON FUNCTION public.admin_get_org_structure() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_get_overtime() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_get_payroll(p_period text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.admin_get_payroll_secure(p_period text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_get_payroll_summary(p_period text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_get_pending_requests() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_get_referrals() FROM PUBLIC, anon, authenticated, service_role;
@@ -13791,14 +12831,12 @@ REVOKE ALL ON FUNCTION public.admin_get_top_performers() FROM PUBLIC, anon, auth
 REVOKE ALL ON FUNCTION public.admin_get_vacancies() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_get_webhook_logs() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_get_webhooks() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.admin_get_whistleblower() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_reject_facility_request(p_id text, p_note text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_reject_leave(p_id text, p_note text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_reject_overtime(p_id text, p_note text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_reject_pending(p_id integer, p_reason text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_reject_request(p_id text, p_note text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_reject_shift_swap(p_id text, p_note text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.admin_reset_mfa(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_reset_worker_password(p_nrp text, p_new_password text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_set_employee_role(p_target_nrp text, p_role text, p_scope_divisi text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_set_feature_flag(p_name text, p_enabled boolean) FROM PUBLIC, anon, authenticated, service_role;
@@ -13806,22 +12844,15 @@ REVOKE ALL ON FUNCTION public.admin_set_role(p_nrp text, p_level integer, p_scop
 REVOKE ALL ON FUNCTION public.admin_toggle_webhook(p_id bigint, p_active boolean) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_update_idea_status(p_idea_id text, p_status text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.ai_check_rate_limit(p_nrp text, p_max_queries integer, p_max_tokens bigint) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.ai_detect_anomalies() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.ai_flight_risk(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.ai_record_query(p_nrp text, p_tokens integer) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.ai_summarize_employee(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.apply_data_retention() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.apply_migration(p_version text, p_filename text, p_checksum text, p_description text, p_execution_ms integer) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.approve_team_request(p_id text, p_status text, p_note text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.ask_copilot(p_nrp text, p_question text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.audit_log_hash_chain() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.auth_testing_override_bypass(p_nrp text, p_type text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.authz_check_admin(p_permission text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.authz_current_nrp() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.authz_get_bu() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.authz_get_scope() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.authz_has_permission(p_permission_code text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.authz_has_role(p_role_code text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.authz_in_scope(p_target_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.authz_is_owner() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.auto_reject_ot() FROM PUBLIC, anon, authenticated, service_role;
@@ -13833,10 +12864,7 @@ REVOKE ALL ON FUNCTION public.calculate_monthly_kpi(p_period text) FROM PUBLIC, 
 REVOKE ALL ON FUNCTION public.calculate_payroll_components(p_nrp text, p_period text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.calculate_workforce_health() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.change_password(p_nrp text, p_old_password text, p_new_password text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.check_access_(p_nrp text, p_min_level integer, p_min_tier text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.check_action_permission(p_module text, p_action text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.check_login_lockout(p_identifier text, p_attempt_type text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.check_mfa_status(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.check_migrations(p_expected_files text[]) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.check_module_access(p_module_code text, p_required_role_level integer) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.check_owner_identity() FROM PUBLIC, anon, authenticated, service_role;
@@ -13858,13 +12886,9 @@ REVOKE ALL ON FUNCTION public.create_task(p_assignee text, p_title text, p_due d
 REVOKE ALL ON FUNCTION public.create_task(p_nrp text, p_assigner text, p_title text, p_desc text, p_priority text, p_due date) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.create_worker_request(p_nrp text, p_type text, p_detail text, p_note text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.decrypt_pii(p_encrypted bytea) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.delete_my_data(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.download_payslip(p_nrp text, p_periode text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.download_tax_form(p_nrp text, p_year integer) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.employees_master_delete_trigger() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.employees_master_insert_trigger() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.employees_master_update_trigger() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.encrypt_existing_pii() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.encrypt_pii(p_text text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.export_attendance(p_periode text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.export_employees() FROM PUBLIC, anon, authenticated, service_role;
@@ -13874,13 +12898,10 @@ REVOKE ALL ON FUNCTION public.export_payroll(p_periode text) FROM PUBLIC, anon, 
 REVOKE ALL ON FUNCTION public.fn_prevent_duplicate_owner() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.generate_admin_otp() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.generate_attendance_summary(p_date text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.generate_narrative(p_tab text, p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.generate_worker_otp(p_nrp text, p_nik text, p_password text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_active_sessions() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_active_surveys() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_ai_tasks() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_announcements() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_anomaly_details() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_anomaly_sentinel() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_audit_log_actions() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_audit_log_owner(p_limit integer) FROM PUBLIC, anon, authenticated, service_role;
@@ -13895,14 +12916,10 @@ REVOKE ALL ON FUNCTION public.get_cached(p_key text, p_ttl integer) FROM PUBLIC,
 REVOKE ALL ON FUNCTION public.get_candidate_pipeline(p_vacancy_id text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_career_path(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_company_config() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_compensation_intelligence(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_continuous_perf_team(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_conversation_stats() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_current_user_context() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_dashboard_stats() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_disciplinary_records() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_early_warning() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_employee_pii(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_employee_reset_target(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_employee_reset_targets() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_enabled_modules(p_area text) FROM PUBLIC, anon, authenticated, service_role;
@@ -13912,7 +12929,6 @@ REVOKE ALL ON FUNCTION public.get_executive_summary() FROM PUBLIC, anon, authent
 REVOKE ALL ON FUNCTION public.get_exit_clearance(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_fatigue_data(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_field_status(p_bu_id text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_flight_risk_details() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_flight_risk_list() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_forum_posts() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_harvest_records() FROM PUBLIC, anon, authenticated, service_role;
@@ -13950,7 +12966,6 @@ REVOKE ALL ON FUNCTION public.get_qc_results(p_limit integer) FROM PUBLIC, anon,
 REVOKE ALL ON FUNCTION public.get_reviews_360(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_role_overview() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_safety_incidents(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_salary_adjustments() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_screening_results() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_shift_assignments(p_date date, p_shift text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_shift_schedule() FROM PUBLIC, anon, authenticated, service_role;
@@ -13977,7 +12992,6 @@ REVOKE ALL ON FUNCTION public.get_worker_engagement(p_nrp text) FROM PUBLIC, ano
 REVOKE ALL ON FUNCTION public.get_worker_kpi(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_worker_learning(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_worker_leave(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.get_worker_medical(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_worker_narrative(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_worker_overtime(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_worker_payroll(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
@@ -13990,7 +13004,6 @@ REVOKE ALL ON FUNCTION public.get_worker_status(p_nrp text) FROM PUBLIC, anon, a
 REVOKE ALL ON FUNCTION public.get_worker_tasks(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_workforce_planning() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_yield_data(p_bu_id text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.grant_consent(p_nrp text, p_type text, p_given boolean) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.hit_rate_limit(p_identifier text, p_action text, p_max integer, p_window_seconds integer) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.is_admin_or_owner() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.list_ideas() FROM PUBLIC, anon, authenticated, service_role;
@@ -13998,23 +13011,16 @@ REVOKE ALL ON FUNCTION public.log_owner_override(p_action text, p_target_type te
 REVOKE ALL ON FUNCTION public.login_worker(p_nrp text, p_nik text, p_password text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.login_worker_by_email(p_email text, p_password text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.mask_pii(p_text text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.match_documents(query_embedding vector, match_count integer, filter_context text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.mfa_check_status(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.mfa_disable(p_nrp text, p_code text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.mfa_enroll(p_nrp text, p_label text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.mfa_verify_and_activate(p_nrp text, p_factor_id text, p_code text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.mfa_verify_login(p_nrp text, p_code text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.move_candidate(p_id text, p_stage text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.owner_assign_admin_user(p_nrp text, p_role_code text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.owner_create_admin_role(p_role_code text, p_role_name text, p_scope_type text, p_scope_id text, p_permissions jsonb) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.owner_create_announcement(p_title text, p_message text, p_priority text, p_target_audience text, p_expiry_date date) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.owner_create_bu(p_unit_code text, p_unit_name text, p_description text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.owner_create_changelog(p_version text, p_title text, p_description text, p_changes jsonb) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.owner_create_employee(p_nrp text, p_nama text, p_email text, p_divisi text, p_posisi text, p_bu_id text, p_status_kerja text, p_role text, p_role_level integer) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.owner_create_integration(p_name text, p_type text, p_config jsonb) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.owner_create_system_announcement(p_title text, p_message text, p_type text, p_dismissible boolean, p_end_at timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.owner_deactivate_employee(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.owner_delete_admin_role(p_role_id integer) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.owner_delete_announcement(p_id text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.owner_delete_bu(p_bu_id text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.owner_delete_integration(p_id text) FROM PUBLIC, anon, authenticated, service_role;
@@ -14033,12 +13039,10 @@ REVOKE ALL ON FUNCTION public.owner_get_system_announcements() FROM PUBLIC, anon
 REVOKE ALL ON FUNCTION public.owner_get_tickets() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.owner_get_usage_analytics() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.owner_login(p_email text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.owner_override_context(p_admin_action text, p_module text, p_record_id text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.owner_set_tier(p_bu_id text, p_tier integer) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.owner_toggle_lock(p_module_code text, p_enable boolean, p_bu_id text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.owner_update_admin_role(p_role_id integer, p_role_name text, p_permissions jsonb, p_is_active boolean) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.owner_update_bu(p_bu_id text, p_unit_name text, p_description text, p_is_active boolean) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.owner_update_employee(p_nrp text, p_nama text, p_email text, p_divisi text, p_posisi text, p_bu_id text, p_status_kerja text, p_role text, p_role_level integer) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.owner_update_retention_rule(p_id text, p_retention_days integer, p_archive_enabled boolean) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.owner_update_role(p_nrp text, p_role text, p_role_level integer) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.owner_update_ticket_status(p_ticket_id text, p_status text, p_assigned_to text) FROM PUBLIC, anon, authenticated, service_role;
@@ -14052,18 +13056,14 @@ REVOKE ALL ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated
 REVOKE ALL ON FUNCTION public.run_auto_healing() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.run_daily_intelligence() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.run_early_detection() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.run_monthly_intelligence() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.run_monthly_kpi(p_period text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.run_simulation(p_turnover_change numeric) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.run_workforce_simulation(p_years integer, p_pct numeric, p_division text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.set_cache(p_key text, p_data jsonb, p_ttl integer) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.submit_idea(p_nrp text, p_title text, p_description text, p_category text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.submit_registration(p_nrp text, p_nik text, p_nama text, p_password text, p_email text, p_divisi text, p_posisi text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.submit_request(p_nrp text, p_type text, p_details text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.submit_survey(p_survey_id integer, p_nrp text, p_answers jsonb, p_score integer) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.submit_whistleblower(p_category text, p_desc text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.tier_msg_(p_feature text, p_min_tier text) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.update_ai_task_status(p_id text, p_status text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.update_audit_timestamp() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.update_branding(p_company_name text, p_tagline text, p_logo_url text, p_primary_color text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.update_company_config(p_config_id text, p_value jsonb) FROM PUBLIC, anon, authenticated, service_role;
@@ -15229,8 +14229,6 @@ GRANT EXECUTE ON FUNCTION public.admin_get_overtime() TO service_role;
 GRANT EXECUTE ON FUNCTION public.admin_get_payroll(p_period text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_get_payroll(p_period text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.admin_get_payroll(p_period text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.admin_get_payroll_secure(p_period text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.admin_get_payroll_secure(p_period text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.admin_get_payroll_summary(p_period text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_get_payroll_summary(p_period text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.admin_get_payroll_summary(p_period text) TO service_role;
@@ -15269,8 +14267,6 @@ GRANT EXECUTE ON FUNCTION public.admin_get_webhook_logs() TO service_role;
 GRANT EXECUTE ON FUNCTION public.admin_get_webhooks() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_get_webhooks() TO postgres;
 GRANT EXECUTE ON FUNCTION public.admin_get_webhooks() TO service_role;
-GRANT EXECUTE ON FUNCTION public.admin_get_whistleblower() TO postgres;
-GRANT EXECUTE ON FUNCTION public.admin_get_whistleblower() TO service_role;
 GRANT EXECUTE ON FUNCTION public.admin_reject_facility_request(p_id text, p_note text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_reject_facility_request(p_id text, p_note text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.admin_reject_facility_request(p_id text, p_note text) TO service_role;
@@ -15289,8 +14285,6 @@ GRANT EXECUTE ON FUNCTION public.admin_reject_request(p_id text, p_note text) TO
 GRANT EXECUTE ON FUNCTION public.admin_reject_shift_swap(p_id text, p_note text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_reject_shift_swap(p_id text, p_note text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.admin_reject_shift_swap(p_id text, p_note text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.admin_reset_mfa(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.admin_reset_mfa(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.admin_reset_worker_password(p_nrp text, p_new_password text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_reset_worker_password(p_nrp text, p_new_password text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.admin_reset_worker_password(p_nrp text, p_new_password text) TO service_role;
@@ -15310,24 +14304,14 @@ GRANT EXECUTE ON FUNCTION public.admin_update_idea_status(p_idea_id text, p_stat
 GRANT EXECUTE ON FUNCTION public.admin_update_idea_status(p_idea_id text, p_status text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.ai_check_rate_limit(p_nrp text, p_max_queries integer, p_max_tokens bigint) TO postgres;
 GRANT EXECUTE ON FUNCTION public.ai_check_rate_limit(p_nrp text, p_max_queries integer, p_max_tokens bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION public.ai_detect_anomalies() TO postgres;
-GRANT EXECUTE ON FUNCTION public.ai_detect_anomalies() TO service_role;
-GRANT EXECUTE ON FUNCTION public.ai_flight_risk(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.ai_flight_risk(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.ai_record_query(p_nrp text, p_tokens integer) TO postgres;
 GRANT EXECUTE ON FUNCTION public.ai_record_query(p_nrp text, p_tokens integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.ai_summarize_employee(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.ai_summarize_employee(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.apply_data_retention() TO postgres;
-GRANT EXECUTE ON FUNCTION public.apply_data_retention() TO service_role;
 GRANT EXECUTE ON FUNCTION public.apply_migration(p_version text, p_filename text, p_checksum text, p_description text, p_execution_ms integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.apply_migration(p_version text, p_filename text, p_checksum text, p_description text, p_execution_ms integer) TO postgres;
 GRANT EXECUTE ON FUNCTION public.apply_migration(p_version text, p_filename text, p_checksum text, p_description text, p_execution_ms integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.approve_team_request(p_id text, p_status text, p_note text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.approve_team_request(p_id text, p_status text, p_note text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.approve_team_request(p_id text, p_status text, p_note text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.ask_copilot(p_nrp text, p_question text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.ask_copilot(p_nrp text, p_question text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.audit_log_hash_chain() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.audit_log_hash_chain() TO postgres;
 GRANT EXECUTE ON FUNCTION public.audit_log_hash_chain() TO service_role;
@@ -15342,13 +14326,9 @@ GRANT EXECUTE ON FUNCTION public.authz_current_nrp() TO postgres;
 GRANT EXECUTE ON FUNCTION public.authz_current_nrp() TO service_role;
 GRANT EXECUTE ON FUNCTION public.authz_get_bu() TO postgres;
 GRANT EXECUTE ON FUNCTION public.authz_get_bu() TO service_role;
-GRANT EXECUTE ON FUNCTION public.authz_get_scope() TO postgres;
-GRANT EXECUTE ON FUNCTION public.authz_get_scope() TO service_role;
 GRANT EXECUTE ON FUNCTION public.authz_has_permission(p_permission_code text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.authz_has_permission(p_permission_code text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.authz_has_permission(p_permission_code text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.authz_has_role(p_role_code text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.authz_has_role(p_role_code text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.authz_in_scope(p_target_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.authz_in_scope(p_target_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.authz_in_scope(p_target_nrp text) TO service_role;
@@ -15376,16 +14356,10 @@ GRANT EXECUTE ON FUNCTION public.calculate_workforce_health() TO service_role;
 GRANT EXECUTE ON FUNCTION public.change_password(p_nrp text, p_old_password text, p_new_password text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.change_password(p_nrp text, p_old_password text, p_new_password text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.change_password(p_nrp text, p_old_password text, p_new_password text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.check_access_(p_nrp text, p_min_level integer, p_min_tier text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.check_access_(p_nrp text, p_min_level integer, p_min_tier text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.check_action_permission(p_module text, p_action text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.check_action_permission(p_module text, p_action text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.check_login_lockout(p_identifier text, p_attempt_type text) TO anon;
 GRANT EXECUTE ON FUNCTION public.check_login_lockout(p_identifier text, p_attempt_type text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.check_login_lockout(p_identifier text, p_attempt_type text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.check_login_lockout(p_identifier text, p_attempt_type text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.check_mfa_status(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.check_mfa_status(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.check_migrations(p_expected_files text[]) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.check_migrations(p_expected_files text[]) TO postgres;
 GRANT EXECUTE ON FUNCTION public.check_migrations(p_expected_files text[]) TO service_role;
@@ -15445,12 +14419,6 @@ GRANT EXECUTE ON FUNCTION public.create_worker_request(p_nrp text, p_type text, 
 GRANT EXECUTE ON FUNCTION public.create_worker_request(p_nrp text, p_type text, p_detail text, p_note text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.decrypt_pii(p_encrypted bytea) TO postgres;
 GRANT EXECUTE ON FUNCTION public.decrypt_pii(p_encrypted bytea) TO service_role;
-GRANT EXECUTE ON FUNCTION public.delete_my_data(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.delete_my_data(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.download_payslip(p_nrp text, p_periode text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.download_payslip(p_nrp text, p_periode text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.download_tax_form(p_nrp text, p_year integer) TO postgres;
-GRANT EXECUTE ON FUNCTION public.download_tax_form(p_nrp text, p_year integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.employees_master_delete_trigger() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.employees_master_delete_trigger() TO postgres;
 GRANT EXECUTE ON FUNCTION public.employees_master_delete_trigger() TO service_role;
@@ -15460,8 +14428,6 @@ GRANT EXECUTE ON FUNCTION public.employees_master_insert_trigger() TO service_ro
 GRANT EXECUTE ON FUNCTION public.employees_master_update_trigger() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.employees_master_update_trigger() TO postgres;
 GRANT EXECUTE ON FUNCTION public.employees_master_update_trigger() TO service_role;
-GRANT EXECUTE ON FUNCTION public.encrypt_existing_pii() TO postgres;
-GRANT EXECUTE ON FUNCTION public.encrypt_existing_pii() TO service_role;
 GRANT EXECUTE ON FUNCTION public.encrypt_pii(p_text text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.encrypt_pii(p_text text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.export_attendance(p_periode text) TO postgres;
@@ -15481,8 +14447,6 @@ GRANT EXECUTE ON FUNCTION public.generate_admin_otp() TO postgres;
 GRANT EXECUTE ON FUNCTION public.generate_admin_otp() TO service_role;
 GRANT EXECUTE ON FUNCTION public.generate_attendance_summary(p_date text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.generate_attendance_summary(p_date text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.generate_narrative(p_tab text, p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.generate_narrative(p_tab text, p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.generate_worker_otp(p_nrp text, p_nik text, p_password text) TO anon;
 GRANT EXECUTE ON FUNCTION public.generate_worker_otp(p_nrp text, p_nik text, p_password text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.generate_worker_otp(p_nrp text, p_nik text, p_password text) TO postgres;
@@ -15493,13 +14457,9 @@ GRANT EXECUTE ON FUNCTION public.get_active_sessions() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_active_surveys() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_active_surveys() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_active_surveys() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_ai_tasks() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_ai_tasks() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_announcements() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_announcements() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_announcements() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_anomaly_details() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_anomaly_details() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_anomaly_sentinel() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_anomaly_sentinel() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_anomaly_sentinel() TO service_role;
@@ -15545,26 +14505,18 @@ GRANT EXECUTE ON FUNCTION public.get_career_path(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_company_config() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_company_config() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_company_config() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_compensation_intelligence(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_compensation_intelligence(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_continuous_perf_team(p_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_continuous_perf_team(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_continuous_perf_team(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_conversation_stats() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_conversation_stats() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_current_user_context() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_current_user_context() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_current_user_context() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_dashboard_stats() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_dashboard_stats() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_dashboard_stats() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_disciplinary_records() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_disciplinary_records() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_early_warning() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_early_warning() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_early_warning() TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_employee_pii(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_employee_pii(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_employee_reset_target(p_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_employee_reset_target(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_employee_reset_target(p_nrp text) TO service_role;
@@ -15594,8 +14546,6 @@ GRANT EXECUTE ON FUNCTION public.get_fatigue_data(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_field_status(p_bu_id text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_field_status(p_bu_id text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_field_status(p_bu_id text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_flight_risk_details() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_flight_risk_details() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_flight_risk_list() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_flight_risk_list() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_flight_risk_list() TO service_role;
@@ -15706,8 +14656,6 @@ GRANT EXECUTE ON FUNCTION public.get_role_overview() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_safety_incidents(p_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_safety_incidents(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_safety_incidents(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_salary_adjustments() TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_salary_adjustments() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_screening_results() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_screening_results() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_screening_results() TO service_role;
@@ -15786,8 +14734,6 @@ GRANT EXECUTE ON FUNCTION public.get_worker_learning(p_nrp text) TO service_role
 GRANT EXECUTE ON FUNCTION public.get_worker_leave(p_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_worker_leave(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_worker_leave(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_worker_medical(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.get_worker_medical(p_nrp text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_worker_narrative(p_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_worker_narrative(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_worker_narrative(p_nrp text) TO service_role;
@@ -15824,8 +14770,6 @@ GRANT EXECUTE ON FUNCTION public.get_workforce_planning() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_yield_data(p_bu_id text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_yield_data(p_bu_id text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_yield_data(p_bu_id text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.grant_consent(p_nrp text, p_type text, p_given boolean) TO postgres;
-GRANT EXECUTE ON FUNCTION public.grant_consent(p_nrp text, p_type text, p_given boolean) TO service_role;
 GRANT EXECUTE ON FUNCTION public.hit_rate_limit(p_identifier text, p_action text, p_max integer, p_window_seconds integer) TO anon;
 GRANT EXECUTE ON FUNCTION public.hit_rate_limit(p_identifier text, p_action text, p_max integer, p_window_seconds integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.hit_rate_limit(p_identifier text, p_action text, p_max integer, p_window_seconds integer) TO postgres;
@@ -15848,16 +14792,6 @@ GRANT EXECUTE ON FUNCTION public.login_worker_by_email(p_email text, p_password 
 GRANT EXECUTE ON FUNCTION public.login_worker_by_email(p_email text, p_password text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.mask_pii(p_text text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.mask_pii(p_text text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.match_documents(query_embedding vector, match_count integer, filter_context text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.match_documents(query_embedding vector, match_count integer, filter_context text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.mfa_check_status(p_nrp text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.mfa_check_status(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.mfa_disable(p_nrp text, p_code text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.mfa_disable(p_nrp text, p_code text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.mfa_enroll(p_nrp text, p_label text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.mfa_enroll(p_nrp text, p_label text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.mfa_verify_and_activate(p_nrp text, p_factor_id text, p_code text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.mfa_verify_and_activate(p_nrp text, p_factor_id text, p_code text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.mfa_verify_login(p_nrp text, p_code text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.mfa_verify_login(p_nrp text, p_code text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.move_candidate(p_id text, p_stage text) TO authenticated;
@@ -15875,8 +14809,6 @@ GRANT EXECUTE ON FUNCTION public.owner_create_announcement(p_title text, p_messa
 GRANT EXECUTE ON FUNCTION public.owner_create_bu(p_unit_code text, p_unit_name text, p_description text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.owner_create_bu(p_unit_code text, p_unit_name text, p_description text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.owner_create_bu(p_unit_code text, p_unit_name text, p_description text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.owner_create_changelog(p_version text, p_title text, p_description text, p_changes jsonb) TO postgres;
-GRANT EXECUTE ON FUNCTION public.owner_create_changelog(p_version text, p_title text, p_description text, p_changes jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.owner_create_employee(p_nrp text, p_nama text, p_email text, p_divisi text, p_posisi text, p_bu_id text, p_status_kerja text, p_role text, p_role_level integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.owner_create_employee(p_nrp text, p_nama text, p_email text, p_divisi text, p_posisi text, p_bu_id text, p_status_kerja text, p_role text, p_role_level integer) TO postgres;
 GRANT EXECUTE ON FUNCTION public.owner_create_employee(p_nrp text, p_nama text, p_email text, p_divisi text, p_posisi text, p_bu_id text, p_status_kerja text, p_role text, p_role_level integer) TO service_role;
@@ -15889,8 +14821,6 @@ GRANT EXECUTE ON FUNCTION public.owner_create_system_announcement(p_title text, 
 GRANT EXECUTE ON FUNCTION public.owner_deactivate_employee(p_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.owner_deactivate_employee(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.owner_deactivate_employee(p_nrp text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.owner_delete_admin_role(p_role_id integer) TO postgres;
-GRANT EXECUTE ON FUNCTION public.owner_delete_admin_role(p_role_id integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.owner_delete_announcement(p_id text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.owner_delete_announcement(p_id text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.owner_delete_announcement(p_id text) TO service_role;
@@ -15945,8 +14875,6 @@ GRANT EXECUTE ON FUNCTION public.owner_get_usage_analytics() TO service_role;
 GRANT EXECUTE ON FUNCTION public.owner_login(p_email text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.owner_login(p_email text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.owner_login(p_email text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.owner_override_context(p_admin_action text, p_module text, p_record_id text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.owner_override_context(p_admin_action text, p_module text, p_record_id text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.owner_set_tier(p_bu_id text, p_tier integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.owner_set_tier(p_bu_id text, p_tier integer) TO postgres;
 GRANT EXECUTE ON FUNCTION public.owner_set_tier(p_bu_id text, p_tier integer) TO service_role;
@@ -15959,8 +14887,6 @@ GRANT EXECUTE ON FUNCTION public.owner_update_admin_role(p_role_id integer, p_ro
 GRANT EXECUTE ON FUNCTION public.owner_update_bu(p_bu_id text, p_unit_name text, p_description text, p_is_active boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.owner_update_bu(p_bu_id text, p_unit_name text, p_description text, p_is_active boolean) TO postgres;
 GRANT EXECUTE ON FUNCTION public.owner_update_bu(p_bu_id text, p_unit_name text, p_description text, p_is_active boolean) TO service_role;
-GRANT EXECUTE ON FUNCTION public.owner_update_employee(p_nrp text, p_nama text, p_email text, p_divisi text, p_posisi text, p_bu_id text, p_status_kerja text, p_role text, p_role_level integer) TO postgres;
-GRANT EXECUTE ON FUNCTION public.owner_update_employee(p_nrp text, p_nama text, p_email text, p_divisi text, p_posisi text, p_bu_id text, p_status_kerja text, p_role text, p_role_level integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.owner_update_retention_rule(p_id text, p_retention_days integer, p_archive_enabled boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.owner_update_retention_rule(p_id text, p_retention_days integer, p_archive_enabled boolean) TO postgres;
 GRANT EXECUTE ON FUNCTION public.owner_update_retention_rule(p_id text, p_retention_days integer, p_archive_enabled boolean) TO service_role;
@@ -15996,15 +14922,11 @@ GRANT EXECUTE ON FUNCTION public.run_daily_intelligence() TO postgres;
 GRANT EXECUTE ON FUNCTION public.run_daily_intelligence() TO service_role;
 GRANT EXECUTE ON FUNCTION public.run_early_detection() TO postgres;
 GRANT EXECUTE ON FUNCTION public.run_early_detection() TO service_role;
-GRANT EXECUTE ON FUNCTION public.run_monthly_intelligence() TO postgres;
-GRANT EXECUTE ON FUNCTION public.run_monthly_intelligence() TO service_role;
 GRANT EXECUTE ON FUNCTION public.run_monthly_kpi(p_period text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.run_monthly_kpi(p_period text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.run_simulation(p_turnover_change numeric) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.run_simulation(p_turnover_change numeric) TO postgres;
 GRANT EXECUTE ON FUNCTION public.run_simulation(p_turnover_change numeric) TO service_role;
-GRANT EXECUTE ON FUNCTION public.run_workforce_simulation(p_years integer, p_pct numeric, p_division text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.run_workforce_simulation(p_years integer, p_pct numeric, p_division text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.set_cache(p_key text, p_data jsonb, p_ttl integer) TO postgres;
 GRANT EXECUTE ON FUNCTION public.set_cache(p_key text, p_data jsonb, p_ttl integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.submit_idea(p_nrp text, p_title text, p_description text, p_category text) TO authenticated;
@@ -16023,10 +14945,6 @@ GRANT EXECUTE ON FUNCTION public.submit_survey(p_survey_id integer, p_nrp text, 
 GRANT EXECUTE ON FUNCTION public.submit_whistleblower(p_category text, p_desc text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.submit_whistleblower(p_category text, p_desc text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.submit_whistleblower(p_category text, p_desc text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.tier_msg_(p_feature text, p_min_tier text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.tier_msg_(p_feature text, p_min_tier text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.update_ai_task_status(p_id text, p_status text) TO postgres;
-GRANT EXECUTE ON FUNCTION public.update_ai_task_status(p_id text, p_status text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.update_audit_timestamp() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.update_audit_timestamp() TO postgres;
 GRANT EXECUTE ON FUNCTION public.update_audit_timestamp() TO service_role;

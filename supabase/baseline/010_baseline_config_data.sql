@@ -2258,6 +2258,11 @@ BEGIN
     VALUES ('374', '374_drop_dead_license_billing.sql', '71920a710845001ca763b209a28e8089010df46cf5532798a6a7189ef7d4e2db', 'baseline install (schema dari DB live)');
     v_n := v_n + 1;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '375_drop_dead_remaining.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('375', '375_drop_dead_remaining.sql', 'b125e47c9579be231c8a8423e2f4b9c9c688cb7c259f24269fee68db31894046', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
   RAISE NOTICE 'schema_migrations: % baris baru dicap', v_n;
 END $$;
 

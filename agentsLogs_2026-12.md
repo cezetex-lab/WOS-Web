@@ -2238,3 +2238,105 @@ DEPLOYMENT_HTTP=302
 ```
 
 Dampak lintas-page: worker → admin → dashboard → owner — tidak terdampak (8 fungsi hanya bisa dipanggil `service_role`, 0 rujukan di `src/` dan edge).
+## 2026-12-12 — Uji coba user di produksi `insightwos.vercel.app` (browser nyata)
+
+Alat: `agent-browser` (Chrome, sesi `uat-wos`). Target: produksi, bukan lokal.
+
+**Alur login — admin pusat** (`pusat@insightwos.com`):
+- Halaman awal tampil: banner privasi PDP, tombol mode (`Pekerja`/`Admin`/`Dashboard`), field email/password, tombol `Masuk`.
+- Setelah `Saya Setuju` + isi kredensial + `Masuk` → halaman admin: `Selamat Datang, Admin`, label `👑 Admin Pusat`. Tanpa OTP.
+- Halaman yang dibuka dan hasilnya (dari snapshot aksesibilitas):
+  - `Pengajuan` → heading "Pengajuan"
+  - `Karyawan` → heading "Karyawan"
+  - `Payroll` → heading "Payroll", tab `Semua(9)`, tabel 9 baris (contoh `NRP002 · HRD · Draft`), tombol `Export CSV`, pencarian
+  - `Organisasi` → heading "Struktur Organisasi"
+  - `KPI` → heading "KPI" + "Distribusi KPI" + "Trend KPI"
+  - `Analytics` → heading "Analytics Dashboard" + "Headcount" + "KPI per Divisi"
+  - `Audit` → heading "Audit Log"
+  - `Reset PW` → heading "🔑 Reset Password"
+  - `Pengaturan` → heading "Pengaturan" + "PKWT Expiry Alert" + "Ubah Password Admin" + "System Info"
+- Tidak ada pesan error, tidak ada "Akses ditolak" di halaman admin.
+
+**Alur login — worker** (`nrp008@insightwos.internal`):
+- `Keluar` dari admin → kembali ke halaman masuk.
+- Mode `Pekerja` + kredensial → halaman worker: `Ringkasan Hari Ini`, tombol `Kehadiran`, `Cuti`, `Lembur`, `KPI`, `Slip Gaji`, `Learning`, `Karir`, `Tasks`, plus pengumuman.
+- Halaman worker yang dibuka: `Kehadiran` (Kalender Desember + Riwayat), `Cuti` (Cuti Saya + Riwayat Pengajuan), `Lembur` (Pengajuan Lembur + Kalkulasi Tarif), `Slip Gaji`.
+
+**Uji negatif**:
+- Worker membuka `https://insightwos.vercel.app/admin` → `location.href` menjadi `https://insightwos.vercel.app/worker` (redirect keluar dari area admin, aman).
+- Login dengan password salah → pesan `Password salah`, tetap di halaman masuk.
+
+**Catatan**: semua yang diuji adalah tampilan dan alur login; tidak ada data yang ditulis/diubah lewat UI saat uji ini (hanya navigasi dan satu percobaan login gagal). Console browser bersih (tidak ada output error).
+
+Dampak lintas-page: worker → admin → dashboard → owner — uji ini hanya membaca; tidak ada perubahan kode.
+## 2026-12-12 — Uji coba user produksi + batch 375 dry-run + P1-TABLE-AUDIT ditutup
+
+### 1. Uji coba user di `https://insightwos.vercel.app` (browser nyata, `agent-browser`)
+Admin pusat (`pusat@insightwos.com`) masuk tanpa OTP → `Selamat Datang, Admin`, label `👑 Admin Pusat`.
+Halaman admin yang dibuka dan heading yang terlihat: Pengajuan · Karyawan · Payroll (tab `Semua(9)`, 9 baris) ·
+Organisasi ("Struktur Organisasi") · KPI · Analytics ("Analytics Dashboard") · Audit ("Audit Log") ·
+Reset PW · Pengaturan. Tidak ada pesan error, tidak ada "Akses ditolak".
+Worker (`nrp008@insightwos.internal`) masuk → `Ringkasan Hari Ini`; halaman Kehadiran, Cuti, Lembur, Slip Gaji tampil.
+Uji negatif: worker membuka `/admin` → `location.href` = `/worker` (redirect, aman). Password salah → `Password salah`.
+Tidak ada data yang ditulis lewat UI; console browser bersih.
+
+### 2. Batch 375 (sisa fungsi mati) — DRY RUN, belum apply
+Probe 7 sumber untuk semua nama sisa daftar 234: **41 nama / 41 signature**, semuanya
+`auth=false`, `anon=false`, `refs=0` (`.agents/scripts/probe-all-dead.mjs`).
+Migrasi `supabase/migrations/375_drop_dead_remaining.sql` + rollback pre-image 47728 byte
+(`.agents/scripts/gen-375.mjs`, generator menolak jalan bila ada grant `authenticated`/`anon`).
+Dry-run:
+```
+versi     : 375
+checksum  : b125e47c9579be231c8a8423e2f4b9c9c688cb7c259f24269fee68db31894046
+status    : belum terdaftar
+DRY RUN — tidak ada yang dijalankan.
+```
+`admin_set_role` sengaja dikecualikan (body disimpan, grant dicabut di 373).
+
+### 3. P1-TABLE-AUDIT — CLOSED (premis tidak berlaku)
+Ukur ulang: `tabel_public=202 rls_aktif=202 tanpa_read_policy=0`.
+Sebab selisih dengan catatan lama: policy `cmd='ALL'` juga memberi SELECT, sedangkan catatan lama
+hanya mencari `cmd='SELECT'`. Tabel yang dulu dicatat bermasalah sudah tertutup eksplisit
+(`business_units`/`settings` = `deny_select_all`). Satu rancangan migrasi 376 (deny eksplisit untuk
+43 tabel) dibatalkan sebelum commit: menambah deny di atas policy `ALL` tidak mengubah izin.
+## 2026-12-12 — Apply migrasi 375 (DROP 41 fungsi mati sisa daftar 234)
+
+Persetujuan user: **apply semua 41 fungsi** (termasuk `mfa_*`, `delete_my_data`, `grant_consent`,
+`encrypt_existing_pii`, `apply_data_retention`, `download_payslip`, `download_tax_form`, `get_employee_pii`).
+
+Apply:
+```
+berkas    : 375_drop_dead_remaining.sql
+versi     : 375
+checksum  : b125e47c9579be231c8a8423e2f4b9c9c688cb7c259f24269fee68db31894046
+status    : DITERAPKAN + terdaftar + checksum terverifikasi (919ms)
+APPLY_EXIT=0
+```
+
+Verifikasi live (13 sampel nama):
+```
+admin_get_payroll_secure = 0 · ai_flight_risk = 0 · mfa_enroll = 0 · mfa_verify_and_activate = 0
+delete_my_data = 0 · grant_consent = 0 · encrypt_existing_pii = 0 · apply_data_retention = 0
+download_payslip = 0 · download_tax_form = 0 · get_employee_pii = 0 · match_documents = 0
+admin_set_role = 1   ← sengaja disimpan (body dipakai, grant dicabut di 373)
+PUBLIC_FUNCTIONS=428 MIGRATIONS=298 MAX_VERSION=375
+```
+
+Baseline diregenerasi (`npm run db:baseline`): `tabel 202 | fungsi 310 | view 1 | sequence 92 | cron 5`,
+cap migrasi **298**, diff `1084 insertions(-)/6(+)` (fungsi terhapus ikut hilang dari dump).
+
+Dokumen disinkronkan: functions **469 → 428** (ARCHITECTURE §7.4 + diagram, DISASTER_RECOVERY,
+baseline/README, CONSTANTS-INVENTORY, FuturePlans §1.3), migrations **297 → 298**,
+max version **374 → 375**, SECURITY.md jumlah berkas migrasi **297 → 298**.
+
+Dua klaim dokumen yang tadinya tidak cocok (ketahuan dari suite):
+1. `FuturePlans.md` §1.3 masih menulis 469 → diperbarui.
+2. `tests/unit/doc-claims-vs-live.test.ts` mencatat kapabilitas "Predictive analytics" sebagai
+   `exists` dengan RPC `ai_flight_risk`/`ai_detect_anomalies`/`ai_summarize_employee`. Ketiganya baru
+   di-DROP, jadi status diubah ke `absent` (sesuai FuturePlans §3.1 yang memang menaruh fitur ini di
+   Phase 3). `get_turnover_prediction` dikeluarkan dari daftar karena masih ada di live.
+
+Gerbang: `verify:numeric` 0 drift · `verify:artifacts` 0 drift · `verify:acl-dependencies` 0 pelanggaran ·
+`verify:test-count` 0 drift · `verify:test-freshness` 0 stale · `npm run build` EXIT 0 ·
+`doc-claims-vs-live` 5/5 PASS.
