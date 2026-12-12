@@ -2058,3 +2058,26 @@ check:types  0   build  0
 Suite penuh: `Test Files 50 passed (50)` · `Tests 303 passed | 4 todo (307)` · `VITEST_EXIT=0`. Angka dokumen disinkronkan 306 → **307** (`ARCHITECTURE.md`, `SECURITY.md`, `CONSTANTS-INVENTORY.md`). Test `numeric-claims-guard` diperbarui: kasus arsip menyertakan berkas non-arsip, ditambah kasus baru "klaim live hanya di arsip → exit 1".
 
 Dampak lintas-page: worker → admin → dashboard → owner — tidak terdampak (hanya skrip guard, registry, dan test).
+## 2026-12-12 — Deploy produksi commit `c0aae51` (3 guard hijau-palsu ditutup)
+
+Perintah: `npx vercel deploy --prod --yes --scope cezetex-lab`.
+
+Output mentah:
+```
+Completing…
+▲ Aliased         https://insightwos.vercel.app
+
+✓ Ready in 20s
+DEPLOY_EXIT=0
+```
+
+Verifikasi HTTP sesudah deploy:
+```
+PROD_HTTP=200
+DEPLOYMENT_HTTP=302
+```
+(`PROD_HTTP` = alias produksi; `DEPLOYMENT_HTTP` = URL deployment langsung, membalas pengalihan.)
+
+CI commit yang sama: `run 266 | id=48951041048 | CI | completed | success`.
+
+Isi commit: `verify:acl-dependencies` (K4 badan-fungsi + K1 batas bawah), `verify:numeric-claims` (N1 tanpa DB = exit 2, N3 pola mati = FAIL), `verify:artifacts` (A1 baseline tertinggal = DRIFT). Dampak lintas-page: worker → admin → dashboard → owner — tidak terdampak (skrip guard, registry, test, dokumen).
