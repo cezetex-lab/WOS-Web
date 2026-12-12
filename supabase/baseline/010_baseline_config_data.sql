@@ -2248,6 +2248,11 @@ BEGIN
     VALUES ('372', '372_drop_dead_five_sensitive_readers.sql', 'f20ded58a440cc4ab40a71df12d63f8963db7dd1c2824cb1477d815903d23104', 'baseline install (schema dari DB live)');
     v_n := v_n + 1;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '373_revoke_admin_set_role_drop_nine_dead.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('373', '373_revoke_admin_set_role_drop_nine_dead.sql', '855734645fbbc67c33490903352cb8e23855e40b6f2c800b6637b88253c83b40', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
   RAISE NOTICE 'schema_migrations: % baris baru dicap', v_n;
 END $$;
 

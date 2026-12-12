@@ -1815,3 +1815,49 @@ job: types / lint / test / build success
 ```
 
 Pertama kali sejak 52cdd72 step `Verify numeric claims` benar-benar JALAN di CI dan hijau dengan urutan baru (encoding no. 9, Unit test no. 10, numeric no. 13).
+## 2026-12-12 — P3-F14-BZ: migrasi 373 diterapkan (REVOKE `admin_set_role` + DROP 9 signature mati)
+
+Keputusan user: 9 nama ditahan → aman DROP, `admin_set_role` cukup dicabut grant (badan disimpan untuk audit).
+
+**State sebelum dry-run** (`node .agents/scripts/check-373-state.mjs`, read-only): `schema_migrations` hanya punya 372; 10 signature target semuanya ada; `admin_set_role(text,integer,text,text)` `auth=true` acl `{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}`; 9 lainnya `auth=false` acl `{postgres,service_role}`; public functions 486.
+
+**Dry-run** (`node supabase/scripts/apply-migration.mjs supabase/migrations/373_revoke_admin_set_role_drop_nine_dead.sql`):
+```
+berkas    : 373_revoke_admin_set_role_drop_nine_dead.sql
+versi     : 373
+checksum  : 855734645fbbc67c33490903352cb8e23855e40b6f2c800b6637b88253c83b40
+status    : belum terdaftar
+
+DRY RUN — tidak ada yang dijalankan. Tambahkan --apply untuk menerapkan.
+DRYRUN_EXIT=0
+```
+STOP → user APPROVE.
+
+**Apply** (`--apply`):
+```
+berkas    : 373_revoke_admin_set_role_drop_nine_dead.sql
+versi     : 373
+checksum  : 855734645fbbc67c33490903352cb8e23855e40b6f2c800b6637b88253c83b40
+status    : DITERAPKAN + terdaftar + checksum terverifikasi (726ms)
+APPLY_EXIT=0
+```
+
+**Verifikasi pasca-apply** (`node .agents/scripts/list-373-sigs.mjs`): hanya 1 baris keluar —
+```
+SIG=admin_set_role(text,integer,text,text)
+   idargs=[p_nrp text, p_level integer, p_scope text, p_plan text] auth=false
+   acl={postgres=X/postgres,service_role=X/postgres}
+```
+9 signature lain tidak ada lagi. `schema_migrations`: `372 | 372_drop_dead_five_sensitive_readers.sql`, `373 | 373_revoke_admin_set_role_drop_nine_dead.sql`. `public functions: 477` (486 → 477).
+
+**Sinkronisasi angka dokumen** (semua DRIFT verify:numeric ditutup):
+- `ARCHITECTURE.md:132` Functions 486 → **477**, overload 19 → **18**; `:133` Migrations tracked 295 → **296**.
+- `docs/forensic/CONSTANTS-INVENTORY.md:20` Functions 486 (+19) → **477 (+18)**; `:21` Migrations tracked 295 (max 372) → **296 (max 373)**.
+- `DISASTER_RECOVERY.md:81` dan `supabase/baseline/README.md:24`: 486 fungsi → **477 fungsi**.
+- `SECURITY.md:47`: 295 berkas → **296 berkas**.
+
+**Baseline diregenerasi** (`npm run db:baseline`): `000_baseline_schema.sql` 910.0 KB / 5719 baris, tabel 202 | fungsi 359 | view 1 | sequence 92 | cron 5; `010_baseline_config_data.sql` 584 baris, cap migrasi **296**. Diff baseline bersih: 239 baris terhapus, 0 rujukan ke 9 nama yang di-DROP, `admin_set_role` masih ada (4 rujukan).
+
+**Gerbang** (mentah): `verify:numeric` → `=== RINGKASAN: 0 drift, 9 warning, 44 klaim dicek ===` exit 0; `verify:artifacts` → `OK migration rows 296`, `OK max(version) 373`, `=== RINGKASAN: 0 drift, 0 warning ===` exit 0; `verify:test-count` → `verify:test-count OK — angka test sinkron.` exit 0; `lint=0`, `check:types=0`, `build=0`.
+
+File migrasi: `supabase/migrations/373_revoke_admin_set_role_drop_nine_dead.sql`; rollback pre-image: `supabase/migrations/rollback/373_rollback.sql` (9 `CREATE OR REPLACE FUNCTION` + grant `authenticated`, 9356 byte; `admin_set_role` tidak perlu dibuat ulang — hanya grant, dikembalikan lewat `GRANT`).
