@@ -444,3 +444,24 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 
 ### Dampak lintas-page: worker → admin → dashboard → owner
 - Tidak ada perubahan kode/DB. Dokumen rencana + baris AGENTS.md saja. Tidak ada halaman yang berubah.
+## [2026-12-11] Sinkron angka dokumen — verify:numeric 17 drift → 0
+
+### Angka live (probe read-only 2026-12-11)
+- `.agents/scripts/live-metrics-sync.mjs`, log `.agents/logs/live-metrics-sync.log`: tables 202, functions 586, overloads 20, policies 280, triggers 28, cron 5, anon-grants 134, migrations 287 (max version 364), ts-total 242 (158 src = 132 `.tsx` + 26 `.ts` + 76 tests + 8 config).
+- unit-total 295 (dari `verify:numeric`, bukan hitungan saya).
+
+### Dokumen yang diperbaiki (17 klaim)
+- `DISASTER_RECOVERY.md:81` — 209→202 tabel, 657→586 fungsi, 227→280 policy, 27→28 trigger; catatan "Diverifikasi 2026-10-17" → "Diverifikasi ulang 2026-12-11".
+- `docs/forensic/CONSTANTS-INVENTORY.md` — tables 209→202, functions 657→586 (+20 overload), migrations 232/max 307→287/364, anon-grants 131→134, ts-total 239→242 (158 src + 76 tests + 8 config), unit-total 294→295.
+- `docs/forensic/NUMERIC-GUARD-DESIGN.md:224` — contoh pola `| Tables | 209 |` → 202.
+- `supabase/baseline/README.md:24` — 209/657/227/27 → 202/586/280/28, tanggal verifikasi 2026-12-11.
+- `SECURITY.md:46` — "`supabase/migrations/` (232 berkas)" → 287.
+- `ARCHITECTURE.md:145` — unit tests 294 → 295.
+
+### Verifikasi
+- `npm run verify:numeric` → **EXIT 0**, 0 DRIFT ("verify:numeric OK — klaim angka sinkron"). Log `.agents/logs/verify-numeric-fix.log`.
+- `npm run verify:artifacts` → **EXIT 0**, 0 drift, 0 warning. Log `.agents/logs/verify-artifacts-fix.log`.
+- Bukan regresi baru: 17 drift ini sudah ada sebelum sesi ini; tidak ada perubahan DB/kode.
+
+### Dampak lintas-page: worker → admin → dashboard → owner
+- Tidak ada perubahan kode/DB/runtime. Hanya teks dokumen. Tidak ada halaman yang berubah.
