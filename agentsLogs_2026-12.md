@@ -1680,3 +1680,73 @@ npm run build           → BUILD_EXIT=0 (built in 6.03s)
 Catatan: `npx eslint .` (bukan gate proyek) tetap gagal karena menyapu `scripts/` dan `.agents/` lama — itu di luar `npm run lint` yang dipakai CI.
 
 **Dampak lintas-page:** worker → admin → dashboard → owner: tidak ada. Handler `sync` tidak pernah terpicu karena tidak ada `registration.sync.register()`. Fetch/cache/push tetap sama untuk keempat area. Banner offline (`OfflineIndicator`) tidak berubah. Belum di-deploy ke produksi.
+## [2026-12-12] Deploy produksi: banner offline + `sw.js` tanpa background sync
+
+**Permintaan user.** Deploy perubahan banner offline ke produksi dengan `npx vercel --prod`, setelah gate hijau.
+
+**Gate (semua EXIT 0) sebelum deploy:**
+
+```text
+TYPES_EXIT=0
+LINT_EXIT=0
+BUILD_EXIT=0
+RPCKEYS_EXIT=0
+ARTIFACTS_EXIT=0
+NUMERIC_EXIT=0
+TESTCOUNT_EXIT=0
+
+verify:numeric OK — klaim angka sinkron (atau hanya WARN pada kategori yang diizinkan).
+verify:test-count OK — angka test sinkron.
+```
+
+**Percobaan pertama gagal:**
+
+```text
+npx vercel --prod
+Vercel CLI 59.16.0 (Node.js 24.19.0)
+Deploying insightwos
+Error: Not authorized
+Contact Support: https://vercel.link/help
+DEPLOY_EXIT=1
+```
+
+`vercel whoami` = `cezetex-lab` (sesi ada). Penyebab: perintah tanpa `--scope` tidak menemukan tim `team_wwYDlpxtJeTLmvkGrDsvG2Pd` (tercatat di `.vercel/repo.json`).
+
+**Deploy ulang dengan scope eksplisit — BERHASIL:**
+
+```text
+npx vercel deploy --prod --yes --scope cezetex-lab
+
+  Production      https://insightwos-f2x3d7aoh-cezetex-lab.vercel.app
+Completing…
+▲ Aliased         https://insightwos.vercel.app
+
+✓ Ready in 29s
+DEPLOY2_EXIT=0
+```
+
+**Verifikasi produksi (raw, dari https://insightwos.vercel.app):**
+
+```text
+INDEX_HTTP=200
+src="/assets/index-B0rESVtz.js"
+
+SW_HTTP=200 BYTES=5181
+grep -c "SYNC_QUEUE" prod-sw.js → 0
+26:self.addEventListener('install', …)
+34:self.addEventListener('activate', …)
+47:self.addEventListener('fetch', …)
+132:self.addEventListener('push', …)
+146:self.addEventListener('notificationclick', …)
+162:self.addEventListener('message', …)
+```
+
+```text
+JS_HTTP=200 BYTES=106156
+hits "Kembali online": 1
+hits "menyinkronkan": 0
+
+…`✅ Kembali online`})})}var We=`wos_privacy_consent`;…
+```
+
+**Dampak lintas-page:** worker → admin → dashboard → owner: komponen `OfflineIndicator` global, jadi teks baru terlihat di keempat area. `sw.js` baru berlaku setelah service worker memperbarui cache (browser mengambil `sw.js` saat reload berikutnya). Push notification, fetch/cache, dan SPA fallback tidak berubah. Tidak ada perubahan DB.
