@@ -1373,3 +1373,42 @@ Kelima fungsi `auth_exec=false` dan `anon_exec=false`, jadi tidak ada page yang 
 ### Status
 
 Public functions **486**. Sisa 20 dari 25 nama: 9 tahan + 11 butuh keputusan produk, plus 62 nama keluarga berisiko.
+## [2026-12-12] `verify:numeric`: artefak hilang = MERAH (bukan skip)
+
+**Masalah.** Klaim `unit-total` membaca `.vitest/test-result.json`. Bila berkas itu tidak ada, guard lama hanya menulis WARN dan `exit 0`, jadi drift angka test bisa lolos lokal tanpa terlihat. Terbukti: JSON dipindah sementara, guard lama tetap hijau.
+
+**RED proof (sebelum perubahan).**
+
+```text
+BEFORE_EXIT=0
+  WARN  unit-total               artefak tidak ada (runIf.needFilesystem) — skip
+=== RINGKASAN: 0 drift, 10 warning, 42 klaim dicek ===
+```
+
+**Perubahan.**
+1. `scripts/verify-numeric-claims.mjs` — hasil ekstraktor `null`/`undefined` kini `FAIL` + `failures++`, bukan WARN + `continue`. Komentar menjelaskan alasan dan bukti hijau palsu.
+2. `.github/workflows/ci.yml` — step "Verify numeric claims" DIPINDAH ke setelah "Unit test". Sebelumnya step itu jalan sebelum JSON dibuat, sehingga klaim `unit-total` selalu ter-skip di CI (terlihat di run `8bada70`: 42 klaim, bukan 44). Dengan aturan baru, urutan lama akan membuat CI merah palsu.
+
+**RED proof (sesudah perubahan, JSON masih hilang).**
+
+```text
+AFTER_EXIT=1
+FAIL  unit-total               artefak wajib tidak ada — angka dokumen tidak bisa dibuktikan
+=== RINGKASAN: 1 drift, 9 warning, 42 klaim dicek ===
+verify:numeric GAGAL — 1 klaim angka tidak sinkron dengan live.
+```
+
+**GREEN proof (JSON dikembalikan).**
+
+```text
+NUMERIC_EXIT=0
+  OK    unit-total               305 ARCHITECTURE.md:145
+  OK    unit-total               305 docs/forensic/CONSTANTS-INVENTORY.md:29
+=== RINGKASAN: 0 drift, 9 warning, 44 klaim dicek ===
+
+TESTCOUNT_EXIT=0
+=== RINGKASAN: 0 drift, 0 warning ===
+
+GUARDTEST_EXIT=0
+      Tests  12 passed (12)
+```

@@ -193,8 +193,12 @@ async function main() {
         continue;
       }
       if (live === null || live === undefined) {
-        console.log(`  ${W.warn}WARN${W.off}  ${entry.id.padEnd(24)} artefak tidak ada (runIf.needFilesystem) — skip`);
-        warnings++;
+        // MERAH, bukan skip (2026-12-12). Artefak turunan yang wajib ada tetapi hilang
+        // berarti angka dokumen tidak bisa dibuktikan. Dulu ini WARN + exit 0, jadi drift
+        // angka test lolos lokal diam-diam (terbukti: JSON dihapus → "0 drift, 10 warning",
+        // exit 0). Sumber artefak: lihat ekstraktor bernama di numeric-extractors.mjs.
+        console.log(`${W.fail}FAIL${W.off}  ${entry.id.padEnd(24)} artefak wajib tidak ada — angka dokumen tidak bisa dibuktikan`);
+        failures++;
         continue;
       }
     } // else: external-snapshot → live = null, hanya WARN

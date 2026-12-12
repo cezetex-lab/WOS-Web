@@ -81,15 +81,6 @@ jobs:
           DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: npm run verify:artifacts
 
-      - name: Verify numeric claims (Fase-3 Level B)
-        # Registry 19 entry (db-live/query + repo-file extractor + external-snapshot/WARN)
-        # + meta-guard verify:numeric. Snapshot marker [snapshot:<hash>] melindungi
-        # kutipan historis (4 skip: INVENTORY:16 + 46 + DESIGN:225 x2 entry). Exit 0/1/2.
-        # Mode DB penuh (DATABASE_URL) sama seperti verify:artifacts.
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: npm run verify:numeric
-
       - name: Verify ACL dependencies (P1-POST-HARDENING)
         # Guard P1-POST-HARDENING-AUDIT (Tahap 1): fungsi yang dirujuk policy RLS,
         # `src/` (RPC), atau `supabase/functions/` WAJIB punya EXECUTE untuk role
@@ -145,6 +136,17 @@ jobs:
         # Di CI aman — step "Unit test" menulis JSON SEGAR sebelum ini.
         # Di lokal: JSON basi → MERAH. Kelas bug sama bundle AJ (hijau palsu cache).
         run: npm run verify:test-freshness
+
+      - name: Verify numeric claims (Fase-3 Level B)
+        # Pindah ke SETELAH `Unit test` (2026-12-12): klaim `unit-total` membaca
+        # `.vitest/test-result.json`, dan artefak itu baru ada setelah unit test jalan.
+        # Sebelumnya guard ini jalan lebih dulu, sehingga klaim unit-total selalu
+        # di-skip. Sekarang artefak yang hilang = MERAH, jadi urutannya wajib benar.
+        # Registry 19 entry (db-live/query + repo-file extractor + external-snapshot/WARN).
+        # Snapshot marker [snapshot:<hash>] melindungi kutipan historis. Exit 0/1/2.
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npm run verify:numeric
 
       - name: Build
         run: npm run build
