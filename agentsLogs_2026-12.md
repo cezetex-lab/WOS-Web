@@ -505,3 +505,35 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 
 ### Dampak lintas-page: worker → admin → dashboard → owner
 - Tidak ada perubahan frontend. UI Integrations tetap memakai `admin_get_webhooks`/`admin_create_webhook`/`admin_get_webhook_logs`, jadi tidak ada halaman yang kehilangan data. Vendor tidak punya UI, jadi tidak ada layar terdampak. Worker/dashboard/owner tidak memakai fungsi ini.
+## 2026-12-12 — CI run 3b95434: bukti gagal step "Unit test"
+
+Sumber: GitHub API, run `48918460872`, job `150451341159` ("types / lint / test / build"), step 11 FAIL. Log zip run-level diunduh dengan token dari git credential helper (HTTP 200, 57611 byte). Job-level log balas HTTP 404, run-level log memberi HTTP 302 lalu 200.
+
+Ringkasan mentah dari log:
+
+```text
+Test Files  5 failed | 45 passed (50)
+     Tests  8 failed | 294 passed | 4 todo (306)
+   Duration  33.99s
+```
+
+8 test gagal:
+
+1. `tests/unit/db-no-rls-intentional-guard.test.ts` > hanya role_codes yang tanpa RLS
+   `tabel tanpa RLS di luar allowlist: hr_certifications: expected [ 'hr_certifications' ] to deeply equal []`
+2. `tests/unit/db-password-reset-channel.test.ts` > settings FORCE RLS tanpa policy SELECT
+   `muncul policy SELECT di settings ...: expected 1 to be +0`
+3. `tests/unit/db-wildcard-like-guard.test.ts` > prosrc bersih dari LIKE ..._% unescaped
+   `ditemukan 7 LIKE literal dengan underscore tidak di-escape` (get_anomaly_sentinel, admin_set_employee_role, admin_get_estate_blocks, admin_get_facility_requests, admin_get_surveys, get_auto_healing_actions, get_industry_admin_stats; lit `admin_%`)
+4. `tests/unit/doc-claims-vs-live.test.ts` > setiap klaim cocok dengan hasil query
+   `ARCHITECTURE.md §7.1 diagram — tables: dokumen=208 tapi live=202`
+   `ARCHITECTURE.md §7.1 diagram — functions: dokumen=656 tapi live=581`
+   `FuturePlans.md §1.3 Total Tables: dokumen=209 tapi live=203`
+   `FuturePlans.md §1.3 Total Functions: dokumen=656 tapi live=581`
+5-8. `tests/unit/mcp-readonly-gate.test.ts` Test E, G, H, H2
+   `baris P2-F14-AO hilang dari tabel Work Queue §5.8 AGENTS.md: expected '' not to be ''`
+   `baris harus memuat frasa read_only=true: expected '' to match /read_only=true/iu`
+   `baris harus CLOSED: expected '' to match /✅|CLOSED/iu`
+
+Bukti lokal: `.agents/logs/ci-3b95434-unit-test.log` (314 baris, log mentah step 11).
+Tidak ada kode yang diubah untuk pemeriksaan ini.
