@@ -78,7 +78,7 @@ Kalau proyek butuh itu, itu keputusan berbayar dan di luar cakupan repo ini.
 6. Cutover: arahkan env aplikasi, redeploy Vercel.
 
 Langkah 2 memakai **baseline** (bukan `supabase/migrations/`) karena baseline
-adalah potret DB live: 202 tabel, 527 fungsi, 281 policy, 28 trigger, 5 cron job. Diverifikasi ulang 2026-12-12 (probe read-only ke DB live); angka ini ikut berubah setiap batch DROP P3-F14-BZ.
+adalah potret DB live: 202 tabel, 491 fungsi, 281 policy, 28 trigger, 5 cron job. Diverifikasi ulang 2026-12-12 (probe read-only ke DB live); angka ini ikut berubah setiap batch DROP P3-F14-BZ.
 Rantai migrasi adalah histori + gerbang regresi,
 bukan jalur instalasi — lihat `supabase/baseline/README.md`.
 

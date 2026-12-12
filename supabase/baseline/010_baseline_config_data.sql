@@ -2228,6 +2228,21 @@ BEGIN
     VALUES ('368', '368_drop_dead_dashboard_analytics_readers.sql', 'a98c8d8747638aaf730c6efca7f9fab7d8447976f8f2653b5bbb4f9f915a7389', 'baseline install (schema dari DB live)');
     v_n := v_n + 1;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '369_drop_admin_get_kpi_by_division.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('369', '369_drop_admin_get_kpi_by_division.sql', '24a45e0b69afdea6f0af6fb9e95de97630c0e989b9366686c326072845f3ce0d', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '370_drop_dead_hr_flow_writers.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('370', '370_drop_dead_hr_flow_writers.sql', '2e58afaeae52ee17f1afe2f3ca77cd950c11a8e2d6d573ac4868c557810a6057', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '371_drop_dead_admin_write_upload.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('371', '371_drop_dead_admin_write_upload.sql', '5592e6e0c536b85ff7aa89eddbe69443c1508577a73b7f264f80341410722680', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
   RAISE NOTICE 'schema_migrations: % baris baru dicap', v_n;
 END $$;
 

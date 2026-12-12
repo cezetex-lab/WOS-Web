@@ -52,7 +52,7 @@ const workerScopedExtras = [
   'get_worker_kpi','get_worker_learning','get_worker_leave','get_worker_medical',
   'get_worker_narrative','get_worker_overtime','get_worker_payroll',
   'get_worker_payroll_secure','get_worker_profile','get_worker_referrals',
-  'get_worker_requests','get_worker_status','get_worker_tasks','submit_voice',
+  'get_worker_requests','get_worker_status','get_worker_tasks',
 ];
 for (const r of workerScopedExtras) if (!sorted.includes(r)) sorted.push(r);
 sorted.sort();

@@ -21,7 +21,7 @@
 Rantai migrasi **sudah** diperbaiki sampai replay bersih 157/157, jadi ia bukan lagi rusak.
 Tapi ia tetap bukan jalur terbaik untuk instalasi: ia membawa data demo, 77 nomor versi kosong,
 dan tidak memuat objek yang selama ini hanya hidup di DB live. Baseline adalah potret apa adanya
-dari DB live, termasuk 202 tabel, 527 fungsi, 281 policy, 28 trigger, 5 cron job. Diverifikasi ulang 2026-12-12.
+dari DB live, termasuk 202 tabel, 491 fungsi, 281 policy, 28 trigger, 5 cron job. Diverifikasi ulang 2026-12-12.
 
 ## 2. Prasyarat
 

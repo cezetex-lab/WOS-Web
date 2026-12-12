@@ -7,7 +7,6 @@ import { hasDb, withDb } from '../helpers/db';
 
 const RPCS = [
   'admin_get_badges',
-  'admin_get_kpi_by_division',
   'admin_get_kpi_overview',
   'admin_get_kpi_trend',
   'admin_get_low_performers',

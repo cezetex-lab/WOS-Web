@@ -56,7 +56,7 @@ untuk master data, `get_onboarding_tasks` untuk alur onboarding).
 Cek per batch: cocokkan dengan reader live dashboard (`get_dashboard_*` versi baru, `get_analytics_*`).
 `get_preview_data` dipakai hanya oleh UI pratinjau; pastikan pratinjau sudah pakai jalur lain.
 
-## Batch 12 — penulis alur HR (18)
+## Batch 12 — penulis alur HR (18) — ✅ SELESAI 2026-12-12 (migrasi 370, checksum `2e58afae…`; 18 fungsi DROP, semua `auth_exec=false`, functions 527 → 508)
 
 `create_exit_interview`, `create_overtime_request`, `create_reimbursement`, `create_shift_swap`,
 `create_travel_request`, `submit_exit_interview`, `submit_referral`, `submit_reimbursement`,
@@ -75,7 +75,7 @@ Cek per alur (penulis pengganti harus ada sebelum DROP):
 | Penilaian | `add_perf_note` | `admin_*` penilaian; cek dulu |
 | Sinkron offline | `offline_sync_push` | cek pemakaian service worker |
 
-## Batch 13 — admin tulis + unggah dokumen (17)
+## Batch 13 — admin tulis + unggah dokumen (17) — ✅ SELESAI 2026-12-12 (migrasi 371, checksum `5592e6e0…`; 17 fungsi DROP, semua `auth_exec=false`, functions 508 → 491)
 
 `admin_broadcast_announcement`, `admin_bulk_approve`, `admin_bulk_approve_pending`,
 `admin_bulk_reject_pending`, `admin_candidate_pipeline`, `admin_manage_vacancies`, `admin_get_pending`,

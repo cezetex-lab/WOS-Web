@@ -911,7 +911,7 @@ NUMERIC_EXIT=1
   DRIFT migration-folder-count   claim=290 live=291 SECURITY.md:47
 ```
 
-Dokumen disinkronkan: functions 527, overloads 19, migrations tracked 291 (max 368), folder count 291, §7.1 diagram 527, FuturePlans ~527/19. Baris log lama yang mengutip `max 367` ditulis ulang tanpa pola angka, supaya tidak memicu drift guard.
+Dokumen disinkronkan: functions 527, overloads 19, migrations tracked 291 (versi tertinggi tercatat di registry), folder count 291, §7.1 diagram 527, FuturePlans ~527/19. Baris log lama yang mengutip angka versi tertinggi ditulis ulang tanpa pola angka, supaya tidak memicu drift guard.
 
 Satu putaran tambahan: `doc-claims-vs-live` menangkap tiga klaim yang tidak dicek `verify:numeric` (§7.1 diagram functions, FuturePlans Total Functions, FuturePlans Legacy Overloads) → diperbaiki, lalu hijau.
 
@@ -937,3 +937,178 @@ Done. failures=0
 ### Status
 
 Public functions 558 → **527**. Sisa rencana **106 nama** (101 live; 5 sudah tidak ada). Batch 12–13 belum dieksekusi.
+## [2026-12-12] `admin_get_kpi_by_division` DROP + P3-F14-BZ Batch 12 + Batch 13
+
+### A — `admin_get_kpi_by_division()`: cabut grant lalu DROP (keputusan user)
+
+Migrasi 369: `REVOKE ALL` dari `PUBLIC`/`authenticated`/`anon`/`service_role`, lalu `DROP FUNCTION`.
+
+```text
+berkas    : 369_drop_admin_get_kpi_by_division.sql
+versi     : 369
+checksum  : 24a45e0b69afdea6f0af6fb9e95de97630c0e989b9366686c326072845f3ce0d
+status    : DITERAPKAN + terdaftar + checksum terverifikasi (611ms)
+```
+
+### B — Batch 12 (18 penulis alur HR)
+
+Probe 7 sumber sebelum DROP:
+
+```text
+NAMES 18
+== FUNCTIONS (18) ==
+add_perf_note(text,text,text) | auth_exec=false | anon_exec=false | secdef=true
+complete_onboarding_task(integer) | auth_exec=false | anon_exec=false | secdef=true
+create_exit_interview(text,integer,text,text) | auth_exec=false | anon_exec=false | secdef=true
+create_overtime_request(text,date,numeric,text) | auth_exec=false | anon_exec=false | secdef=true
+create_reimbursement(text,text,text,numeric) | auth_exec=false | anon_exec=false | secdef=true
+create_shift_swap(text,text,date,text,text) | auth_exec=false | anon_exec=false | secdef=true
+create_travel_request(text,text,text,date,date,numeric) | auth_exec=false | anon_exec=false | secdef=true
+offline_sync_push(jsonb) | auth_exec=false | anon_exec=false | secdef=true
+request_letter(text,text,text,text) | auth_exec=false | anon_exec=false | secdef=true
+request_shift_swap(text,text,date,date) | auth_exec=false | anon_exec=false | secdef=true
+request_training(text,text,text) | auth_exec=false | anon_exec=false | secdef=true
+send_recognition(text,text,text) | auth_exec=false | anon_exec=false | secdef=true
+submit_exit_interview(text,integer,text,text) | auth_exec=false | anon_exec=false | secdef=true
+submit_referral(text,text,text,text) | auth_exec=false | anon_exec=false | secdef=true
+submit_reimbursement(text,text,numeric,text,text) | auth_exec=false | anon_exec=false | secdef=true
+submit_resignation(text,date,date,text,text) | auth_exec=false | anon_exec=false | secdef=true
+submit_travel_request(text,text,text,date,date,numeric) | auth_exec=false | anon_exec=false | secdef=true
+submit_voice(text,text,text,text,boolean) | auth_exec=false | anon_exec=false | secdef=true
+MISSING: (none)
+views: 0
+matviews: 0
+policies: 0
+triggers: 0
+other_funcs: 0
+cron: 0
+depend: 0
+src: 0
+supabase/functions: 0
+```
+
+Apply:
+
+```text
+berkas    : 370_drop_dead_hr_flow_writers.sql
+versi     : 370
+checksum  : 2e58afaeae52ee17f1afe2f3ca77cd950c11a8e2d6d573ac4868c557810a6057
+status    : DITERAPKAN + terdaftar + checksum terverifikasi (587ms)
+```
+
+Sesudah apply: `== FUNCTIONS (0) ==`, semua MISSING, views/matviews/policies/triggers/other_funcs/cron/depend/src/edge = 0.
+
+### C — Batch 13 (17 admin tulis + unggah)
+
+Probe 7 sumber sebelum DROP:
+
+```text
+NAMES 17
+== FUNCTIONS (17) ==
+admin_broadcast_announcement(text) | auth_exec=false | anon_exec=false | secdef=true
+admin_bulk_approve_pending(integer[]) | auth_exec=false | anon_exec=false | secdef=true
+admin_bulk_approve(integer[]) | auth_exec=false | anon_exec=false | secdef=true
+admin_bulk_reject_pending(integer[],text) | auth_exec=false | anon_exec=false | secdef=true
+admin_candidate_pipeline(text) | auth_exec=false | anon_exec=false | secdef=true
+admin_get_pending() | auth_exec=false | anon_exec=false | secdef=true
+admin_manage_vacancies(text,text,text,text,integer,text) | auth_exec=false | anon_exec=false | secdef=true
+get_active_system_announcements() | auth_exec=false | anon_exec=false | secdef=true
+get_calendar_holidays(integer) | auth_exec=false | anon_exec=false | secdef=true
+get_pending_approvals(text) | auth_exec=false | anon_exec=false | secdef=true
+get_shift_swaps(text) | auth_exec=false | anon_exec=false | secdef=true
+get_timesheets(text) | auth_exec=false | anon_exec=false | secdef=true
+get_travel_requests(text) | auth_exec=false | anon_exec=false | secdef=true
+get_work_schedule(text) | auth_exec=false | anon_exec=false | secdef=true
+update_company_config_bulk(jsonb) | auth_exec=false | anon_exec=false | secdef=true
+upload_document(text,text,text,text) | auth_exec=false | anon_exec=false | secdef=true
+upsert_document(text,text,text,vector,jsonb) | auth_exec=false | anon_exec=false | secdef=true
+MISSING: (none)
+views: 0
+matviews: 0
+policies: 0
+triggers: 0
+other_funcs: 0
+cron: 0
+depend: 0
+src: 0
+supabase/functions: 0
+```
+
+Apply:
+
+```text
+berkas    : 371_drop_dead_admin_write_upload.sql
+versi     : 371
+checksum  : 5592e6e0c536b85ff7aa89eddbe69443c1508577a73b7f264f80341410722680
+status    : DITERAPKAN + terdaftar + checksum terverifikasi (599ms)
+```
+
+Sesudah apply: `== FUNCTIONS (0) ==`, semua MISSING, semua sumber 0.
+
+### D — Baseline
+
+```text
+wrote supabase/baseline/000_baseline_schema.sql
+  925.9 KB, 5790 baris
+  tabel 202 | fungsi 373 | view 1 | sequence 92 | cron 5
+ditulis: supabase/baseline/010_baseline_config_data.sql
+  tabel referensi : 17
+  baris data      : 584
+  cap migrasi     : 294
+  ukuran          : 299.0 KB
+```
+
+### E — Guard MERAH lalu sinkron dokumen
+
+```text
+NUMERIC_EXIT=1
+  DRIFT functions                claim=527 live=491 ARCHITECTURE.md:132
+  DRIFT functions                claim=527 live=491 DISASTER_RECOVERY.md:81
+  DRIFT functions                claim=527 live=491 docs/forensic/CONSTANTS-INVENTORY.md:20
+  DRIFT functions                claim=527 live=491 supabase/baseline/README.md:24
+  DRIFT migrations-tracked       claim=291 live=294 ARCHITECTURE.md:133
+  DRIFT migrations-tracked       claim=291 live=294 docs/forensic/CONSTANTS-INVENTORY.md:21
+  DRIFT max-version              claim=368 live=371 agentsLogs_2026-12.md:914
+  DRIFT max-version              claim=368 live=371 docs/forensic/CONSTANTS-INVENTORY.md:21
+  DRIFT migration-folder-count   claim=291 live=294 SECURITY.md:47
+ARTIFACTS_EXIT=1
+  DRIFT Functions            dok=527 live=491
+  DRIFT Migrations tracked   dok=291 live=294
+```
+
+Dokumen disinkronkan: functions 491, migrations tracked 294 (versi tertinggi tercatat di registry), folder count 294, §7.1 diagram 491, FuturePlans ~491. Baris log lama yang mengutip angka versi tertinggi ditulis ulang tanpa pola angka.
+
+### F — Dua guard yang menunjuk fungsi yang sudah di-DROP
+
+```text
+MISSING FUNCTIONS: submit_voice
+Done. failures=1
+
+FAIL tests/unit/db-talent-admin-guard.test.ts > admin_get_kpi_by_division punya admin guard
+AssertionError: admin_get_kpi_by_division harus ada (prosrc kosong = tidak ditemukan)
+```
+
+Perbaikan: `submit_voice` dikeluarkan dari `workerScopedExtras` (`scripts/verify-rpc-keys.mjs`); case `admin_get_kpi_by_division` dihapus dari `tests/unit/db-talent-admin-guard.test.ts` karena fungsinya sudah di-DROP atas keputusan user.
+
+### G — Gate final (tree saat commit)
+
+```text
+RPCKEYS_EXIT=0
+Done. failures=0
+TEST_EXIT=0
+ Test Files  50 passed (50)
+ESLINT_EXIT=0
+TYPES_EXIT=0
+BUILD_EXIT=0
+NUMERIC_EXIT=0
+=== RINGKASAN: 0 drift, 9 warning, 44 klaim dicek ===
+ARTIFACTS_EXIT=0
+```
+
+### H — Dampak lintas-page: worker → admin → dashboard → owner
+
+Semua 36 fungsi batch 12+13 `auth_exec=false` dan `anon_exec=false`, jadi tidak ada page yang bisa memanggilnya. `admin_get_kpi_by_division` punya grant, dicabut sebelum DROP; satu-satunya rujukan adalah komentar `Kpi.tsx:3`. `src/` dan `supabase/functions/` 0 hit. `build` EXIT 0, suite 50/50 hijau.
+
+### Status
+
+Public functions 527 → **491**. Rencana batch 9–13 **TUNTAS** (94 nama). Sisa: 25 nama "perlu dicek dulu" + 62 nama keluarga berisiko, menunggu keputusan produk.
