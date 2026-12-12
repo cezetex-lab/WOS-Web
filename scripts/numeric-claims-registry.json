@@ -391,36 +391,6 @@
       }
     },
     {
-      "id": "rollback-scripts",
-      "label": "Rollback scripts (.sql)",
-      "allowZeroMatches": true,
-      "allowZeroMatchesReason": "2026-12-12: klaim \"Rollback scripts\" sudah tidak ada di SECURITY.md (barisnya kini tabel kontrol lain); sisa kemunculan hanya catatan historis di docs/forensic/*-INVENTORY.md. Entry ini kandidat dihapus saat konfirmasi user.",
-      "modes": [
-        "eq"
-      ],
-      "claimPatterns": [
-        {
-          "regex": "\\| Rollback scripts \\| (\\d+) \\|",
-          "group": 1
-        }
-      ],
-      "source": {
-        "type": "fs-walk",
-        "extractorName": "rollback-scripts"
-      },
-      "scope": {
-        "scanAllTracked": true
-      },
-      "category": "live-unguarded",
-      "existingGuard": [],
-      "verifyAfter": "git-add",
-      "runIf": {
-        "needDb": false,
-        "needGit": false,
-        "needFilesystem": true
-      }
-    },
-    {
       "id": "migration-folder-count",
       "label": "Jumlah file migrasi di folder",
       "modes": [

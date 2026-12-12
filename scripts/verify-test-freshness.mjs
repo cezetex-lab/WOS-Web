@@ -20,13 +20,19 @@
  *   3. Cari mtime terbaru dari semua test file.
  *   4. Bandingkan: json_mtime < test_mtime - TOLERANCE → MERAH (exit 1).
  *      json_mtime >= test_mtime - TOLERANCE → lanjut langkah 5.
- *   5. KELENGKAPAN (blind spot 2026-10-11): mtime segar TIDAK menjamin isi JSON
+ *   5. SUMBER IKUT (2026-12-12): mtime berkas .ts/.tsx di `src/` juga dibandingkan.
+ *      JSON yang lebih tua dari perubahan src/ berarti hasil suite tidak mewakili
+ *      kode yang sekarang → MERAH. Tanpa ini, mengubah src tanpa menyentuh test
+ *      tetap hijau (terbukti: `touch src/main.tsx` dulu lolos).
+ *   6. HASIL RUN (2026-12-12): `success=false` di JSON → MERAH. JSON dari run
+ *      merah tidak boleh dipakai guard lain sebagai sumber angka.
+ *   7. KELENGKAPAN (blind spot 2026-10-11): mtime segar TIDAK menjamin isi JSON
  *      lengkap. Run parsial (mis. 1 berkas / 6 test) yang mtime-nya lebih baru
  *      dari test file tetap HIJAU di langkah 4 — padahal guard lain
  *      (verify:test-count, doc-claims-vs-live) membaca JSON itu sebagai sumber
  *      angka dan jadi hijau palsu. Jadi: jumlah berkas di JSON (`testResults`)
  *      WAJIB sama dengan jumlah berkas test yang diperiksa. Beda → MERAH (exit 1).
- *   6. Toleransi default 5 detik untuk hindari false-positive flake I/O.
+ *   8. Toleransi default 5 detik untuk hindari false-positive flake I/O.
  *
  * JEBAKAN VITEST (jangan dipakai): field `numTotalTestSuites` BUKAN jumlah berkas
  *   — di vitest ia menghitung describe-block (terbukti 2026-10-11: 91 untuk 30
@@ -38,8 +44,10 @@
  * PEMAKAIAN
  *   npm run verify:test-freshness
  *   node scripts/verify-test-freshness.mjs [--json <path>] [--tolerance <seconds>] [--offline]
+ *   node scripts/verify-test-freshness.mjs --files=<a,b> --src-files=<c,d>   # fixture/test
  *
- * Exit 0 = segar + lengkap (atau offline), 1 = JSON tidak ada / basi / tidak lengkap, 2 = error.
+ * Exit 0 = segar + lengkap (atau offline), 1 = JSON tidak ada / basi (test atau src) /
+ * run merah / tidak lengkap, 2 = error.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -64,6 +72,7 @@ const TOLERANCE_MS = Number(arg('tolerance', '5')) * 1000; // default 5 detik
 
 const JSON_PATH = arg('json', '.vitest/test-result.json');
 const FILES_ARG = arg('files', '');
+const SRC_ARG = arg('src-files', '');
 
 /** Daftar berkas test ter-track dari git (tanpa shell → identik lintas platform). */
 function listTrackedTestFiles() {
@@ -91,6 +100,33 @@ function readJsonTestFileCount(jsonPath) {
     return parsed.testResults.length;
   } catch {
     // JSON rusak / hilang di tengah jalan → diperlakukan sebagai "tidak lengkap".
+    return null;
+  }
+}
+
+/** Daftar berkas sumber ter-track (src/) — perubahan di sini juga membuat JSON basi. */
+function listTrackedSrcFiles() {
+  try {
+    const out = execFileSync('git', ['ls-files', 'src/'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    return out
+      .split('\n')
+      .filter(Boolean)
+      .filter((f) => /\.(ts|tsx)$/.test(f));
+  } catch (e) {
+    console.error(`${W.fail}FATAL${W.off} git ls-files src/ gagal: ${e.message}`);
+    process.exit(2);
+  }
+}
+
+/** Ringkasan JSON: jumlah berkas + hasil run. null = tidak terbaca. */
+function readJsonSummary(jsonPath) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+    return {
+      fileCount: Array.isArray(parsed.testResults) ? parsed.testResults.length : null,
+      success: parsed.success,
+    };
+  } catch {
     return null;
   }
 }
@@ -145,6 +181,18 @@ function main() {
     process.exit(0);
   }
 
+  // 2b. Hasil run: JSON dari run MERAH tidak boleh dipakai guard lain.
+  const jsonSummary = readJsonSummary(JSON_PATH);
+  if (jsonSummary && jsonSummary.success === false) {
+    console.log(`  ${W.fail}FAIL${W.off}  ${JSON_PATH} berasal dari run yang GAGAL (success=false).`);
+    console.log(
+      `\n  ${W.dim}Perbaiki:${W.off} jalankan suite sampai hijau, lalu tulis ulang JSON`
+    );
+    console.log(`\n=== RINGKASAN: 0 stale, 1 failure (run merah) ===\n`);
+    console.error(`${W.fail}verify:test-freshness GAGAL${W.off} — JSON dari run merah (success=false).`);
+    process.exit(1);
+  }
+
   // 3. Cari test file terbaru
   let testFiles;
   if (FILES_ARG) {
@@ -183,8 +231,36 @@ function main() {
     process.exit(1);
   }
 
-  // JSON segar atau sama (dalam toleransi) → lanjut cek KELENGKAPAN
+  // JSON segar atau sama (dalam toleransi) → lanjut cek SUMBER
   console.log(`  ${W.pass}OK${W.off}    ${'test-result.json'.padEnd(18)} JSON segar (selisih ${diffMs >= 0 ? '+' : ''}${(diffMs / 1000).toFixed(1)}s)`);
+
+  // 4b. Sumber (src/) juga menentukan kesegaran.
+  let srcFiles;
+  if (SRC_ARG) {
+    srcFiles = SRC_ARG.split(',').map((f) => f.trim()).filter(Boolean);
+    console.log(`  Mode src: src-files dari --src-files (${srcFiles.length} berkas)`);
+  } else {
+    srcFiles = listTrackedSrcFiles();
+  }
+  const newestSrcMtime = getNewestMtime(srcFiles);
+  const srcDiffMs = newestSrcMtime - jsonMtime;
+  console.log(`  Src files:      ${srcFiles.length} berkas`);
+  console.log(`  Newest src:     ${newestSrcMtime > 0 ? new Date(newestSrcMtime).toISOString() : 'N/A'} (${newestSrcMtime} ms)`);
+  console.log(`  Selisih src:    ${srcDiffMs >= 0 ? '+' : ''}${srcDiffMs} ms (src - JSON)`);
+
+  if (srcDiffMs > TOLERANCE_MS) {
+    const diffSec = (srcDiffMs / 1000).toFixed(1);
+    console.log(
+      `\n  ${W.fail}STALE${W.off} ${'test-result.json'.padEnd(18)} JSON basi ${diffSec}s dari perubahan src/ terbaru`
+    );
+    console.log(
+      `\n  ${W.dim}Perbaiki:${W.off} jalankan npx vitest run --reporter=json --outputFile=.vitest/test-result.json`
+    );
+    console.log(`\n=== RINGKASAN: 1 stale (src), 0 warning ===\n`);
+    console.error(`${W.fail}verify:test-freshness GAGAL${W.off} — JSON lebih tua dari perubahan src/.`);
+    process.exit(1);
+  }
+  console.log(`  ${W.pass}OK${W.off}    ${'test-result.json'.padEnd(18)} segar terhadap src/ (selisih ${srcDiffMs >= 0 ? '+' : ''}${(srcDiffMs / 1000).toFixed(1)}s)`);
 
   // 5. Kelengkapan: mtime segar tidak berarti isi JSON lengkap.
   const jsonFileCount = readJsonTestFileCount(JSON_PATH);

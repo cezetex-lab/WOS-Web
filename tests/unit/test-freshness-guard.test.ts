@@ -163,6 +163,49 @@ describe('test-freshness-guard — unit', () => {
     });
   });
 
+  it('(f) JSON dari run MERAH (success=false) → MERAH (exit 1) — 2026-12-12', () => {
+    withTmp((dir) => {
+      const jsonPath = path.join(dir, 'test-result.json');
+      const testPath = writeFakeTestFile(dir, 'tests/unit/f.test.ts');
+      fs.writeFileSync(
+        jsonPath,
+        JSON.stringify({
+          numTotalTests: 1,
+          numPassedTests: 1,
+          numFailedTests: 0,
+          success: false,
+          testResults: [{ name: 'f.test.ts' }],
+        }),
+        'utf8',
+      );
+      const now = Date.now();
+      fs.utimesSync(jsonPath, now / 1000, now / 1000);
+
+      // JSON segar + lengkap, tetapi hasil run merah → tetap MERAH.
+      expect(runGuard(jsonPath, [testPath])).toBe(1);
+    });
+  });
+
+  it('(g) src berubah setelah JSON ditulis → MERAH (exit 1) — 2026-12-12', () => {
+    withTmp((dir) => {
+      const jsonPath = path.join(dir, 'test-result.json');
+      const testPath = writeFakeTestFile(dir, 'tests/unit/g.test.ts');
+      fs.writeFileSync(jsonPath, jsonFixture(1), 'utf8');
+      const jsonMtime = Date.now() - 10000; // JSON 10 detik lalu
+      fs.utimesSync(jsonPath, jsonMtime / 1000, jsonMtime / 1000);
+
+      const srcPath = writeFakeTestFile(dir, 'src/lib/g.ts');
+      const nowSec = Date.now() / 1000; // src jelas lebih baru dari JSON
+      fs.utimesSync(srcPath, nowSec, nowSec);
+
+      expect(runGuard(jsonPath, [testPath], [`--src-files=${srcPath}`])).toBe(1);
+      // dan src yang LEBIH TUA dari JSON tetap hijau
+      const past = (Date.now() - 20000) / 1000;
+      fs.utimesSync(srcPath, past, past);
+      expect(runGuard(jsonPath, [testPath], [`--src-files=${srcPath}`])).toBe(0);
+    });
+  });
+
   it('(e) JSON segar tapi PARSIAL (1 berkas dari 3) → MERAH (exit 1) — blind spot 2026-10-11', () => {
     withTmp((dir) => {
       const jsonPath = path.join(dir, 'test-result.json');
@@ -210,6 +253,10 @@ describe('test-freshness-guard — source guard', () => {
     // Artefak hilang = MERAH (sama seperti verify:test-count), bukan WARN + exit 0.
     expect(code).toMatch(/JSON suite tidak ada/);
     expect(code).not.toMatch(/tidak bisa divalidasi/);
+
+    // 2026-12-12: src/ dan hasil run ikut menentukan kesegaran.
+    expect(code).toMatch(/listTrackedSrcFiles/);
+    expect(code).toMatch(/success === false/);
 
     // JEBAKAN vitest: `numTotalTestSuites` = jumlah describe-block (91 untuk 30 berkas),
     // bukan jumlah berkas → DILARANG dipakai sebagai proksi kelengkapan.

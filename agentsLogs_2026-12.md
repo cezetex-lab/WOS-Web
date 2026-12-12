@@ -2081,3 +2081,59 @@ DEPLOYMENT_HTTP=302
 CI commit yang sama: `run 266 | id=48951041048 | CI | completed | success`.
 
 Isi commit: `verify:acl-dependencies` (K4 badan-fungsi + K1 batas bawah), `verify:numeric-claims` (N1 tanpa DB = exit 2, N3 pola mati = FAIL), `verify:artifacts` (A1 baseline tertinggal = DRIFT). Dampak lintas-page: worker → admin → dashboard → owner — tidak terdampak (skrip guard, registry, test, dokumen).
+## 2026-12-12 — Registry: entry mati `rollback-scripts` dihapus; `verify:test-freshness` kini peka `src/` dan `success=false`
+
+**(1) Registry.** Entry `rollback-scripts` dihapus dari `scripts/numeric-claims-registry.json` (keputusan user). Klaim "Rollback scripts" sudah tidak ada di dokumen; entry hanya menghasilkan 0 match dan sudah ditandai `allowZeroMatches` sebelumnya. Sesudah dihapus: `verify:numeric` → `0 drift, 9 warning, 44 klaim dicek` (tidak ada entry yang berhenti memeriksa).
+
+**(2) `verify:test-freshness`** (`scripts/verify-test-freshness.mjs`) — dua lubang ditutup:
+- `F1` mtime berkas `.ts/.tsx` di `src/` (via `git ls-files src/`) kini ikut dibandingkan. JSON yang lebih tua dari perubahan src/ → MERAH. Flag `--src-files=<csv>` ada untuk fixture/test.
+- `F2` `success=false` di JSON → MERAH (hasil run merah tidak boleh dipakai guard lain sebagai sumber angka).
+Header komentar + exit code diperbarui. Test `tests/unit/test-freshness-guard.test.ts`: +2 kasus ((f) `success=false`, (g) src lebih baru → 1, src lebih tua → 0) dan source guard menegakkan `listTrackedSrcFiles` + `success === false`.
+
+**RED A — src berubah** (`touch src/main.tsx`, JSON segar terhadap test):
+```
+  Src files:      158 berkas
+  Newest src:     2026-12-12T08:23:53.248Z (1797063833248.9646 ms)
+  Selisih src:    +8533.240966796875 ms (src - JSON)
+
+  STALE test-result.json   JSON basi 8.5s dari perubahan src/ terbaru
+
+=== RINGKASAN: 1 stale (src), 0 warning ===
+
+verify:test-freshness GAGAL — JSON lebih tua dari perubahan src/.
+RED_SRC_EXIT=1
+```
+
+**RED B — `success=false`** (salinan JSON dengan flag dibalik):
+```
+  FAIL  .agents/tmp/success-false.json berasal dari run yang GAGAL (success=false).
+
+=== RINGKASAN: 0 stale, 1 failure (run merah) ===
+
+verify:test-freshness GAGAL — JSON dari run merah (success=false).
+RED_SUCCESS_EXIT=1
+```
+
+**GREEN** (suite penuh ditulis ulang):
+```
+  OK    test-result.json   segar terhadap src/ (selisih -91.2s)
+=== RINGKASAN: 0 stale, 0 warning ===
+GREEN_EXIT=0
+```
+Suite: `VITEST_EXIT=0`.
+
+**Gerbang mentah (semua exit 0)**:
+```
+verify:numeric     RINGKASAN: 0 drift, 9 warning, 44 klaim dicek
+verify:artifacts   RINGKASAN: 0 drift, 0 warning
+verify:acl-dependencies RINGKASAN: 0 pelanggaran
+verify:test-count  RINGKASAN: 0 drift, 0 warning
+verify:test-freshness RINGKASAN: 0 stale, 0 warning
+eslint (file test) 0 · check:types 0 · build 0
+Suite: 305 passed | 4 todo (309)
+```
+Angka test di dokumen disinkronkan 307 → **309** (`ARCHITECTURE.md`, `SECURITY.md`, `CONSTANTS-INVENTORY.md`).
+
+Catatan insiden kecil: komentar header sempat memuat pola glob `src/**/*.ts` yang menutup blok komentar (`*/`) sehingga guard gagal parse; diperbaiki sebelum commit dan diverifikasi dengan `node --check`.
+
+Dampak lintas-page: worker → admin → dashboard → owner — tidak terdampak (skrip guard, registry, test, dokumen).
