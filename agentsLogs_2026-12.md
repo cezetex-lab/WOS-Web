@@ -1933,3 +1933,36 @@ DEPLOYMENT_HTTP=302
 ```
 
 Commit yang ikut ter-deploy: `a9e47b5` (migrasi 373 + baseline + sinkron angka) dan `6623346` (guard freshness MERAH saat JSON hilang). Dampak lintas-page: worker → admin → dashboard → owner — tidak terdampak (tidak ada perubahan route, RPC, session, atau UI; hanya skrip guard, test, dan dokumen).
+## 2026-12-12 — Audit CI commit `a9e47b5` (migrasi 373): run 262 MERAH di Unit test
+
+Sumber: GitHub API (`/commits/{sha}/check-runs`, `/actions/runs`, `/actions/runs/{id}/jobs`, `/actions/jobs/{id}/logs`) dengan token dari credential helper git. Skrip: `.agents/scripts/fetch-ci-status.sh`, `.agents/scripts/fetch-ci-jobs.sh`, `.agents/scripts/fetch-ci-log.sh`.
+
+Run: `run 262 | id=48945691775 | CI | completed | failure | head_sha=a9e47b5b2c6785268d5a8900acf31fdeffa32ac0`.
+
+Step-level:
+```
+step 7  | Verify derived artifacts            | completed | success
+step 10 | Unit test                          | completed | failure
+step 11 | Verify test count                  | completed | skipped
+step 12 | Verify test freshness              | completed | skipped
+step 13 | Verify numeric claims (Fase-3 Level B) | completed | skipped
+step 14 | Build                              | completed | skipped
+```
+Jadi `verify:artifacts` (step 7, `npm run verify:artifacts`) HIJAU, sedangkan `verify:numeric` (step 13) TIDAK BERJALAN karena di-skip setelah Unit test merah.
+
+Penyebab (log job 150540857171, `tests/unit/doc-claims-vs-live.test.ts`):
+```
+ FAIL   node  tests/unit/doc-claims-vs-live.test.ts > angka dokumen vs DB live > setiap klaim cocok dengan hasil query
+AssertionError: Angka di dokumen sudah tidak cocok dengan kenyataan. Perbarui dokumennya:
+  ARCHITECTURE.md §7.1 diagram — functions: dokumen=486 tapi live=477 (harus =)
+  FuturePlans.md §1.3 Total Functions: dokumen=486 tapi live=477 (harus =)
+  FuturePlans.md §1.3 Legacy Overloads: dokumen=19 tapi live=18 (harus =)
+ Test Files  1 failed | 49 passed (50)
+     Tests  1 failed | 300 passed | 4 todo (305)
+```
+
+DoD: ketiga klaim dibetulkan di commit `6623346`, dan run berikutnya hijau — `run 263 | id=48947004233 | CI | completed | success`.
+
+Step-level run 263: `step 7 Verify derived artifacts success`, `step 10 Unit test success`, `step 11 Verify test count success`, `step 12 Verify test freshness success`, `step 13 Verify numeric claims success`, `step 14 Build success`.
+
+Dampak lintas-page: worker → admin → dashboard → owner — tidak terdampak (hanya dokumen dan guard).
