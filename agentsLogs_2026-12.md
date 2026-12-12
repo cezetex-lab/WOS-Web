@@ -1966,3 +1966,95 @@ DoD: ketiga klaim dibetulkan di commit `6623346`, dan run berikutnya hijau — `
 Step-level run 263: `step 7 Verify derived artifacts success`, `step 10 Unit test success`, `step 11 Verify test count success`, `step 12 Verify test freshness success`, `step 13 Verify numeric claims success`, `step 14 Build success`.
 
 Dampak lintas-page: worker → admin → dashboard → owner — tidak terdampak (hanya dokumen dan guard).
+## 2026-12-12 — 3 rekomendasi guard dikerjakan: ACL K4+K1, numeric N1+N3, artifacts A1
+
+Urutan kerja mengikuti audit hijau-palsu sebelumnya. Semua bukti MERAH diambil SEBELUM menyatakan hijau (§0.19).
+
+### 1. `verify:acl-dependencies` — K4 (badan fungsi → fungsi) + K1 (batas bawah deteksi)
+
+Tambah aturan: fungsi `SECURITY INVOKER` yang bisa dieksekusi role R dan memanggil fungsi lain di badannya mewajibkan fungsi yang dipanggil itu juga `EXECUTE` untuk R. `SECURITY DEFINER` dilewati (badan berjalan sebagai owner). Tambah `--catalog-json=<path>` supaya aturan bisa diuji tanpa menyentuh DB, dan batas bawah: berkas pemanggil ada tetapi 0 nama terdeteksi → exit 2.
+
+MERAH (fixture katalog dari dump live, satu pemanggil dijadikan invoker + grant callee dicabut):
+```
+RED fixture: caller=authz_in_scope (SECURITY INVOKER) -> callee=authz_current_nrp (auth_exec=false)
+  VIOLATION [body→authenticated] authz_in_scope — memanggil authz_current_nrp() tapi authz_current_nrp tidak EXECUTE untuk authenticated (pemanggil SECURITY INVOKER, authenticated boleh memanggilnya)
+=== RINGKASAN: 2 pelanggaran ===
+K4_EXIT=1
+```
+MERAH K1 (katalog berisi 1 nama asing → srcHits 0):
+```
+verify:acl-dependencies — FATAL: 0 nama RPC terdeteksi di src/ padahal berkas ada.
+K1_EXIT=2
+```
+HIJAU (katalog live + DB live):
+```
+  fungsi DB        : 477
+  panggilan di badan: 4 busur
+  RPC dari src/    : 218 nama
+  RPC dari edge    : 18 nama
+=== RINGKASAN: 0 pelanggaran ===
+ACL=0
+```
+
+### 2. `verify:numeric-claims` — N1 (tanpa DB = merah) + N3 (pola mati = merah)
+
+- Tanpa `DATABASE_URL` dan registry punya entry `db-live` → **exit 2**, bukan WARN+0. Escape eksplisit `--no-db` mempertahankan perilaku lama.
+- Entry `live-guarded`/`live-unguarded` yang tidak cocok di satu berkas pun → FAIL. Opt-out per entry `allowZeroMatches`.
+- Bonus: `allMatches` tidak lagi loop saat pola menghasilkan match kosong (dulu heap habis, exit 134).
+
+MERAH N1:
+```
+FATAL DATABASE_URL tidak ada, padahal registry punya entry db-live.
+  Angka live (fungsi/tabel/migrasi/policy) TIDAK bisa diverifikasi → exit 2, bukan hijau.
+N1_EXIT=2
+```
+MERAH N3 (fixture registry + .md tanpa pola):
+```
+  FAIL  fixture-mati             pola klaim tidak cocok di 1 berkas .md — guard tidak memeriksa apa pun
+=== RINGKASAN: 1 drift, 0 warning, 0 klaim dicek ===
+N3_EXIT=1
+```
+HIJAU N3 (fixture .md dengan klaim yang cocok):
+```
+  OK    fixture-mati             50 .agents/tmp/zero-ok.md:1
+=== RINGKASAN: 0 drift, 0 warning, 1 klaim dicek ===
+N3_GREEN_EXIT=0
+```
+N3 langsung menemukan entry mati di registry nyata: `rollback-scripts`. Klaim "Rollback scripts" sudah tidak ada di `SECURITY.md` (baris 61 kini tabel kontrol lain); sisa kemunculan hanya catatan historis di `docs/forensic/*-INVENTORY.md`. Entry ditandai `allowZeroMatches` + alasan, dan dicatat sebagai kandidat dihapus menunggu keputusan user.
+
+HIJAU registry nyata:
+```
+=== RINGKASAN: 0 drift, 9 warning, 44 klaim dicek ===
+NUMERIC=0
+```
+
+### 3. `verify:artifacts` — A1 (baseline tertinggal = merah)
+
+Baseline yang lebih tua dari migrasi terbaru kini `DRIFT` + exit 1 (dulu WARN). Flag `--baseline-commit=<iso>` hanya untuk membuktikan jalur ini.
+
+MERAH:
+```
+  DRIFT baseline commit 2020-01-01T00:00:00Z lebih tua dari migrasi terbaru (2026-12-12T14:12:18+07:00) — regenerasi wajib (SECURITY.md aturan 15)
+=== RINGKASAN: 1 drift, 0 warning ===
+A1_EXIT=1
+```
+HIJAU:
+```
+=== RINGKASAN: 0 drift, 0 warning ===
+verify:artifacts OK — artefak turunan sinkron dengan live.
+```
+
+### Gerbang akhir (semua exit 0)
+
+```
+verify:numeric    0 drift, 9 warning, 44 klaim dicek
+verify:artifacts  0 drift, 0 warning
+verify:acl        RINGKASAN: 0 pelanggaran
+verify:test-freshness 0 stale, 0 warning
+verify:test-count     0 drift, 0 warning
+eslint tests/unit/numeric-claims-guard.test.ts  0
+check:types  0   build  0
+```
+Suite penuh: `Test Files 50 passed (50)` · `Tests 303 passed | 4 todo (307)` · `VITEST_EXIT=0`. Angka dokumen disinkronkan 306 → **307** (`ARCHITECTURE.md`, `SECURITY.md`, `CONSTANTS-INVENTORY.md`). Test `numeric-claims-guard` diperbarui: kasus arsip menyertakan berkas non-arsip, ditambah kasus baru "klaim live hanya di arsip → exit 1".
+
+Dampak lintas-page: worker → admin → dashboard → owner — tidak terdampak (hanya skrip guard, registry, dan test).

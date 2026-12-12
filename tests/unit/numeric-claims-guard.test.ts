@@ -112,7 +112,9 @@ describe('verify:numeric registry loader', () => {
     const real = path.join(ROOT, 'scripts', 'numeric-claims-registry.json');
     // file md apa pun boleh — validasi gagal = exit 2 sebelum scan
     const res = runGuard(real, [path.join(ROOT, 'ARCHITECTURE.md')]);
-    expect([0, 1]).toContain(res.status); // valid = scan jalan (0 hijau / 1 drift)
+    // 2026-12-12: tanpa DATABASE_URL guard kini exit 2 (tidak bisa verifikasi),
+    // bukan hijau. Registry yang valid tidak boleh memunculkan pesan "tidak valid".
+    expect([0, 1, 2]).toContain(res.status);
     expect(res.stdout).not.toContain('tidak valid');
   });
 }, 15000); // P2-F14-BO: lihat komentar header describe
@@ -155,11 +157,26 @@ describe('verify:numeric perilaku terhadap drift (guard TIDAK DIAM)', () => {
     const live = liveFromExtractor('unit-files');
     const mdAbs = path.join(tmpDir, 'arsip-snapshot.md');
     const md = writeFixture('arsip-snapshot.md', `| Fixture | ${live + 999} |`);
+    // 2026-12-12 (N3): entry live wajib dicek DI SUATU TEMPAT. Klaim yang hanya ada
+    // di arsip = entry mati → guard sengaja MERAH. Jadi sertakan satu berkas non-arsip
+    // yang sinkron, lalu buktikan nilai di arsip tetap tidak dipakai.
+    const ok = writeFixture('arsip-pasangan.md', `| Fixture | ${live} |`);
     // Guard membandingkan string path corpus vs archiveFiles apa adanya → daftarkan path absolut identik.
     const reg = registryFixture([entryUnitFiles], [mdAbs]);
-    const res = runGuard(reg, [md]);
+    const res = runGuard(reg, [ok, md]);
     expect(res.status).toBe(0);
     expect(res.stdout).not.toContain('DRIFT');
+    expect(res.stdout).not.toContain(`claim=${live + 999}`);
+  });
+
+  it('klaim live yang hanya muncul di arsip → exit 1 (entry mati, N3 2026-12-12)', () => {
+    const live = liveFromExtractor('unit-files');
+    const mdAbs = path.join(tmpDir, 'arsip-mati.md');
+    const md = writeFixture('arsip-mati.md', `| Fixture | ${live} |`);
+    const reg = registryFixture([entryUnitFiles], [mdAbs]);
+    const res = runGuard(reg, [md]);
+    expect(res.status).toBe(1);
+    expect(res.stdout).toContain('pola klaim tidak cocok');
   });
 
   it('klaim external-snapshot → WARN (bukan drift), exit 0', () => {

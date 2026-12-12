@@ -27,8 +27,13 @@
  *       * external-snapshot → WARN saja (bukan drift).
  *       * ambiguous → WARN saja (bukan drift).
  *       * archive → skip.
- *   - Entry dengan runIf.needDb tapi tanpa DATABASE_URL → WARN skip (bukan drift).
- *   - Exit: 0 = 0 drift, 1 = ada drift, 2 = error tak terduga.
+ *   - Entry db-live tapi tanpa DATABASE_URL → **FATAL exit 2** (2026-12-12). Dulu WARN
+ *     lalu exit 0: terbukti hanya 15 dari 44 klaim diperiksa dan guard tetap hijau.
+ *     Flag eksplisit `--no-db` mengembalikan perilaku lama (sengaja: hanya klaim repo).
+ *   - Entry live-guarded/live-unguarded yang TIDAK cocok di satu berkas .md pun →
+ *     FAIL (2026-12-12). Pola klaim yang berhenti cocok = guard berhenti memeriksa,
+ *     dan itu tidak boleh terlihat seperti hijau. Opt-out per entry: `allowZeroMatches: true`.
+ *   - Exit: 0 = 0 drift, 1 = ada drift, 2 = error / tidak bisa memverifikasi.
  *
  * JARAK DENGAN GUARD LAMA: tidak mengganti verify:artifacts/verify:test-count/
  * doc-claims-vs-live — berjalan paralel, additive.
@@ -56,6 +61,7 @@ const argVal = (name) => {
   return hit ? hit.slice(name.length + 3) : null;
 };
 const REGISTRY_PATH = argVal('registry') ?? 'scripts/numeric-claims-registry.json';
+const NO_DB = argv.includes('--no-db');
 const FILES_OVERRIDE = argVal('files') ? argVal('files').split(',').map((s) => s.trim()).filter(Boolean) : null;
 
 const VALID_SOURCE_TYPES = ['db-live', 'git-ls-files', 'fs-walk', 'external-snapshot'];
@@ -98,7 +104,15 @@ function allMatches(content, pattern) {
   const re = new RegExp(pattern.source, 'g');
   const out = [];
   let m;
-  while ((m = re.exec(content)) !== null) out.push(m);
+  while ((m = re.exec(content)) !== null) {
+    // Pola zero-length (mis. alternasi kosong dari regex yang rusak) tidak pernah
+    // maju sendiri → dulu loop sampai heap habis (exit 134). Majukan lastIndex.
+    if (m[0] === '') {
+      re.lastIndex++;
+      continue;
+    }
+    out.push(m);
+  }
   return out;
 }
 
@@ -152,7 +166,13 @@ async function main() {
   let db = null;
   if (needDb) {
     if (!process.env.DATABASE_URL) {
-      console.log(`${W.warn}WARN${W.off} DATABASE_URL tidak ada — semua entry db-live di-skip (bukan drift).`);
+      if (!NO_DB) {
+        console.error(`${W.fail}FATAL${W.off} DATABASE_URL tidak ada, padahal registry punya entry db-live.`);
+        console.error('  Angka live (fungsi/tabel/migrasi/policy) TIDAK bisa diverifikasi → exit 2, bukan hijau.');
+        console.error('  Set DATABASE_URL di .env.local, atau pakai --no-db bila memang hanya ingin memeriksa klaim repo.');
+        process.exit(2);
+      }
+      console.log(`${W.warn}WARN${W.off} --no-db: entry db-live di-skip (angka live TIDAK diperiksa).`);
     } else {
       db = new pg.Client({ connectionString: process.env.DATABASE_URL });
       await db.connect();
@@ -168,6 +188,8 @@ async function main() {
   const skippedBySnapshot = [];
 
   for (const entry of registry.entries) {
+    // N3 (2026-12-12): hitung match per entry untuk mendeteksi pola klaim yang mati.
+    let entryMatches = 0;
     // category archive → skip entry
     if (entry.category === 'archive') {
       console.log(`  ${W.dim}skip${W.off}  ${entry.id.padEnd(24)} (category archive)`);
@@ -217,6 +239,7 @@ async function main() {
           const claim = group === 0 ? m[0] : m[group];
           if (claim === undefined) continue;
           const ctx = `${file}:${lineOf(content, m.index)}`;
+          entryMatches++;
 
           // STEP 4: baris ber-marker snapshot → skip + catat (bukan drift, bukan silent).
           // Line = teks baris penuh tempat match ditemukan.
@@ -257,6 +280,16 @@ async function main() {
           }
         }
       }
+    }
+
+    // N3: entry yang diperiksa live tetapi polanya tidak cocok di mana pun = guard
+    // berhenti memeriksa tanpa suara. Bukan drift angka, tapi kerusakan guard.
+    const verifiable = entry.category === 'live-guarded' || entry.category === 'live-unguarded';
+    if (verifiable && entryMatches === 0 && entry.allowZeroMatches !== true) {
+      failures++;
+      console.log(
+        `  ${W.fail}FAIL${W.off}  ${entry.id.padEnd(24)} pola klaim tidak cocok di ${corpus.length} berkas .md — guard tidak memeriksa apa pun`,
+      );
     }
   }
 

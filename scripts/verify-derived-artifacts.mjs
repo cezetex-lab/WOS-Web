@@ -9,6 +9,12 @@
  *
  * Exit 1 bila ada drift, 0 bila sinkron.
  *
+ * BASELINE TERTINGGAL = MERAH (2026-12-12). Sebelumnya hanya WARN: baseline yang
+ * lebih tua dari migrasi terbaru tetap hijau, padahal SECURITY.md aturan 15
+ * mewajibkan regenerasi setiap ada perubahan schema — kalau tidak, instalasi
+ * perusahaan baru memasang perilaku lama. Flag `--baseline-commit=<iso>` ada
+ * khusus untuk membuktikan jalur MERAH ini (fixture), bukan untuk produksi.
+ *
  * PENTING: angka file TS dihitung dengan metodologi IDENTIK dengan
  * tests/unit/doc-claims-vs-live.test.ts (berkas git ter-track), agar guard ini
  * dan test tersebut tidak saling bertentangan.
@@ -21,6 +27,11 @@ import dotenv from 'dotenv';
 dotenv.config({ path: '.env.local' });
 
 const W = { pass: '\x1b[32m', fail: '\x1b[31m', warn: '\x1b[33m', dim: '\x1b[2m', off: '\x1b[0m' };
+const BASELINE_COMMIT_ARG = (() => {
+  const hit = process.argv.find((a) => a.startsWith('--baseline-commit='));
+  return hit ? hit.slice('--baseline-commit='.length) : null;
+})();
+
 let failures = 0;
 let warnings = 0;
 
@@ -141,13 +152,15 @@ async function main() {
   console.log('\n  -- baseline installer (P1-68-01 → Fix #9, infosional) --');
   const bPath = 'supabase/baseline/000_baseline_schema.sql';
   if (fs.existsSync(bPath)) {
-    const bCommit = sh(`git log -1 --format=%cI -- ${bPath}`);
+    const bCommit = BASELINE_COMMIT_ARG ?? sh(`git log -1 --format=%cI -- ${bPath}`);
     // Kondisional: hanya peringatkan bila baseline lebih tua dari migrasi terbaru.
     const latestMig = sh(`git log -1 --format=%cI -- supabase/migrations`);
     const stale = !bCommit || !latestMig || new Date(bCommit) < new Date(latestMig);
     if (stale) {
-      warnings++;
-      console.log(`  ${W.warn}WARN${W.off}  baseline commit ${bCommit} lebih tua dari migrasi terbaru (${latestMig}); regenerasi = Fix #9`);
+      failures++;
+      console.log(
+        `  ${W.fail}DRIFT${W.off} baseline commit ${bCommit} lebih tua dari migrasi terbaru (${latestMig}) — regenerasi wajib (SECURITY.md aturan 15)`,
+      );
     } else {
       console.log(`  ${W.dim}info${W.off}   baseline commit ${bCommit} (up-to-date)`);
     }
