@@ -7,6 +7,10 @@
 >
 > Semua nama di bawah: 0 rujukan di 7 sumber, `auth_exec=false`. Rencana ini **belum** dijalankan.
 > Tiap batch tetap wajib: probe ulang 7 sumber → dry-run → apply migrasi → regenerasi baseline → gate → commit → push.
+> Gate tiap batch (urut, semua harus hijau sebelum commit): `npm run check:types` 0 error, `npm run build` EXIT 0,
+> `npm run verify:rpc-keys` failures=0, `npm run verify:artifacts` 0 drift, **`npm run verify:numeric` 0 drift**,
+> `npm run verify:test-count` 0 drift. `verify:numeric` memindai semua `.md` ter-track, jadi ia yang menangkap
+> angka dokumen yang tertinggal — jangan tunggu CI (`verify:artifacts` hanya menjaga `ARCHITECTURE.md`).
 
 ## Ringkasan urutan batch (risiko naik)
 

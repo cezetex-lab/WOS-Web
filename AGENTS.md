@@ -99,7 +99,11 @@ Worker (input: absensi, izin, lembur, produksi, dokumen)
 6. **G6 — Gate verifikasi lintas-page.** Bukti minimal sebelum commit untuk perubahan
    fungsional: (a) `npm run check:types` 0 error, (b) unit test hijau, (c) `npm run build`
    EXIT 0, (d) smoke putar 4 page (worker → admin → dashboard → owner), (e) E2E
-   `full-sweep`/`tab-click-test`/`role-change` bila menyentuh route/menu/role.
+   `full-sweep`/`tab-click-test`/`role-change` bila menyentuh route/menu/role,
+   (f) `npm run verify:numeric` **0 drift** sebelum commit — wajib untuk setiap sesi batch
+   migrasi/schema dan setiap suntingan angka dokumen. `verify:artifacts` hanya menjaga
+   `ARCHITECTURE.md`; `verify:numeric` memindai semua `.md` ter-track, jadi ia yang menangkap
+   angka dokumen yang tertinggal sebelum commit, bukan hanya di CI.
 7. **G7 — Catat dampak di log.** Entri `agentsLogs_YYYY-MM.md` wajib memuat baris
    `Dampak lintas-page: worker → admin → dashboard → owner` berisi hasil pengecekan tiap page
    (termasuk "tidak terdampak" + alasannya).

@@ -31,7 +31,8 @@
    **Jangan hardcode di JS.** UI: tab 🎨 Branding OwnerDashboard.
 10. Verifikasi gate sebelum commit: `npm run check:types` (0 error), `npm run lint` (0 error),
     `npm test` (unit 234/234 · 4 todo), `npm run build` (EXIT 0), secret scan. Untuk perubahan
-    fungsional, tambah smoke lintas-page (§0.5 G6).
+    fungsional, tambah smoke lintas-page (§0.5 G6). Untuk perubahan DB/schema atau suntingan
+    angka dokumen, tambah `npm run verify:numeric` (**0 drift**) sebelum commit.
 11. **TypeScript wajib untuk SEMUA kode** (aturan keras): `src/`, `tests/`, dan file konfigurasi
     (`vite/vitest/playwright/tailwind/postcss/eslint.config.ts`) harus `.ts`/`.tsx`/`.config.ts`.
     **DILARANG membuat file `.js`/`.jsx` baru** — termasuk test/E2E spec. `tsconfig.json` memakai

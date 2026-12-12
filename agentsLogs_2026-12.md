@@ -537,3 +537,13 @@ Test Files  5 failed | 45 passed (50)
 
 Bukti lokal: `.agents/logs/ci-3b95434-unit-test.log` (314 baris, log mentah step 11).
 Tidak ada kode yang diubah untuk pemeriksaan ini.
+## [2026-12-12] Gate sesi batch — `verify:numeric` masuk daftar wajib
+
+**Perubahan dokumen (tanpa ubah kode):**
+- `docs/forensic/p3-bz-batch-plan-2026-12-11.md` — baris "Tiap batch tetap wajib" kini memuat daftar gate lengkap: `check:types`, `build`, `verify:rpc-keys`, `verify:artifacts`, **`verify:numeric`**, `verify:test-count`.
+- `AGENTS.md` §0.5 G6 — tambah butir (f): `npm run verify:numeric` 0 drift sebelum commit untuk sesi batch migrasi/schema dan setiap suntingan angka dokumen, dengan catatan `verify:artifacts` hanya menjaga `ARCHITECTURE.md`.
+- `SECURITY.md` butir 10 — gate pra-commit ditambah `verify:numeric` 0 drift untuk perubahan DB/schema atau angka dokumen.
+
+**Alasan:** `verify:artifacts` hanya memindai `ARCHITECTURE.md`; `verify:numeric` memindai semua `.md` ter-track. Drift 17 klaim kemarin lolos lokal dan baru merah di CI.
+
+**Gate:** `verify:numeric` 0 drift, `verify:artifacts` 0 drift, `verify:encoding` 0 file non-UTF8 (lihat log mentah di bawah).
