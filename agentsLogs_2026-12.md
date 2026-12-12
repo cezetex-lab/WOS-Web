@@ -1801,3 +1801,17 @@ verify:numeric OK — klaim angka sinkron.
 ```
 
 **Dampak lintas-page:** worker → admin → dashboard → owner: tidak ada. Perubahan hanya berkas tes; build produksi tidak memuat `tests/`, jadi tidak perlu deploy.
+### Bukti CI hijau untuk perbaikan asersi urutan (commit `00ef74f`)
+
+```text
+run 260 | 00ef74f | completed | success | 2026-12-12T06:44:14Z | id=48943153338
+job: types / lint / test / build success
+   9 Verify text encoding = success
+   10 Unit test = success
+   11 Verify test count = success
+   12 Verify test freshness = success
+   13 Verify numeric claims (Fase-3 Level B) = success
+   14 Build = success
+```
+
+Pertama kali sejak 52cdd72 step `Verify numeric claims` benar-benar JALAN di CI dan hijau dengan urutan baru (encoding no. 9, Unit test no. 10, numeric no. 13).
