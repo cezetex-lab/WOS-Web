@@ -424,3 +424,23 @@ Reviewed migrations 320-327 and frontend edits. Found and fixed key mismatches: 
 
 ### Dampak lintas-page: worker → admin → dashboard → owner
 - Tidak ada perubahan kode/DB. Audit ini hanya membaca. Tidak ada halaman yang berubah.
+## [2026-12-11] P3-F14-BZ — rencana batch sisa (audit-only)
+
+### Rencana batch 9–13
+- **Status: RENCANA — belum dieksekusi.** Dokumen: `docs/forensic/p3-bz-batch-plan-2026-12-11.md`.
+- Dasar: 232 nama unik di `docs/forensic/dead-functions-234.md`; live 2026-12-11 = 157; 43 live sudah masuk kelas berisiko; sisa 114.
+- Urutan risiko (rendah → tinggi):
+  - **Batch 9** webhook/vendor (5): `create_webhook`, `list_webhooks`, `trigger_webhook`, `create_vendor`, `list_vendors`.
+  - **Batch 10** katalog + pembaca worker (23): `get_badges_leaderboard`, `get_coaching_catalog`, `get_document_types`, `get_emergency_procedures`, `get_legal_documents`, `get_penalty_matrix`, `get_training_catalog`, `get_vacancy_list`, `get_benefit_catalog`, `get_compliance_catalog`, `get_approval_config`, `get_worker_capability`, `get_worker_career`, `get_worker_exit`, `get_worker_notifications`, `get_worker_relations`, `get_worker_skills`, `get_employee_custom_fields`, `get_employee_documents`, `get_employee_mutations`, `get_capability_gap`, `get_competency_matrix`, `get_people_search`.
+  - **Batch 11** pembaca dashboard/analitik (31): `get_dashboard_cached`, `get_dashboard_data`, `get_financial_stats`, `get_financial_trend`, `get_realtime_alerts`, `get_realtime_notifications`, `get_kpi_calc_log`, `get_kpi_calc_log_all`, `get_kpi_config_all`, `admin_get_kpi_by_division`, `admin_get_headcount_plan`, `get_headcount_plans`, `get_ceo_command_data`, `get_ceo_email`, `get_hr_command_data`, `get_manager_command_data`, `get_executive_brief`, `get_action_center`, `get_monthly_snapshot_trend`, `get_compliance_rate`, `get_turnover_data`, `get_workforce_health_score`, `get_equipment_util`, `get_cost_per_unit`, `get_production_output`, `get_plantation_harvest`, `get_irrigation_data`, `get_edp_data`, `get_subtree_data`, `get_continuous_performance`, `get_preview_data`.
+  - **Batch 12** penulis alur HR (18): `create_exit_interview`, `create_overtime_request`, `create_reimbursement`, `create_shift_swap`, `create_travel_request`, `submit_exit_interview`, `submit_referral`, `submit_reimbursement`, `submit_resignation`, `submit_travel_request`, `submit_voice`, `request_letter`, `request_shift_swap`, `request_training`, `send_recognition`, `add_perf_note`, `complete_onboarding_task`, `offline_sync_push`.
+  - **Batch 13** admin tulis + unggah dokumen (17): `admin_broadcast_announcement`, `admin_bulk_approve`, `admin_bulk_approve_pending`, `admin_bulk_reject_pending`, `admin_candidate_pipeline`, `admin_manage_vacancies`, `admin_get_pending`, `get_pending_approvals`, `get_shift_swaps`, `get_timesheets`, `get_travel_requests`, `get_work_schedule`, `get_active_system_announcements`, `get_calendar_holidays`, `update_company_config_bulk`, `upload_document`, `upsert_document`.
+- **Perlu dicek dulu (25, jangan DROP tanpa keputusan)**: `admin_set_role`, `admin_pusat_manage_admin`, `admin_get_whistleblower`, `admin_get_certifications`, `admin_get_payroll_secure`, `get_salary_adjustments`, `get_compensation_intelligence`, `get_worker_medical`, `get_disciplinary_records`, `get_final_settlement`, `get_near_miss_data`, `get_exit_interviews`, `get_audit_chain`, `get_assets`, `get_master_data`, `get_config_value`, `get_user_bu_id`, `download_payslip`, `download_tax_form`, `check_rate_limit`, `record_login_attempt`, `validate_license`, `update_ai_task_status`, `run_workforce_simulation`, `check_contract_expiry`.
+
+### Verifikasi cakupan
+- Skrip `.agents/scripts/p3-bz-plan-check.mjs`, log `.agents/logs/p3-bz-plan-check.log`.
+- Hasil: target 114 + webhook/vendor 5 = 119; nama di dokumen 119; **missing 0, extra 0**.
+- Probe live memakai `p3-bz-remaining-plan.mjs` (log `.agents/logs/p3-bz-remaining-plan.log`).
+
+### Dampak lintas-page: worker → admin → dashboard → owner
+- Tidak ada perubahan kode/DB. Dokumen rencana + baris AGENTS.md saja. Tidak ada halaman yang berubah.
