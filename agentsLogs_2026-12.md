@@ -1112,3 +1112,71 @@ Semua 36 fungsi batch 12+13 `auth_exec=false` dan `anon_exec=false`, jadi tidak 
 ### Status
 
 Public functions 527 → **491**. Rencana batch 9–13 **TUNTAS** (94 nama). Sisa: 25 nama "perlu dicek dulu" + 62 nama keluarga berisiko, menunggu keputusan produk.
+## [2026-12-12] CI run 48925280688 + tinjauan 25 nama "perlu dicek dulu"
+
+### A — CI run 48925280688: step yang gagal
+
+```text
+JOB 150474161063 types / lint / test / build failure
+  STEP 12 failure: Verify test count
+```
+
+Step 11 "Unit test" LULUS (`Test Files 50 passed (50)`). Penyebab merah ada di step 12:
+
+```text
+  -- hasil suite (dari vitest JSON) --
+  DRIFT total tests        dok=295 live=306
+  OK    test files         50
+  DRIFT SECURITY.md unit   dok=234 live=306
+  OK    passed+pending+failed+todo 306
+  OK    failed tests       0
+```
+
+Jadi bukan regresi batch dead-code. Angka dokumen tertinggal: `ARCHITECTURE.md` §7.5 menulis 295 dan `SECURITY.md` menulis 234, sedangkan suite nyata 306 (305 setelah satu case `admin_get_kpi_by_division` dihapus).
+
+### B — Perbaikan
+
+Ditemukan konflik metode: `verify:test-count` membaca JSON vitest (305) sedangkan `verify:numeric` menghitung statis `it(`/`test(` (295). Satu baris dokumen tidak bisa hijau di dua guard sekaligus. `scripts/numeric-extractors.mjs` diubah: `unit-total` membaca `.vitest/test-result.json`; bila JSON belum ada ia mengembalikan `null` (skip), bukan angka statis.
+
+```text
+verify:test-count: 0 drift, 0 warning
+  OK    total tests        305
+  OK    SECURITY.md unit   305
+verify:numeric: 0 drift, 9 warning
+  OK    unit-total        305 ARCHITECTURE.md:145
+  OK    unit-total        305 docs/forensic/CONSTANTS-INVENTORY.md:29
+```
+
+### C — Tinjauan 25 nama (probe `p3-bz-remaining25-probe.log`)
+
+26 signature (CHECK: `check_rate_limit` 2 overload). Semua `auth_exec=false` kecuali `admin_set_role`. Semua `svc_exec=true`. Tidak ada rujukan di views, matviews, policies, triggers, body fungsi lain, cron, maupun `pg_depend`. `src/` 1 hit = komentar `AssetManagement.tsx:3`. Edge 0.
+
+| Nama | Rekomendasi | Alasan |
+|---|---|---|
+| `admin_set_role` | TAHAN — keputusan produk | Satu-satunya dengan `auth_exec=true`; mengubah role = risiko eskalasi |
+| `admin_pusat_manage_admin` | TAHAN — keputusan produk | Mengelola akun admin; hapus = kehilangan jalur admin |
+| `admin_get_whistleblower` | KEPUTUSAN PRODUK | Data rahasia; 0 pemanggil, tapi mungkin fitur mendatang |
+| `admin_get_certifications` | DROP | 0 rujukan; `get_worker_certifications` tetap ada |
+| `admin_get_payroll_secure` | KEPUTUSAN PRODUK | Data gaji; cek kebijakan akses sebelum hapus |
+| `get_salary_adjustments` | KEPUTUSAN PRODUK | Data gaji |
+| `get_compensation_intelligence` | KEPUTUSAN PRODUK | Data gaji/benchmark |
+| `get_worker_medical` | KEPUTUSAN PRODUK | Data medis (PDP) |
+| `get_disciplinary_records` | KEPUTUSAN PRODUK | Data personal/sanksi |
+| `get_final_settlement` | DROP | 0 rujukan; payroll final punya jalur `get_worker_payroll*` |
+| `get_near_miss_data` | DROP | 0 rujukan; insiden sudah dibaca lewat RPC safety lain |
+| `get_exit_interviews` | TAHAN | Offboarding butuh pembaca exit interview; `create_*` sudah dihapus di batch 12 |
+| `get_audit_chain` | TAHAN | Jejak audit; guard/forensik mungkin butuh |
+| `get_assets` | DROP | Hanya komentar di `AssetManagement.tsx`; layar memakai `admin_get_assets` |
+| `get_master_data` | TAHAN | Disebut rencana sebagai pembaca master data lintas layar |
+| `get_config_value` | TAHAN | Helper konfigurasi; berisiko bila dipakai jalur dinamis |
+| `get_user_bu_id` | DROP | 0 rujukan; helper yang sudah digantikan `authz_*` |
+| `download_payslip` | KEPUTUSAN PRODUK | Fitur unduhan slip; jalur PDF belum ada |
+| `download_tax_form` | KEPUTUSAN PRODUK | Fitur unduhan pajak |
+| `check_rate_limit` (2 overload) | TAHAN | Guard keamanan; jangan hapus tanpa cek edge |
+| `record_login_attempt` | TAHAN | Jejak login; mungkin dipakai trigger |
+| `validate_license` | KEPUTUSAN PRODUK | Keluarga lisensi (kelas berisiko) |
+| `update_ai_task_status` | KEPUTUSAN PRODUK | Keluarga AI (kelas berisiko) |
+| `run_workforce_simulation` | KEPUTUSAN PRODUK | Menulis hasil simulasi; cek jadwal |
+| `check_contract_expiry` | TAHAN | Kandidat cron notifikasi kontrak |
+
+Ringkas: **DROP 5** (`admin_get_certifications`, `get_final_settlement`, `get_near_miss_data`, `get_assets`, `get_user_bu_id`), **TAHAN 9**, **KEPUTUSAN PRODUK 11**.
