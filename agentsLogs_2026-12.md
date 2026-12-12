@@ -2137,3 +2137,25 @@ Angka test di dokumen disinkronkan 307 → **309** (`ARCHITECTURE.md`, `SECURITY
 Catatan insiden kecil: komentar header sempat memuat pola glob `src/**/*.ts` yang menutup blok komentar (`*/`) sehingga guard gagal parse; diperbaiki sebelum commit dan diverifikasi dengan `node --check`.
 
 Dampak lintas-page: worker → admin → dashboard → owner — tidak terdampak (skrip guard, registry, test, dokumen).
+## 2026-12-12 — Deploy produksi commit `1d0f82f` (freshness src/success + registry bersih)
+
+Perintah: `npx vercel deploy --prod --yes --scope cezetex-lab`.
+
+Output mentah:
+```
+✓ Ready in 32s
+DEPLOY_EXIT=0
+```
+
+URL deployment: `https://insightwos-c7aaip7o4-cezetex-lab.vercel.app`.
+
+Verifikasi HTTP sesudah deploy:
+```
+PROD_HTTP=200
+DEPLOYMENT_HTTP=302
+```
+(`PROD_HTTP` = alias produksi; `DEPLOYMENT_HTTP` = URL deployment langsung, membalas pengalihan.)
+
+CI commit yang sama: `run 268 | id=48952342427 | CI | completed | success`.
+
+Isi: `verify:test-freshness` kini MERAH bila JSON lebih tua dari perubahan `src/` atau berasal dari run merah (`success=false`); entry mati `rollback-scripts` dihapus dari registry. Dampak lintas-page: worker → admin → dashboard → owner — tidak terdampak (skrip guard, registry, test, dokumen).
