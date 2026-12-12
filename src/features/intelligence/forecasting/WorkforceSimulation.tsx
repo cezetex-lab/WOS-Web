@@ -78,7 +78,8 @@ export default function WorkforceSimulation() {
       } else {
         // Fallback: calculate locally
         const { data: summary } = await supabase.rpc('get_dashboard_stats');
-        const hc = summary?.total_employees || 2000;
+        // get_dashboard_stats() memakai kunci `total_workers` (bukan `total_employees`).
+        const hc = summary?.total_workers || summary?.total_employees || 2000;
         const avgSalary = 8000000;
         const currentCost = hc * avgSalary * 12;
 

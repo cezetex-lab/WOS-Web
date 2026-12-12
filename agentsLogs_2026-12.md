@@ -2340,3 +2340,36 @@ Dua klaim dokumen yang tadinya tidak cocok (ketahuan dari suite):
 Gerbang: `verify:numeric` 0 drift · `verify:artifacts` 0 drift · `verify:acl-dependencies` 0 pelanggaran ·
 `verify:test-count` 0 drift · `verify:test-freshness` 0 stale · `npm run build` EXIT 0 ·
 `doc-claims-vs-live` 5/5 PASS.
+## 2026-12-12 — Bug: kartu "Total Karyawan" di Analytics selalu 0
+
+**Temuan**: saat uji pasca-deploy migrasi 375, halaman Analytics menampilkan `Total Karyawan 0`
+padahal dashboard admin menampilkan 17 karyawan.
+
+**Akar masalah (dibaca dari DB live / baseline)**: `get_dashboard_stats()` mengembalikan kunci
+`total_workers`, bukan `total_employees`:
+```
+'ok', true,
+'total_workers', (SELECT COUNT(*) FROM employees_master),
+'avg_kpi', ...
+'pending_requests', ...
+'high_performers', ...
+'low_performers', ...
+```
+Dua konsumen membaca kunci yang tidak ada:
+1. `src/features/intelligence/analytics/Analytics.tsx:143` → `s.total_employees || 0` → selalu 0.
+2. `src/features/intelligence/forecasting/WorkforceSimulation.tsx:81` → `summary?.total_employees || 2000`
+   → fallback diam-diam ke **2000** (angka karangan), jadi simulasi memakai headcount palsu.
+
+Sebagai pembanding, `src/pages/Admin.tsx:253` memakai kunci yang benar (`stats.total_workers`).
+
+**Perbaikan**: kedua pemanggil memakai `total_workers` lebih dulu, dengan `total_employees`
+sebagai cadangan. Tidak ada perubahan RPC, tidak ada perubahan kontrak untuk page lain.
+
+Gerbang:
+```
+LINT=0 (eslint kedua berkas)
+TYPES=0 (tsc --noEmit)
+BUILD=0
+```
+Dampak lintas-page: worker → admin → dashboard → owner — hanya Analytics (admin) dan
+WorkforceSimulation (admin) yang berubah; Dashboard worker/Owner membaca RPC lain, tidak terdampak.

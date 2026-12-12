@@ -140,7 +140,9 @@ export default function Analytics() {
     <PageLayout backTo="/admin" title="Analytics Dashboard" subtitle="Insights & Reports">
       {/* ── STAT CARDS ── */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-        <StatItem label="Total Karyawan" value={s.total_employees || 0} color="#38bdf8" />
+        {/* get_dashboard_stats() mengembalikan `total_workers`, bukan `total_employees`.
+            Kunci lama membuat kartu ini selalu 0 walau data ada. */}
+        <StatItem label="Total Karyawan" value={s.total_workers || s.total_employees || 0} color="#38bdf8" />
         <StatItem label="High Performers" value={s.high_performers || 0} color="#34d399" />
         <StatItem label="Low Performers" value={s.low_performers || 0} color="#f87171" />
         <StatItem label="Pending Requests" value={s.pending_requests || 0} color="#fb923c" />
