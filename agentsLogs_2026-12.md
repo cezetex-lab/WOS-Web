@@ -1907,3 +1907,29 @@ FRESHNESS_EXIT=0
 **Angka dokumen disinkronkan** (akibat suite +1 test dari kasus c2 dan DROP migrasi 373): `ARCHITECTURE.md` unit tests 305 → **306** dan diagram §7.1 fungsi 486 → **477**; `SECURITY.md` `unit 305/305` → **306/306**; `docs/forensic/CONSTANTS-INVENTORY.md` unit tests 305 → **306**, `FuturePlans.md` §1.3 Total Functions 486 → **477** dan Legacy Overloads 19 → **18** (sisa klaim dari migrasi 373 yang belum ikut disinkronkan).
 
 Dampak lintas-page: worker → admin → dashboard → owner — tidak terdampak (perubahan hanya skrip guard + test; tidak ada route, RPC, session, atau UI).
+## 2026-12-12 — Deploy produksi setelah guard `verify:test-freshness` + migrasi 373
+
+Perintah: `npx vercel deploy --prod --yes --scope cezetex-lab` (tanpa `--scope` CLI selalu `Error: Not authorized`).
+
+Output mentah:
+```
+> wos-web@1.0.0 build
+> vite build
+vite v8.2.2 building client environment for production...
+transforming...
+  Production      https://insightwos-edzugmxsu-cezetex-lab.vercel.app
+Completing…
+▲ Aliased         https://insightwos.vercel.app
+
+✓ Ready in 32s
+
+DEPLOY_EXIT=0
+```
+
+Verifikasi HTTP sesudah deploy:
+```
+PROD_HTTP=200
+DEPLOYMENT_HTTP=302
+```
+
+Commit yang ikut ter-deploy: `a9e47b5` (migrasi 373 + baseline + sinkron angka) dan `6623346` (guard freshness MERAH saat JSON hilang). Dampak lintas-page: worker → admin → dashboard → owner — tidak terdampak (tidak ada perubahan route, RPC, session, atau UI; hanya skrip guard, test, dan dokumen).
