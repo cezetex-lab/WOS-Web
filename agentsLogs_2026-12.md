@@ -1558,3 +1558,100 @@ NUMERIC_EXIT=0
 **Catatan CI.** Urutan step `Unit test` → `Verify test count` → `Verify test freshness` → `Verify numeric claims` sudah benar di `.github/workflows/ci.yml`. CI run 252–255 (52cdd72…731a19b) tetap merah karena `tests/unit/text-encoding-guard.test.ts:174` masih menuntut urutan LAMA (`iEnc > iNum`); akibatnya step 11–14 selalu di-skip, jadi guard baru ini belum pernah jalan di CI. Perbaikan tes itu BELUM dikerjakan (menunggu keputusan user).
 
 **Dampak lintas-page:** worker → admin → dashboard → owner: tidak terdampak. Perubahan hanya skrip gate CI/lokal, tidak menyentuh `src/`, RPC, route, atau menu.
+## [2026-12-12] 9 nama ditahan — aman DROP atau cukup cabut grant?
+
+**Pertanyaan.** Dari 9 nama yang ditahan (10 signature, `check_rate_limit` 2 overload): mana yang sebenarnya aman di-DROP, mana yang cukup dicabut grant-nya. Bukti live, tanpa mengubah DB.
+
+### Bukti ACL (proacl) + sifat fungsi
+
+```text
+== FUNCTIONS (10) ==
+admin_pusat_manage_admin(text,text,text) | auth=false | anon=false | svc=true | secdef=true | gate=no | WRITES
+admin_set_role(text,integer,text,text) | auth=true | anon=false | svc=true | secdef=true | gate=yes | WRITES
+check_contract_expiry() | auth=false | anon=false | svc=true | secdef=true | gate=no | read-only
+check_rate_limit(text,text,integer,integer) | auth=false | anon=false | svc=true | secdef=false | gate=no | WRITES
+check_rate_limit(text,text,integer) | auth=false | anon=false | svc=true | secdef=true | gate=no | WRITES
+get_audit_chain() | auth=false | anon=false | svc=true | secdef=true | gate=no | read-only
+get_config_value(text,text) | auth=false | anon=false | svc=true | secdef=true | gate=no | read-only
+get_exit_interviews(text) | auth=false | anon=false | svc=true | secdef=true | gate=no | read-only
+get_master_data() | auth=false | anon=false | svc=true | secdef=true | gate=no | read-only
+record_login_attempt(text,text,boolean,text,text) | auth=false | anon=false | svc=true | secdef=true | gate=no | WRITES
+MISSING: (none)
+```
+
+```text
+== PROACL 9 NAMA ==
+admin_pusat_manage_admin(text,text,text)
+   {postgres=X/postgres,service_role=X/postgres}
+admin_set_role(text,integer,text,text)
+   {postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}
+check_contract_expiry()
+   {postgres=X/postgres,service_role=X/postgres}
+check_rate_limit(text,text,integer,integer)
+   {postgres=X/postgres,service_role=X/postgres}
+check_rate_limit(text,text,integer)
+   {postgres=X/postgres,service_role=X/postgres}
+get_audit_chain()
+   {postgres=X/postgres,service_role=X/postgres}
+get_config_value(text,text)
+   {postgres=X/postgres,service_role=X/postgres}
+get_exit_interviews(text)
+   {postgres=X/postgres,service_role=X/postgres}
+get_master_data()
+   {postgres=X/postgres,service_role=X/postgres}
+record_login_attempt(text,text,boolean,text,text)
+   {postgres=X/postgres,service_role=X/postgres}
+```
+
+### Bukti referensi + tabel
+
+```text
+views: 0
+matviews: 0
+policies: 0
+triggers: 0
+other_funcs: 0
+cron: 0
+depend: 0
+
+== TABEL YANG DISENTUH ==
+admin_pusat_manage_admin(text,text,text): admin_roles=7, user_roles=17
+admin_set_role(text,integer,text,text): user_roles=17, audit_log=6300
+check_contract_expiry(): (tidak ada tabel dikenal)
+check_rate_limit(text,text,integer,integer): rate_limits=3
+check_rate_limit(text,text,integer): circuit_breaker=0
+get_audit_chain(): audit_chain=0
+get_config_value(text,text): company_config=83
+get_exit_interviews(text): exit_interviews=1
+get_master_data(): master_divisions=48, master_positions=12, master_job_levels=0, master_employment_status=5, master_locations=7, validation_rules=46
+record_login_attempt(text,text,boolean,text,text): login_attempts=111
+
+== REFERENSI KODE ==
+src: 0
+supabase/functions: 0
+```
+
+### Pengganti live (auth_exec=true)
+
+```text
+admin_get_audit_chain() | gate=true
+admin_get_exit_interviews() | gate=true
+admin_get_master_data() | gate=true
+admin_get_role_matrix() | gate=true
+admin_set_employee_role(text,text,text) | gate=true
+admin_set_role(text,integer,text,text) | gate=true
+check_login_lockout(text,text) | gate=false
+get_company_config() | gate=false
+hit_rate_limit(text,text,integer,integer) | gate=false
+login_worker_by_email(text,text) | auth=true (menulis login_attempts langsung)
+```
+
+### Kesimpulan
+
+- **9 dari 10 signature**: grant `authenticated` sudah TIDAK ada (hanya `postgres` + `service_role`). Jadi opsi "cukup dicabut grant-nya" tidak berlaku — tidak ada grant yang perlu dicabut. Pilihannya DROP atau tahan.
+- **Aman DROP (9 signature)**: `admin_pusat_manage_admin`, `get_exit_interviews`, `get_audit_chain`, `get_master_data`, `get_config_value`, `check_rate_limit` (2 overload), `record_login_attempt`, `check_contract_expiry`. Alasan: 0 rujukan di src/edge/objek DB, semua punya pengganti live bergerbang atau jalur tulis lain, dan `admin_pusat_manage_admin` sudah tanpa grant.
+- **Cukup cabut grant (1 signature)**: `admin_set_role` — satu-satunya yang `authenticated=X/postgres`. Badan sudah bergerbang (`authz_check_admin('employee.update')`), tetapi 0 pemanggil di src/edge dan ada pengganti `admin_set_employee_role` (gate=true). `REVOKE EXECUTE ... FROM authenticated` menutup permukaan eskalasi role tanpa kehilangan audit body. DROP juga boleh bila produk tidak butuh varian lama.
+
+**Catatan.** `get_config_value` membaca `company_config` (83 baris) tanpa gate; bila ditahan, jangan pernah diberi grant. `record_login_attempt` tidak dipakai karena `login_worker`/`login_worker_by_email` menulis `login_attempts` langsung (111 baris).
+
+**Dampak lintas-page:** worker → admin → dashboard → owner: tidak ada. Semua 10 signature tidak dipanggil dari `src/`. Tidak ada perubahan DB pada sesi ini.
