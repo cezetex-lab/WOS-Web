@@ -1412,3 +1412,30 @@ TESTCOUNT_EXIT=0
 GUARDTEST_EXIT=0
       Tests  12 passed (12)
 ```
+## [2026-12-12] Audit tombol tulis di layar terkait 5 alur batch 12 (tanpa perubahan kode)
+
+Pertanyaan: setelah `send_recognition`, `request_letter`, `add_perf_note`, `submit_referral`, dan `offline_sync_push` di-DROP, apakah layar terkait masih menampilkan tombol tulis yang tidak berfungsi?
+
+**Hasil RPC yang dipakai layar (live, `.agents/logs/screen-rpc-check.log`):**
+
+```text
+add_performance_note(text,text,text,text) | auth_exec=true | anon_exec=false
+admin_get_badges() | auth_exec=true | anon_exec=false
+admin_get_referrals() | auth_exec=true | anon_exec=false
+get_performance_notes(text) | auth_exec=true | anon_exec=false
+get_worker_badges(text) | auth_exec=true | anon_exec=false
+get_worker_referrals(text) | auth_exec=true | anon_exec=false
+TIDAK ADA: request_letter
+```
+
+`add_performance_note` parameter live: `p_nrp,p_author,p_type,p_content` — sama persis dengan yang dikirim `PerformanceNotes.tsx`.
+
+| Layar | Berkas | Tombol tulis | Status |
+|---|---|---|---|
+| Referral | `ReferralPage.tsx` | tidak ada (DataTable + MetricCard) | aman, baca saja |
+| Badge/penghargaan | `BadgesPage.tsx` | tidak ada (DataTable) | aman, baca saja |
+| Surat/letter | — | tidak ada layar, tidak ada route | aman |
+| Catatan kinerja | `PerformanceNotes.tsx` | "➕ Tambah Catatan" → `add_performance_note` | JALAN (RPC beda nama, ada, `auth_exec=true`, arg cocok) |
+| Offline | `OfflineIndicator.tsx`, `public/sw.js` | tidak ada tombol; banner hanya teks | tidak ada tombol mati, tetapi teks "menyinkronkan data..." menyesatkan: `SYNC_QUEUE` tidak punya listener di `src/` (0 hit) |
+
+**Kesimpulan:** tidak ada tombol tulis mati. Satu temuan kosmetik: banner offline menjanjikan sinkronisasi yang tidak terjadi. Tidak ada kode yang diubah pada sesi ini.
