@@ -1214,3 +1214,58 @@ validate_license(text) | auth=false | gate=no   tabel: company_licenses=0, busin
 ```
 
 Temuan tambahan dari bukti ini: `download_payslip`/`download_tax_form` sudah `gate=yes` (ada cek admin) tetapi tanpa grant; `admin_set_role` satu-satunya yang bisa dipanggil `authenticated` dan menulis `user_roles`; `get_worker_medical` membaca `system_owner_identity` (1 baris), bukan tabel medis — indikasi badan fungsi perlu ditinjau bila fitur medis dihidupkan.
+### Verifikasi ulang Batch 12 (2026-12-12, sesi lanjutan)
+
+Batch 12 sudah dieksekusi di migrasi **370** (checksum `2e58afae…`, commit `296a7fc`). Permintaan menjalankan ulang tidak membuat migrasi baru karena 18 fungsi sudah tidak ada di live.
+
+```text
+NAMES 18
+== FUNCTIONS (0) ==
+MISSING: create_exit_interview, create_overtime_request, create_reimbursement, create_shift_swap,
+create_travel_request, submit_exit_interview, submit_referral, submit_reimbursement,
+submit_resignation, submit_travel_request, submit_voice, request_letter, request_shift_swap,
+request_training, send_recognition, add_perf_note, complete_onboarding_task, offline_sync_push
+views: 0
+matviews: 0
+policies: 0
+triggers: 0
+other_funcs: 0
+cron: 0
+depend: 0
+src: 0
+supabase/functions: 0
+```
+
+### Pemetaan penulis pengganti (live + src)
+
+```text
+== PENGGANTI DI LIVE ==
+admin_approve_shift_swap(text,text) | auth_exec=true
+admin_get_exit_interviews() | auth_exec=true
+admin_reject_shift_swap(text,text) | auth_exec=true
+create_facility_request(text,text,text,text) | auth_exec=true
+create_okr(text,text,text) | auth_exec=true
+create_worker_request(text,text,text,text) | auth_exec=true
+get_onboarding_tasks(text) | auth_exec=true
+get_worker_payroll(text) | auth_exec=true
+submit_idea(text,text,text,text) | auth_exec=true
+submit_request(text,text,text) | auth_exec=true
+submit_survey(integer,text,jsonb,integer) | auth_exec=true
+submit_whistleblower(text,text) | auth_exec=true
+TIDAK ADA: (none)
+tabel offline_sync: 1
+```
+
+| Alur | Penulis mati (sudah DROP) | Pengganti live | Bukti src |
+|---|---|---|---|
+| Cuti/lembur/reimburse/travel | `create_overtime_request`, `create_reimbursement`, `submit_reimbursement`, `create_travel_request`, `submit_travel_request` | `create_worker_request(text,text,text,text)`, `submit_request(text,text,text)` | `WorkerOvertime.tsx:84`, `TrainingForm.tsx:48,71`, `ContinuousPerf.tsx:48`, `MultiStepRequest.tsx:47` |
+| Tukar shift | `create_shift_swap`, `request_shift_swap` | `admin_approve_shift_swap`, `admin_reject_shift_swap` | `DetailPageFactory.tsx:48` |
+| Onboarding | `complete_onboarding_task` | `get_onboarding_tasks(text)` | `OnboardingWorkflow.tsx:15` |
+| Exit interview | `create_exit_interview`, `submit_exit_interview` | `admin_get_exit_interviews()` | `Offboarding.tsx:83` |
+| Referral | `submit_referral` | `admin_get_referrals`, `get_worker_referrals` (pembaca); penulis baru belum ada | `ReferralPage.tsx:22,25` |
+| Suara/ide | `submit_voice` | `submit_idea(text,text,text,text)` | `VoiceIdeasPage.tsx:41` |
+| Pengaduan | — | `submit_whistleblower(text,text)` | `WhistleblowingPage.tsx:45` |
+| Survey | — | `submit_survey(...)` | `SurveyPage.tsx:87` |
+| Sinkron offline | `offline_sync_push(jsonb)` | tabel `offline_sync` masih ada (1 baris info skema); RPC pengganti belum ada | 0 hit `src/` |
+
+Temuan: alur **referral** (tulis) , **recognition** (`send_recognition`), **letter** (`request_letter`), **perf note** (`add_perf_note`), dan **offline sync** tidak punya penulis pengganti bernama lain di `src/`. Saat ini tidak ada layar yang menulis data itu, jadi tidak ada alur yang rusak karena DROP. Bila fitur itu dihidupkan lagi, RPC penulis harus dibuat baru.
