@@ -547,3 +547,150 @@ Tidak ada kode yang diubah untuk pemeriksaan ini.
 **Alasan:** `verify:artifacts` hanya memindai `ARCHITECTURE.md`; `verify:numeric` memindai semua `.md` ter-track. Drift 17 klaim kemarin lolos lokal dan baru merah di CI.
 
 **Gate:** `verify:numeric` 0 drift, `verify:artifacts` 0 drift, `verify:encoding` 0 file non-UTF8 (lihat log mentah di bawah).
+## [2026-12-12] P3-F14-BZ Batch 10 — DROP 23 pembaca katalog/worker (migrasi 366)
+
+**Ruang lingkup:** `get_badges_leaderboard`, `get_coaching_catalog`, `get_document_types`, `get_emergency_procedures`, `get_legal_documents`, `get_penalty_matrix`, `get_training_catalog`, `get_vacancy_list`, `get_benefit_catalog`, `get_compliance_catalog`, `get_approval_config`, `get_worker_capability`, `get_worker_career`, `get_worker_exit`, `get_worker_notifications`, `get_worker_relations`, `get_worker_skills`, `get_employee_custom_fields`, `get_employee_documents`, `get_employee_mutations`, `get_capability_gap`, `get_competency_matrix`, `get_people_search` (23 nama).
+
+### Probe ulang 7 sumber (sebelum DROP)
+
+```
+NAMES 23
+== FUNCTIONS (23) ==
+get_approval_config(text) | auth_exec=false | anon_exec=false | secdef=true
+get_badges_leaderboard() | auth_exec=false | anon_exec=false | secdef=true
+get_benefit_catalog() | auth_exec=false | anon_exec=false | secdef=true
+get_capability_gap(text) | auth_exec=false | anon_exec=false | secdef=true
+get_coaching_catalog() | auth_exec=false | anon_exec=false | secdef=true
+get_competency_matrix() | auth_exec=false | anon_exec=false | secdef=true
+get_compliance_catalog() | auth_exec=false | anon_exec=false | secdef=true
+get_document_types() | auth_exec=false | anon_exec=false | secdef=true
+get_emergency_procedures() | auth_exec=false | anon_exec=false | secdef=false
+get_employee_custom_fields(text) | auth_exec=false | anon_exec=false | secdef=true
+get_employee_documents(text) | auth_exec=false | anon_exec=false | secdef=true
+get_employee_mutations(text) | auth_exec=false | anon_exec=false | secdef=true
+get_legal_documents() | auth_exec=false | anon_exec=false | secdef=true
+get_penalty_matrix() | auth_exec=false | anon_exec=false | secdef=true
+get_people_search(text) | auth_exec=false | anon_exec=false | secdef=true
+get_training_catalog() | auth_exec=false | anon_exec=false | secdef=true
+get_vacancy_list() | auth_exec=false | anon_exec=false | secdef=true
+get_worker_capability(text) | auth_exec=false | anon_exec=false | secdef=true
+get_worker_career(text) | auth_exec=false | anon_exec=false | secdef=true
+get_worker_exit(text) | auth_exec=false | anon_exec=false | secdef=true
+get_worker_notifications(text) | auth_exec=false | anon_exec=false | secdef=true
+get_worker_relations(text) | auth_exec=false | anon_exec=false | secdef=true
+get_worker_skills(text) | auth_exec=false | anon_exec=false | secdef=true
+MISSING: (none)
+views: 0
+matviews: 0
+policies: 0
+triggers: 0
+other_funcs: 0
+cron: 0
+depend: 0
+src: 0
+supabase/functions: 0
+```
+
+Catatan metode: scan `src/` dan edge pertama kali gagal karena shell `grep` tidak tersedia (`The system cannot find the path specified`), sehingga hasil "0" tidak sah. Skrip diganti ke pembacaan berkas langsung (walk): src 160 berkas, edge 10 berkas, 0 hit.
+
+### Dry-run
+
+```
+berkas    : 366_drop_dead_catalog_worker_readers.sql
+versi     : 366
+checksum  : 68daa68f061d0b0bc7ae58baa3f5b4e436c46acb8f2c07f82911fe852e9508ae
+status    : belum terdaftar
+
+DRY RUN — tidak ada yang dijalankan. Tambahkan --apply untuk menerapkan.
+```
+
+### Apply
+
+```
+berkas    : 366_drop_dead_catalog_worker_readers.sql
+versi     : 366
+checksum  : 68daa68f061d0b0bc7ae58baa3f5b4e436c46acb8f2c07f82911fe852e9508ae
+status    : DITERAPKAN + terdaftar + checksum terverifikasi (675ms)
+```
+
+### Probe sesudah apply
+
+```
+NAMES 23
+== FUNCTIONS (0) ==
+MISSING: get_badges_leaderboard, get_coaching_catalog, get_document_types, get_emergency_procedures, get_legal_documents, get_penalty_matrix, get_training_catalog, get_vacancy_list, get_benefit_catalog, get_compliance_catalog, get_approval_config, get_worker_capability, get_worker_career, get_worker_exit, get_worker_notifications, get_worker_relations, get_worker_skills, get_employee_custom_fields, get_employee_documents, get_employee_mutations, get_capability_gap, get_competency_matrix, get_people_search
+views: 0
+matviews: 0
+policies: 0
+triggers: 0
+other_funcs: 0
+cron: 0
+depend: 0
+src: 0
+supabase/functions: 0
+```
+
+### Baseline
+
+```
+wrote supabase/baseline/000_baseline_schema.sql
+  1009.4 KB, 6124 baris
+  tabel 202 | fungsi 440 | view 1 | sequence 92 | cron 5
+ditulis: supabase/baseline/010_baseline_config_data.sql
+  tabel referensi : 17
+  baris data      : 584
+  cap migrasi     : 289
+  ukuran          : 297.0 KB
+```
+
+### Guard MERAH dulu (§0.19), lalu sinkron dokumen
+
+```
+NUMERIC_EXIT=1
+  DRIFT functions                claim=581 live=558 ARCHITECTURE.md:132
+  DRIFT functions                claim=581 live=558 DISASTER_RECOVERY.md:81
+  DRIFT functions                claim=581 live=558 docs/forensic/CONSTANTS-INVENTORY.md:20
+  DRIFT functions                claim=581 live=558 supabase/baseline/README.md:24
+  DRIFT migrations-tracked       claim=288 live=289 ARCHITECTURE.md:133
+  DRIFT migrations-tracked       claim=288 live=289 docs/forensic/CONSTANTS-INVENTORY.md:21
+  DRIFT max-version              claim=365 live=366 docs/forensic/CONSTANTS-INVENTORY.md:21
+  DRIFT migration-folder-count   claim=288 live=289 SECURITY.md:47
+=== RINGKASAN: 8 drift, 9 warning, 44 klaim dicek ===
+ARTIFACTS_EXIT=1
+  DRIFT Functions            dok=581 live=558
+  DRIFT Migrations tracked   dok=288 live=289
+=== RINGKASAN: 2 drift, 0 warning ===
+```
+
+Dokumen disinkronkan ke live: functions 558, migrations tracked 289, max version 366, migration folder count 289.
+
+### Gate sesudah sinkron (tree saat commit)
+
+```
+TYPES_EXIT=0
+RPCKEYS_EXIT=0
+OK worker_update_profile
+
+Done. failures=0
+ARTIFACTS_EXIT=0
+
+verify:artifacts OK — artefak turunan sinkron dengan live.
+NUMERIC_EXIT=0
+
+verify:numeric OK — klaim angka sinkron (atau hanya WARN pada kategori yang diizinkan).
+BUILD_EXIT=0
+TESTCOUNT_EXIT=0
+verify:test-count OK — angka test sinkron.
+```
+
+### Catatan dependensi baru yang ditemukan probe-7-sumber tidak menangkap
+
+`scripts/verify-rpc-keys.mjs` punya daftar statis `workerScopedExtras` yang memeriksa keberadaan nama di `pg_proc`. Enam nama batch ini ada di daftar itu (`get_worker_capability`, `get_worker_career`, `get_worker_exit`, `get_worker_notifications`, `get_worker_relations`, `get_worker_skills`). Keenam nama dikeluarkan dari daftar di commit yang sama, kalau tidak `verify:rpc-keys` akan melaporkan MISSING FUNCTIONS.
+
+### Dampak lintas-page: worker → admin → dashboard → owner
+
+Semua 23 fungsi `auth_exec=false` dan `anon_exec=false`, jadi tidak bisa dipanggil role `authenticated` (worker/admin/dashboard/owner) maupun `anon`. Tidak ada hit di `src/` (160 berkas) atau `supabase/functions/` (10 berkas). Tidak ada halaman yang memakai RPC ini, jadi keempat page tidak terdampak. `build` EXIT 0.
+
+### Status
+
+Public functions 581 → **558**. Sisa rencana batch 11–13 belum dieksekusi. Batch 10 SELESAI.

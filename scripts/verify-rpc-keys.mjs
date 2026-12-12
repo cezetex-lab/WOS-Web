@@ -45,12 +45,14 @@ let sorted = [...rpcs].sort();
 // Also exercise worker-scoped RPCs even if not referenced in src/, so schema
 // drift on those is caught by this guard.
 const workerScopedExtras = [
+  // Batch 10 (migrasi 366) menghapus get_worker_capability/career/exit/notifications/relations/skills
+  // karena dead code; nama itu dikeluarkan dari daftar ini supaya tidak dilaporkan MISSING.
   'get_worker_activities','get_worker_attendance','get_worker_badges','get_worker_benefits',
-  'get_worker_capability','get_worker_career','get_worker_certifications','get_worker_engagement',
-  'get_worker_exit','get_worker_kpi','get_worker_learning','get_worker_leave','get_worker_medical',
-  'get_worker_narrative','get_worker_notifications','get_worker_overtime','get_worker_payroll',
-  'get_worker_payroll_secure','get_worker_profile','get_worker_referrals','get_worker_relations',
-  'get_worker_requests','get_worker_skills','get_worker_status','get_worker_tasks','submit_voice',
+  'get_worker_certifications','get_worker_engagement',
+  'get_worker_kpi','get_worker_learning','get_worker_leave','get_worker_medical',
+  'get_worker_narrative','get_worker_overtime','get_worker_payroll',
+  'get_worker_payroll_secure','get_worker_profile','get_worker_referrals',
+  'get_worker_requests','get_worker_status','get_worker_tasks','submit_voice',
 ];
 for (const r of workerScopedExtras) if (!sorted.includes(r)) sorted.push(r);
 sorted.sort();

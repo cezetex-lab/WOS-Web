@@ -30,7 +30,7 @@
 Bukti konsumen: `src/features/platform/integrations/Integrations.tsx` memakai `admin_get_webhooks`,
 `admin_create_webhook`, `admin_get_webhook_logs`. Vendor tidak punya UI.
 
-## Batch 10 — katalog + pembaca worker (23)
+## Batch 10 — katalog + pembaca worker (23) — ✅ SELESAI 2026-12-12 (migrasi 366, checksum `68daa68f…`; public functions 581 → 558)
 
 `get_badges_leaderboard`, `get_coaching_catalog`, `get_document_types`, `get_emergency_procedures`,
 `get_legal_documents`, `get_penalty_matrix`, `get_training_catalog`, `get_vacancy_list`,

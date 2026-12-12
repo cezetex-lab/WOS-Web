@@ -2213,6 +2213,11 @@ BEGIN
     VALUES ('365', '365_drop_dead_webhook_vendor.sql', 'aece9a4f7e5a1aebe43bc1c29ea98c198a37891b302a1381398bd40ac31f66b4', 'baseline install (schema dari DB live)');
     v_n := v_n + 1;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '366_drop_dead_catalog_worker_readers.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('366', '366_drop_dead_catalog_worker_readers.sql', '68daa68f061d0b0bc7ae58baa3f5b4e436c46acb8f2c07f82911fe852e9508ae', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
   RAISE NOTICE 'schema_migrations: % baris baru dicap', v_n;
 END $$;
 
