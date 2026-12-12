@@ -1750,3 +1750,54 @@ hits "menyinkronkan": 0
 ```
 
 **Dampak lintas-page:** worker → admin → dashboard → owner: komponen `OfflineIndicator` global, jadi teks baru terlihat di keempat area. `sw.js` baru berlaku setelah service worker memperbarui cache (browser mengambil `sw.js` saat reload berikutnya). Push notification, fetch/cache, dan SPA fallback tidak berubah. Tidak ada perubahan DB.
+## [2026-12-12] Perbaiki asersi urutan CI di `text-encoding-guard.test.ts`
+
+**Masalah.** Tes `wired ke CI setelah step Verify numeric claims` masih menuntut urutan LAMA (`iEnc > iNum`). Commit 52cdd72 memindahkan `Verify numeric claims` ke sesudah `Unit test`, sehingga asersi itu gagal (`expected 3973 to be greater than 6636`) dan step `Unit test` merah di CI run 252–255. Semua step sesudahnya (test count, freshness, numeric, build) jadi `skipped`.
+
+**Perubahan.** `tests/unit/text-encoding-guard.test.ts` — nama tes jadi `wired ke CI sebelum Unit test, verify:numeric sesudahnya`, dan asersinya:
+
+```diff
+- expect(iEnc).toBeGreaterThan(iNum); // setelah verify:numeric
+- expect(iTest).toBeGreaterThan(iEnc); // sebelum Unit test
++ expect(iTest).toBeGreaterThan(iEnc); // encoding sebelum Unit test
++ expect(iNum).toBeGreaterThan(iTest); // verify:numeric sesudah Unit test
+```
+
+Komentar ditambah: alasan `verify:numeric` harus sesudah suite (klaim `unit-total` membaca `.vitest/test-result.json`).
+
+**Bukti sebelum perbaikan** (dari sesi sebelumnya, tree yang sama):
+
+```text
+× wired ke CI setelah step Verify numeric claims 11ms
+AssertionError: expected 3973 to be greater than 6636
+ ❯ tests/unit/text-encoding-guard.test.ts:174:18
+```
+
+**Bukti sesudah perbaikan.** Suite penuh (`--reporter=default --reporter=json --outputFile=.vitest/test-result.json`):
+
+```text
+ ✓  node  tests/unit/text-encoding-guard.test.ts (9 tests) 769ms
+ Test Files  50 passed (50)
+      Tests  301 passed | 4 todo (305)
+SUITE_EXIT=0
+```
+
+**Gate:**
+
+```text
+LINT_EXIT=0
+TYPES_EXIT=0
+BUILD_EXIT=0
+TESTCOUNT_EXIT=0
+FRESHNESS_EXIT=0
+NUMERIC_EXIT=0
+ARTIFACTS_EXIT=0
+```
+
+```text
+verify:test-count OK — angka test sinkron. (0 drift, 0 warning; total 305, berkas 50)
+verify:test-freshness OK — JSON segar + lengkap.
+verify:numeric OK — klaim angka sinkron.
+```
+
+**Dampak lintas-page:** worker → admin → dashboard → owner: tidak ada. Perubahan hanya berkas tes; build produksi tidak memuat `tests/`, jadi tidak perlu deploy.

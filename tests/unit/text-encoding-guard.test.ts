@@ -163,7 +163,7 @@ describe('text-encoding-guard — source guard', () => {
     expect(pkg.scripts['verify:encoding']).toBe('node scripts/verify-text-encoding.mjs');
   });
 
-  it('wired ke CI setelah step Verify numeric claims', () => {
+  it('wired ke CI sebelum Unit test, verify:numeric sesudahnya', () => {
     const yml = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
     expect(yml).toMatch(/- name: Verify text encoding/);
     expect(yml).toMatch(/run: npm run verify:encoding/);
@@ -171,7 +171,10 @@ describe('text-encoding-guard — source guard', () => {
     const iEnc = yml.indexOf('Verify text encoding');
     const iTest = yml.indexOf('- name: Unit test');
     expect(iNum).toBeGreaterThan(-1);
-    expect(iEnc).toBeGreaterThan(iNum); // setelah verify:numeric
-    expect(iTest).toBeGreaterThan(iEnc); // sebelum Unit test
+    // Urutan 2026-12-12: encoding + guard doc statis dulu, lalu suite, lalu
+    // guard yang membaca artefak suite (`verify:numeric` butuh test-result.json
+    // dari step Unit test karena klaim unit-total sumbernya berkas itu).
+    expect(iTest).toBeGreaterThan(iEnc); // encoding sebelum Unit test
+    expect(iNum).toBeGreaterThan(iTest); // verify:numeric sesudah Unit test
   });
 });
