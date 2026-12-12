@@ -2221,3 +2221,20 @@ Suite: Test Files 50 passed (50)
 Rollback pre-image: `supabase/migrations/rollback/374_rollback.sql` (11338 byte, 8 `CREATE OR REPLACE FUNCTION` + `REVOKE ALL … FROM PUBLIC` + `GRANT EXECUTE … TO service_role`).
 
 Dampak lintas-page: worker → admin → dashboard → owner — tidak terdampak (0 rujukan di `src/` dan edge; fungsi hanya bisa dipanggil `service_role`, dan tidak ada pemanggil).
+## 2026-12-12 — Deploy produksi commit `08d2b28` (migrasi 374, 8 fungsi lisensi/billing)
+
+CI: `run 270 | id=48954435196 | CI | completed | success`.
+
+Perintah: `npx vercel deploy --prod --yes --scope cezetex-lab`.
+```
+DEPLOY_EXIT=0
+```
+URL deployment: `https://insightwos-382zyu6az-cezetex-lab.vercel.app`.
+
+Verifikasi HTTP:
+```
+PROD_HTTP=200
+DEPLOYMENT_HTTP=302
+```
+
+Dampak lintas-page: worker → admin → dashboard → owner — tidak terdampak (8 fungsi hanya bisa dipanggil `service_role`, 0 rujukan di `src/` dan edge).
