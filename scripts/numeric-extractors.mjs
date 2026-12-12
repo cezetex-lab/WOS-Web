@@ -52,28 +52,20 @@ export const extractors = {
   },
 
   /**
-   * Total test — dihitung dari berkas test (walk tests/ + count it/test calls).
-   * NON-STALE: tidak bergantung .vitest/test-result.json (C-P2-07).
-   * Approximation: menghitung baris yang memuat it( / test( ; komentar/string
-   * bisa menambah false-positive, tapi selalu current.
+   * Total test — dari JSON vitest (`.vitest/test-result.json`), sama dengan
+   * `verify:test-count` dan `doc-claims-vs-live`. Metodologi WAJIB identik:
+   * hitung statis `it(`/`test(` (C-P2-07) memberikan angka LEBIH KECIL dari
+   * suite nyata karena test hasil `it.each`/loop tidak dihitung, sehingga dua
+   * guard memberi angka berbeda untuk baris dokumen yang sama (305 vs 295,
+   * 2026-12-12). Kembalikan NULL bila JSON belum ada -> guard melaporkan skip,
+   * bukan membandingkan angka statis yang menyesatkan. Kesegaran JSON dijaga
+   * `verify:test-freshness` dan urutan CI (step Unit test menulis JSON dulu).
    */
   'unit-total': () => {
-    const walk = (dir, out = []) => {
-      if (!fs.existsSync(dir)) return out;
-      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-        const p = path.join(dir, e.name);
-        if (e.isDirectory()) walk(p, out);
-        else if (/\.test\.(ts|tsx)$/.test(e.name)) out.push(p);
-      }
-      return out;
-    };
-    let total = 0;
-    for (const f of walk('tests')) {
-      const src = fs.readFileSync(f, 'utf8');
-      const matches = src.match(/\b(it|test)\s*\(/g);
-      if (matches) total += matches.length;
-    }
-    return total;
+    const jsonPath = path.resolve('.vitest/test-result.json');
+    if (!fs.existsSync(jsonPath)) return null;
+    const j = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+    return j.numTotalTests ?? null;
   },
 
   /** Jumlah berkas test `tests/**\/*.test.{ts,tsx}` (walk disk). Angka: number. */
