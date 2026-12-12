@@ -13,9 +13,10 @@
  * CARA KERJA (PENTING — soal biaya CI)
  *   Script ini TIDAK menjalankan vitest sendiri. Ia membaca JSON yang sudah
  *   dihasilkan step `Unit test` di ci.yml. Jadi guard menambah ~0 detik.
- *   Kalau JSON tidak ada, fall back ke menghitung berkas test saja (tanpa
- *   menjalankan suite) — itu cukup menangkap kasus yang paling sering
- *   (test/berkas baru tapi dokumen tidak ditulis ulang).
+ *   Kalau JSON tidak ada → **FAIL (exit 1)**, bukan WARN. Artefak yang hilang
+ *   berarti angka `total tests` / `SECURITY.md unit` tidak bisa dibandingkan
+ *   sama sekali; melaporkannya sebagai WARN = hijau palsu (kelas P14-ext-2).
+ *   Satu-satunya jalan melewati cek suite adalah flag eksplisit `--offline`.
  *
  * PEMAKAIAN
  *   node scripts/verify-test-count.mjs                       # baca .vitest/test-result.json
@@ -151,11 +152,16 @@ if (suite) {
     );
   }
 } else {
-  warnings++;
+  // Artefak wajib. Kalau hilang, angka `total tests` + `SECURITY.md unit`
+  // tidak bisa dibandingkan → MERAH. Jangan pernah WARN di sini: warn + exit 0
+  // membuat guard diam saat artefak tidak ada (hijau palsu).
+  failures++;
   console.log(
-    `\n  ${W.warn}WARN${W.off}  JSON suite tidak ditemukan (${jsonPath}) — hanya berkas yang dicek.\n` +
+    `\n  ${W.fail}FAIL${W.off}  JSON suite tidak ditemukan (${jsonPath}) — artefak wajib tidak ada.\n` +
+      `         Angka "total tests" + "SECURITY.md unit" TIDAK bisa diverifikasi.\n` +
       `         Di CI, step "Unit test" menulis JSON ke path itu sebelum guard ini jalan.\n` +
-      `         Jalankan manual: npx vitest run --reporter=json --outputFile=.vitest/test-result.json`,
+      `         Jalankan manual: npx vitest run --reporter=json --outputFile=.vitest/test-result.json\n` +
+      `         (atau pakai --offline bila memang hanya ingin menghitung berkas test)`,
   );
 }
 

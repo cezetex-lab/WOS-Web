@@ -1496,3 +1496,65 @@ after : {"nrp":"NRP100","author_nrp":"NRP100","note_type":"feedback","content":"
 **Batas worker.** `add_performance_note` (live) sekarang bergerbang: `IF NOT (authz_is_owner() OR authz_check_admin('performance.review')) THEN RETURN {"ok":false,"msg":"Akses ditolak."}`. Jadi klik Simpan sebagai worker akan menghasilkan `ok:false`; tombol hanya berhasil untuk owner/admin dengan izin `performance.review`. Layar juga tidak menampilkan pesan saat RPC gagal (`addNote` hanya menutup modal bila `data?.ok`), sehingga kegagalan tidak terlihat oleh pengguna.
 
 **Gate.** Tidak ada perubahan kode. `ESLINT_EXIT=0`, `TYPES_EXIT=0` tidak dijalankan ulang (tanpa perubahan src) — sesi ini hanya uji runtime + catatan.
+## [2026-12-12] verify:test-count MERAH saat artefak JSON hilang
+
+**Perubahan.** `scripts/verify-test-count.mjs`: JSON suite (`.vitest/test-result.json`) tidak ada sekarang dihitung sebagai **drift** (`failures++`, pesan `FAIL … artefak wajib tidak ada.`, exit 1). Sebelumnya `warnings++` lalu exit 0 — hijau palsu saat artefak hilang. Satu-satunya jalan melewati cek suite tetap flag eksplisit `--offline`. Header script ikut diperbarui.
+
+**Bukti RED** (JSON dipindah ke `.agents/tmp/test-result.json.bak`):
+
+```text
+=== verify:test-count — ARCHITECTURE.md §7.5 vs suite aktual ===
+
+  -- jumlah berkas test (repo vs dokumen) --
+  OK    test files         50
+
+  FAIL  JSON suite tidak ditemukan (.vitest/test-result.json) — artefak wajib tidak ada.
+         Angka "total tests" + "SECURITY.md unit" TIDAK bisa diverifikasi.
+         Di CI, step "Unit test" menulis JSON ke path itu sebelum guard ini jalan.
+         Jalankan manual: npx vitest run --reporter=json --outputFile=.vitest/test-result.json
+         (atau pakai --offline bila memang hanya ingin menghitung berkas test)
+
+=== RINGKASAN: 1 drift, 0 warning ===
+
+verify:test-count GAGAL — angka test di ARCHITECTURE.md tidak sinkron.
+TESTCOUNT_EXIT=1
+```
+
+RED `verify:numeric` pada kondisi yang sama (artefak hilang = FAIL, bukan skip):
+
+```text
+=== RINGKASAN: 1 drift, 9 warning, 42 klaim dicek ===
+
+verify:numeric GAGAL — 1 klaim angka tidak sinkron dengan live.
+NUMERIC_EXIT=1
+```
+
+**Bukti GREEN** (JSON dipulihkan, ukuran 103777 byte, mtime Dec 12 11:24):
+
+```text
+=== verify:test-count — ARCHITECTURE.md §7.5 vs suite aktual ===
+
+  -- jumlah berkas test (repo vs dokumen) --
+  OK    test files         50
+
+  -- hasil suite (dari vitest JSON) --
+  OK    total tests        305
+  OK    test files         50
+  OK    SECURITY.md unit   305
+  OK    passed+pending+failed+todo 305
+  OK    failed tests       0
+
+=== RINGKASAN: 0 drift, 0 warning ===
+
+verify:test-count OK — angka test sinkron.
+TESTCOUNT_EXIT=0
+```
+
+```text
+verify:numeric OK — klaim angka sinkron (atau hanya WARN pada kategori yang diizinkan).
+NUMERIC_EXIT=0
+```
+
+**Catatan CI.** Urutan step `Unit test` → `Verify test count` → `Verify test freshness` → `Verify numeric claims` sudah benar di `.github/workflows/ci.yml`. CI run 252–255 (52cdd72…731a19b) tetap merah karena `tests/unit/text-encoding-guard.test.ts:174` masih menuntut urutan LAMA (`iEnc > iNum`); akibatnya step 11–14 selalu di-skip, jadi guard baru ini belum pernah jalan di CI. Perbaikan tes itu BELUM dikerjakan (menunggu keputusan user).
+
+**Dampak lintas-page:** worker → admin → dashboard → owner: tidak terdampak. Perubahan hanya skrip gate CI/lokal, tidak menyentuh `src/`, RPC, route, atau menu.
