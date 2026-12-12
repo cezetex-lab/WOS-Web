@@ -1180,3 +1180,37 @@ verify:numeric: 0 drift, 9 warning
 | `check_contract_expiry` | TAHAN | Kandidat cron notifikasi kontrak |
 
 Ringkas: **DROP 5** (`admin_get_certifications`, `get_final_settlement`, `get_near_miss_data`, `get_assets`, `get_user_bu_id`), **TAHAN 9**, **KEPUTUSAN PRODUK 11**.
+### Bukti live per nama (26 signature, `review25-evidence.log`)
+
+Semua: `svc_exec=true`, 0 rujukan di edge/cron/views/matviews/policies/triggers/body fungsi lain/`pg_depend`; `src/` hanya 1 komentar (`get_assets`). Semua `auth_exec=false` kecuali `admin_set_role`.
+
+```text
+admin_get_certifications() | auth=false | gate=no   tabel: certifications=9
+admin_get_payroll_secure(text) | auth=false | gate=no   tabel: hr_payroll=9
+admin_get_whistleblower() | auth=false | gate=no   tabel: whistleblowers=44
+admin_pusat_manage_admin(text,text,text) | auth=false | gate=no   tabel: admin_roles=7, user_roles=17
+admin_set_role(text,integer,text,text) | auth=TRUE | gate=yes   tabel: user_roles=17, audit_log=6292
+check_contract_expiry() | auth=false | gate=no   tabel: (tidak ada tabel dikenal)
+check_rate_limit(text,text,integer,integer) | auth=false | gate=no   tabel: rate_limits=2
+check_rate_limit(text,text,integer) | auth=false | gate=no   tabel: circuit_breaker=0
+download_payslip(text,text) | auth=false | gate=yes   tabel: hr_payroll=9
+download_tax_form(text,integer) | auth=false | gate=yes   tabel: hr_payroll=9
+get_assets(text) | auth=false | gate=no   tabel: assets=0
+get_audit_chain() | auth=false | gate=no   tabel: audit_chain=0
+get_compensation_intelligence(text) | auth=false | gate=no   tabel: hr_payroll=9
+get_config_value(text,text) | auth=false | gate=no   tabel: company_config=83
+get_disciplinary_records() | auth=false | gate=no   tabel: disciplinary_records=0
+get_exit_interviews(text) | auth=false | gate=no   tabel: exit_interviews=1
+get_final_settlement(text) | auth=false | gate=no   tabel: hr_payroll=9, hr_leave=9
+get_master_data() | auth=false | gate=no   tabel: master_divisions=48, master_positions=12, master_job_levels=0, master_employment_status=5, master_locations=7, validation_rules=46
+get_near_miss_data(text) | auth=false | gate=no   tabel: hr_safety=3
+get_salary_adjustments() | auth=false | gate=no   tabel: salary_adjustments=0
+get_user_bu_id() | auth=false | gate=no   tabel: (tidak ada tabel dikenal)
+get_worker_medical(text) | auth=false | gate=no   tabel: system_owner_identity=1
+record_login_attempt(text,text,boolean,text,text) | auth=false | gate=no   tabel: login_attempts=105
+run_workforce_simulation(integer,numeric,text) | auth=false | gate=no   tabel: audit_log=6292
+update_ai_task_status(text,text) | auth=false | gate=no   tabel: hr_ai_tasks=0
+validate_license(text) | auth=false | gate=no   tabel: company_licenses=0, business_units=4
+```
+
+Temuan tambahan dari bukti ini: `download_payslip`/`download_tax_form` sudah `gate=yes` (ada cek admin) tetapi tanpa grant; `admin_set_role` satu-satunya yang bisa dipanggil `authenticated` dan menulis `user_roles`; `get_worker_medical` membaca `system_owner_identity` (1 baris), bukan tabel medis — indikasi badan fungsi perlu ditinjau bila fitur medis dihidupkan.
