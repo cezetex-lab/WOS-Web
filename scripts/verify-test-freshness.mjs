@@ -11,8 +11,11 @@
  *   Kelas bug = guard hijau palsu karena cache basi, identik dengan bundle AJ.
  *
  * CARA KERJA (P20 — GUARD SEBELUM NORMALISASI)
- *   1. Baca mtime .vitest/test-result.json. Kalau tidak ada → WARN + exit 0
- *      (belum dijalankan, bukan error).
+ *   1. Baca mtime .vitest/test-result.json. Kalau tidak ada → **FAIL (exit 1)**,
+ *      bukan WARN. Sama seperti verify:test-count: artefak yang hilang berarti
+ *      kesegaran + kelengkapan tidak bisa dibuktikan sama sekali; melaporkannya
+ *      sebagai WARN membuat guard diam (hijau palsu). Satu-satunya jalan
+ *      melewati cek suite adalah flag eksplisit `--offline` (hanya hitung berkas).
  *   2. Walk tests/ via git ls-files, filter .test.ts / .test.tsx.
  *   3. Cari mtime terbaru dari semua test file.
  *   4. Bandingkan: json_mtime < test_mtime - TOLERANCE → MERAH (exit 1).
@@ -36,7 +39,7 @@
  *   npm run verify:test-freshness
  *   node scripts/verify-test-freshness.mjs [--json <path>] [--tolerance <seconds>] [--offline]
  *
- * Exit 0 = segar + lengkap (atau tidak ada JSON / offline), 1 = basi ATAU tidak lengkap, 2 = error.
+ * Exit 0 = segar + lengkap (atau offline), 1 = JSON tidak ada / basi / tidak lengkap, 2 = error.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -109,16 +112,26 @@ function getNewestMtime(files) {
 function main() {
   console.log(`\n=== verify:test-freshness — mtime .vitest/test-result.json vs tests/ ===\n`);
 
-  // 1. Cek JSON ada?
+  // 1. Cek JSON ada? Artefak wajib — hilang = MERAH (kecuali --offline eksplisit).
   if (!fs.existsSync(JSON_PATH)) {
+    if (OFFLINE) {
+      console.log(
+        `  ${W.pass}OK${W.off}    JSON tidak ada — offline mode (hanya hitung berkas test, tidak validasi)`
+      );
+      console.log(`\n=== RINGKASAN: 0 stale, 0 warning (offline) ===\n`);
+      console.log(`${W.pass}verify:test-freshness OK${W.off} — offline mode.`);
+      process.exit(0);
+    }
     console.log(
-      `  ${W.warn}WARN${W.off}  ${JSON_PATH} tidak ditemukan — belum ada run vitest (atau path salah).\n` +
+      `  ${W.fail}FAIL${W.off}  ${JSON_PATH} tidak ditemukan — artefak wajib tidak ada.\n` +
+      `         Kesegaran + kelengkapan suite TIDAK bisa dibuktikan.\n` +
       `         Di CI, step "Unit test" menulis JSON ke path itu sebelum guard ini jalan.\n` +
-      `         Jalankan manual: npx vitest run --reporter=json --outputFile=.vitest/test-result.json`
+      `         Jalankan manual: npx vitest run --reporter=json --outputFile=.vitest/test-result.json\n` +
+      `         (atau pakai --offline bila memang hanya ingin menghitung berkas test)`
     );
-    console.log(`\n=== RINGKASAN: 0 stale, 1 warning (JSON missing) ===\n`);
-    console.log(`${W.pass}verify:test-freshness OK${W.off} — JSON tidak ada, tidak bisa divalidasi.`);
-    process.exit(0);
+    console.log(`\n=== RINGKASAN: 0 stale, 1 failure (JSON missing) ===\n`);
+    console.error(`${W.fail}verify:test-freshness GAGAL${W.off} — JSON suite tidak ada.`);
+    process.exit(1);
   }
 
   const jsonStat = fs.statSync(JSON_PATH);

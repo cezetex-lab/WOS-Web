@@ -70,9 +70,9 @@ function writeFakeTestFile(dir: string, rel: string): string {
 }
 
 /** Jalankan CLI guard; kembalikan exit code (0 segar+lengkap, 1 stale/incomplete). */
-function runGuard(jsonPath: string, testFiles: string[]): number {
+function runGuard(jsonPath: string, testFiles: string[], extra: string[] = []): number {
   try {
-    const args = [GUARD, `--json=${jsonPath}`, `--tolerance=0`];
+    const args = [GUARD, `--json=${jsonPath}`, `--tolerance=0`, ...extra];
     if (testFiles.length > 0) {
       args.push(`--files=${testFiles.join(',')}`);
     }
@@ -126,15 +126,26 @@ describe('test-freshness-guard — unit', () => {
     });
   });
 
-  it('(c) JSON tidak ada → WARN + exit 0', () => {
+  it('(c) JSON tidak ada → FAIL exit 1 (samakan dengan verify:test-count)', () => {
     withTmp((dir) => {
       const jsonPath = path.join(dir, 'does-not-exist.json');
       const testPath = path.join(dir, 'tests', 'unit', 'c.test.ts');
       fs.mkdirSync(path.dirname(testPath), { recursive: true });
       fs.writeFileSync(testPath, 'import { it } from "vitest"; it("c", () => {});\n', 'utf8');
-      
-      // JSON tidak ada → exit 0 (WARN tapi tidak MERAH)
-      expect(runGuard(jsonPath, [testPath])).toBe(0);
+
+      // Artefak wajib hilang → MERAH, bukan WARN + exit 0 (hijau palsu).
+      expect(runGuard(jsonPath, [testPath])).toBe(1);
+    });
+  });
+
+  it('(c2) JSON tidak ada + --offline → tetap exit 0 (satu-satunya jalan melewati cek suite)', () => {
+    withTmp((dir) => {
+      const jsonPath = path.join(dir, 'does-not-exist.json');
+      const testPath = path.join(dir, 'tests', 'unit', 'c2.test.ts');
+      fs.mkdirSync(path.dirname(testPath), { recursive: true });
+      fs.writeFileSync(testPath, 'import { it } from "vitest"; it("c2", () => {});\n', 'utf8');
+
+      expect(runGuard(jsonPath, [testPath], ['--offline'])).toBe(0);
     });
   });
 
@@ -195,6 +206,10 @@ describe('test-freshness-guard — source guard', () => {
     expect(code).toMatch(/testResults/);
     expect(code).toMatch(/INCOMPLETE/);
     expect(code).toMatch(/jsonFileCount !== expectedFileCount/);
+
+    // Artefak hilang = MERAH (sama seperti verify:test-count), bukan WARN + exit 0.
+    expect(code).toMatch(/JSON suite tidak ada/);
+    expect(code).not.toMatch(/tidak bisa divalidasi/);
 
     // JEBAKAN vitest: `numTotalTestSuites` = jumlah describe-block (91 untuk 30 berkas),
     // bukan jumlah berkas → DILARANG dipakai sebagai proksi kelengkapan.

@@ -1852,7 +1852,7 @@ SIG=admin_set_role(text,integer,text,text)
 
 **Sinkronisasi angka dokumen** (semua DRIFT verify:numeric ditutup):
 - `ARCHITECTURE.md:132` Functions 486 → **477**, overload 19 → **18**; `:133` Migrations tracked 295 → **296**.
-- `docs/forensic/CONSTANTS-INVENTORY.md:20` Functions 486 (+19) → **477 (+18)**; `:21` Migrations tracked 295 (max 372) → **296 (max 373)**.
+- `docs/forensic/CONSTANTS-INVENTORY.md:20` Functions 486 (+19) → **477 (+18)**; `:21` Migrations tracked 295 → **296** dan angka versi tertinggi ikut naik ke **373**.
 - `DISASTER_RECOVERY.md:81` dan `supabase/baseline/README.md:24`: 486 fungsi → **477 fungsi**.
 - `SECURITY.md:47`: 295 berkas → **296 berkas**.
 
@@ -1861,3 +1861,49 @@ SIG=admin_set_role(text,integer,text,text)
 **Gerbang** (mentah): `verify:numeric` → `=== RINGKASAN: 0 drift, 9 warning, 44 klaim dicek ===` exit 0; `verify:artifacts` → `OK migration rows 296`, `OK max(version) 373`, `=== RINGKASAN: 0 drift, 0 warning ===` exit 0; `verify:test-count` → `verify:test-count OK — angka test sinkron.` exit 0; `lint=0`, `check:types=0`, `build=0`.
 
 File migrasi: `supabase/migrations/373_revoke_admin_set_role_drop_nine_dead.sql`; rollback pre-image: `supabase/migrations/rollback/373_rollback.sql` (9 `CREATE OR REPLACE FUNCTION` + grant `authenticated`, 9356 byte; `admin_set_role` tidak perlu dibuat ulang — hanya grant, dikembalikan lewat `GRANT`).
+## 2026-12-12 — `verify:test-freshness` disamakan dengan `verify:test-count`: JSON hilang = MERAH (exit 1)
+
+Masalah: `.vitest/test-result.json` tidak ada → guard hanya WARN lalu exit 0 (hijau palsu; kesegaran + kelengkapan tidak terbukti). `verify:test-count` sudah exit 1 untuk kasus yang sama.
+
+Perubahan (`scripts/verify-test-freshness.mjs`): cabang "JSON tidak ada" kini `FAIL` + `process.exit(1)`; satu-satunya jalan melewati cek suite tetap flag eksplisit `--offline` (hanya hitung berkas). Header komentar diperbarui. Test `tests/unit/test-freshness-guard.test.ts`: kasus (c) jadi `exit 1`, ditambah kasus (c2) `--offline` → `exit 0`, plus source guard menolak frasa lama "tidak bisa divalidasi".
+
+**RED (JSON dipindah dulu)** — `mv .vitest/test-result.json /tmp/test-result.json.bak`:
+```
+  FAIL  .vitest/test-result.json tidak ditemukan — artefak wajib tidak ada.
+         Kesegaran + kelengkapan suite TIDAK bisa dibuktikan.
+         Di CI, step "Unit test" menulis JSON ke path itu sebelum guard ini jalan.
+         Jalankan manual: npx vitest run --reporter=json --outputFile=.vitest/test-result.json
+         (atau pakai --offline bila memang hanya ingin menghitung berkas test)
+
+=== RINGKASAN: 0 stale, 1 failure (JSON missing) ===
+
+verify:test-freshness GAGAL — JSON suite tidak ada.
+FRESHNESS_EXIT=1
+```
+
+**GREEN (JSON dipulihkan + suite penuh dijalankan ulang)**:
+```
+  JSON mtime:     2026-12-12T07:23:45.937Z (1797060225937.5505 ms)
+  Test files:     50 berkas
+  Newest test:    2026-12-12T07:14:33.071Z (1797059673071.7502 ms)
+  OK    test-result.json   JSON segar (selisih -552.9s)
+  Berkas di JSON: 50 (diharapkan 50)
+  OK    test-result.json   lengkap (50/50 berkas)
+
+=== RINGKASAN: 0 stale, 0 warning ===
+
+verify:test-freshness OK — JSON segar + lengkap.
+FRESHNESS_EXIT=0
+```
+
+**Suite penuh** (`npx vitest run --reporter=default --reporter=json --outputFile=.vitest/test-result.json`, log `.agents/logs/vitest-freshness-2026-12-12d.log`): `Test Files  50 passed (50)` · `Tests  302 passed | 4 todo (306)` · `VITEST_EXIT=0`.
+
+**Gerbang mentah**:
+- `npm run verify:test-count` → `=== RINGKASAN: 0 drift, 0 warning ===` → `verify:test-count OK — angka test sinkron.` exit 0.
+- `npm run verify:numeric` → `=== RINGKASAN: 0 drift, 9 warning, 44 klaim dicek ===` exit 0.
+- `npm run verify:artifacts` → `=== RINGKASAN: 0 drift, 0 warning ===` → `verify:artifacts OK` exit 0.
+- `npx eslint tests/unit/test-freshness-guard.test.ts` → `ESLINT_EXIT=0`; `npm run check:types` → `TYPES_EXIT=0`; `npm run build` → `BUILD_EXIT=0`.
+
+**Angka dokumen disinkronkan** (akibat suite +1 test dari kasus c2 dan DROP migrasi 373): `ARCHITECTURE.md` unit tests 305 → **306** dan diagram §7.1 fungsi 486 → **477**; `SECURITY.md` `unit 305/305` → **306/306**; `docs/forensic/CONSTANTS-INVENTORY.md` unit tests 305 → **306**, `FuturePlans.md` §1.3 Total Functions 486 → **477** dan Legacy Overloads 19 → **18** (sisa klaim dari migrasi 373 yang belum ikut disinkronkan).
+
+Dampak lintas-page: worker → admin → dashboard → owner — tidak terdampak (perubahan hanya skrip guard + test; tidak ada route, RPC, session, atau UI).
