@@ -55,17 +55,17 @@ export default function MedicalCheckup() {
                 <div className="flex items-center gap-2">
                   <span className="text-lg">🩺</span>
                   <div>
-                    <span className="text-sm font-bold text-white">{r.name}</span>
+                    <span className="text-sm font-bold text-white">{r.name || r.nrp || '-'}</span>
                     <span className="text-[11px] text-slate-500 ml-2">{r.nrp}</span>
                   </div>
                 </div>
-                <Badge status={r.status} type={r.status === 'COMPLETED' ? 'success' : r.status === 'SCHEDULED' ? 'warning' : 'info'} />
+                <Badge status={r.status || (r.expiry_date ? 'EXPIRED' : 'CHECKUP')} type={r.status === 'COMPLETED' ? 'success' : r.status === 'SCHEDULED' ? 'warning' : 'info'} />
               </div>
-              <div className="text-xs text-slate-300 mb-1">{r.type}</div>
-              {r.results && <div className="text-[11px] text-emerald-400 bg-emerald-500/5 rounded p-1.5">✅ {r.results}</div>}
+              <div className="text-xs text-slate-300 mb-1">{r.type || 'Medical Checkup'}</div>
+              {(r.results || r.result) && <div className="text-[11px] text-emerald-400 bg-emerald-500/5 rounded p-1.5">✅ {r.results || r.result}</div>}
               <div className="flex justify-between text-[11px] text-slate-500 mt-1">
-                <span>BPJS: {r.bpjs}</span>
-                <span>📅 {r.date}</span>
+                <span>Kadaluarsa: {r.expiry_date || r.date || '-'}</span>
+                <span>📅 {r.checkup_date || r.date || '-'}</span>
               </div>
             </GlassCard>
           ))}

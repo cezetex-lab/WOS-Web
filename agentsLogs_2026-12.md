@@ -2378,3 +2378,26 @@ WorkforceSimulation (admin) yang berubah; Dashboard worker/Owner membaca RPC lai
 - **Perubahan:** tambah 1 baris di tabel Reading Map `AGENTS.md` yang merujuk `Alur_Bisnis.md` sebagai dokumen root yang diakui (core bisnis: persona/role, modul bisnis, alur end-to-end, rantai dampak data).
 - **Bukti:** `git diff AGENTS.md` → 1 insertion; `npm run verify:numeric` → RINGKASAN: 0 drift, 9 warning, 45 klaim dicek, EXIT=0.
 - **Dampak lintas-page:** worker → admin → dashboard → owner — tidak terdampak; perubahan hanya dokumentasi (AGENTS.md), tidak menyentuh kode, RPC, DB, atau route.
+## [2026-12-28] Fix kunci respons RPC tidak cocok (batch UI-only)
+
+- **Sumber:** audit read-only 225 callsite RPC di `src/` vs bentuk respons live + `prosrc`. Bukti: `.agents/logs/rpc-live-shapes.json`, `.agents/logs/rpc-key-mismatches-v3.out`.
+- **Perbaikan frontend (18 file):**
+  - `Offboarding.tsx`: checklist baca `item` (fallback `step`), tanggal exit interview fallback `created_at`, settlement baca `thr_prorata`/`pesangon`/`sisa_cuti_paid`.
+  - `IncentiveCalc.tsx`: alert baca `base`/`kpi_factor`/`incentive`.
+  - `CompensationIntel.tsx`: `allowances`/`deductions` fallback ke `allowance`/`deduction`.
+  - `Okrs.tsx`: OKR admin tampilkan `target_value`, `current_value`, `key_result`.
+  - `WorkerActivities.tsx`: tipe/aksi, tanggal, detail fallback ke `action`, `timestamp`, `detail`.
+  - `DivisionsManagement.tsx`: jumlah karyawan pakai `headcount`; kolom rekap disesuaikan.
+  - `MedicalCheckup.tsx`: pakai `checkup_date`, `result`, `expiry_date`.
+  - `BlockManagement.tsx`: pakai `area`, `terrain`, `division`, `status`; hapus akses `total_trees` yang error.
+  - `AssetManagement.tsx`: fallback `asset_name`, `checkin_date`, `checkout_date`, `status`, `serial_number`.
+  - `BoilerMonitor.tsx` & `MesinPress.tsx`: pakai kunci `*_c`, `*_nm`, `*_mm_s`, `*_tph`, `*_kg_hr`, `boiler_*`/`press_*`.
+  - `ProductionDaily.tsx` & `SafetyK3.tsx`: hitung ringkasan/statistik dari baris `data` bila `summary` tidak dikirim RPC.
+  - `WorkforceSimulation.tsx`: riwayat baca `scenario`; hasil `run_simulation` dinormalkan dari `current_hc`/`projected_hc`/`current_profit`/`projected_profit`.
+  - `ModuleManagement.tsx`: agregasi client-side `get_role_overview` per `business_unit` + `role_level`.
+  - `Integrations.tsx`: status channel eksternal pakai `active` (bukan `webhook_url`).
+  - `Admin.tsx`: anomali pakai `detail`/`severity`.
+  - `OwnerDashboard.tsx`: role akun admin fallback `role`.
+- **Gate:** `npx eslint` 18 file LINT_EXIT=0; `npm run check:types` TYPES_EXIT=0; `npm run build` BUILD_EXIT=0.
+- **Belum diperbaiki (butuh keputusan produk/RPC):** `WorkerKpi` (profil & sub-skor tidak ada di RPC), `CertificationsPage` (`certified`/`nama` tidak ada), `WorkerCareer` + `CareerPathPage` (bentuk respons objek vs daftar), `ExportPage` (`admin_export_sheet` stub tanpa CSV), `Home` (`generate_admin_otp` tanpa `otp`, `verify_admin_otp` tanpa `role_level`/`business_unit_id`).
+- **Dampak lintas-page:** worker → admin → dashboard → owner — perbaikan hanya pemetaan kunci tampilan di halaman admin/worker/owner; tidak mengubah RPC, DB, auth, atau kontrak sesi. Deploy tidak dijalankan (keputusan user: commit + push saja).

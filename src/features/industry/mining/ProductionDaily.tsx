@@ -15,7 +15,7 @@ export default function ProductionDaily() {
     setLoading(true);
     try {
       const r = await rpc('get_production_daily');
-      if (r?.ok && r.data) { setData(r.data as any[]); setSummary(r.summary); }
+      if (r?.ok && r.data) { setData(r.data as any[]); setSummary(r.summary || (() => { const rows = r.data as any[]; const t = rows.reduce((s, d) => s + Number(d.target || 0), 0); const a = rows.reduce((s, d) => s + Number(d.actual || 0), 0); return { total_target: t, total_actual: a, efficiency: t > 0 ? Math.round((a / t) * 100) : 0, active_zones: rows.length }; })()); }
     } catch (e) {
       setData([
         { zone: 'PIT-1', product: 'Coal OB', target: 5000, actual: 5250, unit: 'ton', operator_count: 12 },

@@ -51,10 +51,10 @@ export default function IncentiveCalc() {
     try {
       const { data } = await supabase.rpc('calculate_incentive', { p_nrp: calcNrp || nrp });
       if (data?.ok) {
-        alert(`✅ Incentive dihitung!\n\nKPI Bonus: ${formatRupiah(data.kpi_bonus)}\nAttendance: ${formatRupiah(data.attendance_bonus)}\nTotal: ${formatRupiah(data.total)}`);
+        alert(`✅ Incentive dihitung!\n\nGaji Dasar: ${formatRupiah(data.base)}\nFaktor KPI: ${data.kpi_factor ?? 0}%\nInsentif: ${formatRupiah(data.incentive)}`);
         fetchIncentives();
       } else {
-        alert('⚠️ Gagal menghitung incentive: ' + (data?.error || 'Unknown error'));
+        alert('⚠️ Gagal menghitung incentive: ' + (data?.msg || data?.error || 'Unknown error'));
       }
     } catch (e) { }
     setCalculating(false);

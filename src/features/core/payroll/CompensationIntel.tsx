@@ -36,8 +36,8 @@ export default function CompensationIntel() {
   // Latest payroll
   const latest = Array.isArray(payroll) && payroll.length > 0 ? payroll[payroll.length - 1] : {};
   const basic = Number(latest.basic_salary || latest.gaji_pokok || 0);
-  const allowances = Number(latest.allowances || latest.tunjangan || 0);
-  const deductions = Number(latest.deductions || latest.potongan || 0);
+  const allowances = Number(latest.allowances || latest.allowance || latest.tunjangan || 0);
+  const deductions = Number(latest.deductions || latest.deduction || latest.potongan || 0);
   const net = Number(latest.net_salary || latest.gaji_bersih || 0) || (basic + allowances - deductions);
 
   // Trend
@@ -106,7 +106,7 @@ export default function CompensationIntel() {
         ) : (
           <div className="space-y-2">
             {months.reverse().map((m, i) => {
-              const mNet = Number(m.net_salary || m.gaji_bersih || 0) || (Number(m.basic_salary || m.gaji_pokok || 0) + Number(m.allowances || m.tunjangan || 0) - Number(m.deductions || m.potongan || 0));
+              const mNet = Number(m.net_salary || m.gaji_bersih || 0) || (Number(m.basic_salary || m.gaji_pokok || 0) + Number(m.allowances || m.allowance || m.tunjangan || 0) - Number(m.deductions || m.deduction || m.potongan || 0));
               return (
                 <div key={i} className="flex items-center justify-between p-2 bg-slate-900/40 rounded-xl border border-white/5">
                   <span className="text-xs text-slate-400">{m.periode || m.period || '-'}</span>

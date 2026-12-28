@@ -239,7 +239,7 @@ export default function Integrations() {
                       <span className="text-xl">{CHANNEL_ICONS[ch.channel] || '📨'}</span>
                       <div>
                         <p className="text-white text-sm font-semibold capitalize">{ch.channel}</p>
-                        <p className="text-slate-400 text-xs">{ch.webhook_url ? '✅ Configured' : '⚠️ No URL'}</p>
+                        <p className="text-slate-400 text-xs">{ch.active ? '✅ Channel aktif' : '⚠️ Channel nonaktif'}</p>
                       </div>
                     </div>
                     <Badge status={ch.active ? '🟢 Active' : '⚪ Off'} type={ch.active ? 'success' : 'default'} />

@@ -72,7 +72,7 @@ export default function WorkforceSimulation() {
         setResult({
           scenario: selectedScenario,
           params: { ...params },
-          result: data.result || data,
+          result: data.result || { new_hc: data.projected_hc ?? data.new_hc, turnover_loss: Math.max(0, Number(data.current_hc || 0) - Number(data.projected_hc ?? data.current_hc ?? 0)), hiring_gain: Math.max(0, Number(data.projected_hc ?? data.current_hc ?? 0) - Number(data.current_hc || 0)), cost_change: 0, profit_impact: Number(data.projected_profit || 0) - Number(data.current_profit || 0) },
           headline: data.msg || 'Simulasi selesai',
         });
       } else {
@@ -211,7 +211,7 @@ export default function WorkforceSimulation() {
             <div className="space-y-2">
               {simulations.map((sim) => (
                 <div key={sim.id} className="bg-slate-800/30 rounded-lg p-2">
-                  <p className="text-white text-xs">{sim.scenario_name || sim.id}</p>
+                  <p className="text-white text-xs">{sim.scenario_name || sim.scenario || sim.id}</p>
                   <p className="text-slate-500 text-[11px]">{new Date(sim.created_at).toLocaleString('id-ID')}</p>
                 </div>
               ))}

@@ -63,7 +63,7 @@ export default function ModuleManagement() {
     setModules(Array.isArray(mods) ? mods as Module[] : []);
     setAuditLog(Array.isArray(logs) ? logs as Record<string, unknown>[] : []);
     setBusinessUnits(Array.isArray(bu) ? bu as BusinessUnit[] : []);
-    setRoleStats(Array.isArray(roles) ? roles as RoleStat[] : []);
+    setRoleStats(Array.isArray(roles) ? (() => { const m = new Map<string, RoleStat>(); for (const row of roles as { business_unit?: string; business_unit_id?: string; role_level?: number }[]) { const buId = row.business_unit_id ?? row.business_unit ?? ''; const lvl = Number(row.role_level ?? 1); const key = buId + '|' + lvl; const cur = m.get(key); if (cur) cur.count++; else m.set(key, { business_unit_id: buId, role_level: lvl, count: 1 }); } return [...m.values()]; })() : []);
     setLoading(false);
   }
 

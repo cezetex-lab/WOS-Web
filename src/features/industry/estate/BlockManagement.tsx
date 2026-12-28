@@ -30,8 +30,8 @@ export default function BlockManagement() {
 
   if (loading) return <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center"><LoadingSpinner text="Memuat data blok..." /></div>;
 
-  const totalArea = blocks.reduce((s, b) => s + b.area_ha, 0);
-  const totalTrees = blocks.reduce((s, b) => s + b.total_trees, 0);
+  const totalArea = blocks.reduce((s, b) => s + (b.area_ha ?? b.area ?? 0), 0);
+  const activeBlocks = blocks.filter(b => b.status === 'ACTIVE').length;
   const statusColor: Record<string, string> = { ACTIVE: 'success', YOUNG: 'info', REPLANTING: 'warning' };
 
   return (
@@ -42,8 +42,8 @@ export default function BlockManagement() {
 
         <div className="grid grid-cols-3 gap-2 mb-4">
           <GlassCard className="text-center p-3"><div className="text-xl font-bold text-white">{totalArea}</div><div className="text-[11px] text-slate-400">Total Ha</div></GlassCard>
-          <GlassCard className="text-center p-3"><div className="text-xl font-bold text-green-400">{(totalTrees / 1000).toFixed(1)}K</div><div className="text-[11px] text-slate-400">Total Pohon</div></GlassCard>
-          <GlassCard className="text-center p-3"><div className="text-xl font-bold text-amber-400">{blocks.length}</div><div className="text-[11px] text-slate-400">Active Blok</div></GlassCard>
+          <GlassCard className="text-center p-3"><div className="text-xl font-bold text-green-400">{blocks.length}</div><div className="text-[11px] text-slate-400">Jumlah Blok</div></GlassCard>
+          <GlassCard className="text-center p-3"><div className="text-xl font-bold text-amber-400">{activeBlocks}</div><div className="text-[11px] text-slate-400">Active Blok</div></GlassCard>
         </div>
 
         <div className="space-y-2">
@@ -57,14 +57,14 @@ export default function BlockManagement() {
                 <Badge status={b.status} type={statusColor[b.status]} />
               </div>
               <div className="grid grid-cols-4 gap-1 text-[11px]">
-                <div className="bg-slate-800/40 rounded p-1.5 text-center"><div className="text-slate-500">Luas</div><div className="text-white font-bold">{b.area_ha} ha</div></div>
-                <div className="bg-slate-800/40 rounded p-1.5 text-center"><div className="text-slate-500">Pohon</div><div className="text-white font-bold">{b.total_trees.toLocaleString()}</div></div>
-                <div className="bg-slate-800/40 rounded p-1.5 text-center"><div className="text-slate-500">Umur</div><div className="text-white font-bold">{b.age_years} thn</div></div>
-                <div className="bg-slate-800/40 rounded p-1.5 text-center"><div className="text-slate-500">Yield/Ha</div><div className="text-emerald-400 font-bold">{b.yield_per_ha} ton</div></div>
+                <div className="bg-slate-800/40 rounded p-1.5 text-center"><div className="text-slate-500">Luas</div><div className="text-white font-bold">{b.area_ha ?? b.area ?? 0} ha</div></div>
+                <div className="bg-slate-800/40 rounded p-1.5 text-center"><div className="text-slate-500">Terrain</div><div className="text-white font-bold">{b.terrain || '-'}</div></div>
+                <div className="bg-slate-800/40 rounded p-1.5 text-center"><div className="text-slate-500">Divisi</div><div className="text-white font-bold">{b.division || '-'}</div></div>
+                <div className="bg-slate-800/40 rounded p-1.5 text-center"><div className="text-slate-500">Status</div><div className="text-emerald-400 font-bold">{b.status || '-'}</div></div>
               </div>
               <div className="flex justify-between text-[11px] text-slate-500 mt-2">
-                <span>💧 {b.irrigation} {b.fertilized ? '• ✅ Fertilized' : '• ❌ Not fertilized'}</span>
-                <span>Panen: {b.last_harvest}</span>
+                <span>Terrain: {b.terrain || '-'}</span>
+                <span>ID: {b.id}</span>
               </div>
             </GlassCard>
           ))}

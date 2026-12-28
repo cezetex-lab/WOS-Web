@@ -26,8 +26,8 @@ export default function MesinPress() {
 
   const running = presses.filter(p => p.status === 'RUNNING');
   const avgRpm = running.length > 0 ? (running.reduce((s, p) => s + (p.rpm || 0), 0) / running.length).toFixed(0) : 0;
-  const avgVibration = running.length > 0 ? (running.reduce((s, p) => s + (p.vibration || 0), 0) / running.length).toFixed(1) : 0;
-  const totalCapacity = presses.filter(p => p.status === 'RUNNING').reduce((s, p) => s + (p.capacity || 0), 0);
+  const avgVibration = running.length > 0 ? (running.reduce((s, p) => s + (p.vibration_mm_s ?? p.vibration ?? 0), 0) / running.length).toFixed(1) : 0;
+  const totalCapacity = presses.filter(p => p.status === 'RUNNING').reduce((s, p) => s + (p.capacity_tph ?? p.capacity ?? 0), 0);
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6 pb-28">
@@ -43,7 +43,7 @@ export default function MesinPress() {
 
       <div className="space-y-4">
         {presses.map((p) => (
-          <GlassCard key={p.id} title={`${p.code} — ${p.name}`} icon="⚙️" accent={p.status === 'RUNNING' ? 'green' : 'slate'}>
+          <GlassCard key={p.id} title={`${p.press_code ?? p.code} — ${p.press_name ?? p.name}`} icon="⚙️" accent={p.status === 'RUNNING' ? 'green' : 'slate'}>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div>
                 <p className="text-[11px] text-slate-500 uppercase">Status</p>
@@ -55,15 +55,15 @@ export default function MesinPress() {
               </div>
               <div>
                 <p className="text-[11px] text-slate-500 uppercase">Torque</p>
-                <p className="text-lg font-bold text-white">{p.torque} Nm</p>
+                <p className="text-lg font-bold text-white">{p.torque_nm ?? p.torque} Nm</p>
               </div>
               <div>
                 <p className="text-[11px] text-slate-500 uppercase">Suhu</p>
-                <p className="text-lg font-bold text-white">{p.temperature}°C</p>
+                <p className="text-lg font-bold text-white">{p.temperature_c ?? p.temperature}°C</p>
               </div>
               <div>
                 <p className="text-[11px] text-slate-500 uppercase">Vibrasi</p>
-                <p className={`text-lg font-bold ${p.vibration > 3 ? 'text-red-400' : 'text-green-400'}`}>{p.vibration} mm/s</p>
+                <p className={`text-lg font-bold ${Number(p.vibration_mm_s ?? p.vibration ?? 0) > 3 ? 'text-red-400' : 'text-green-400'}`}>{p.vibration_mm_s ?? p.vibration} mm/s</p>
               </div>
               <div>
                 <p className="text-[11px] text-slate-500 uppercase">Oil Quality</p>
@@ -71,7 +71,7 @@ export default function MesinPress() {
               </div>
               <div>
                 <p className="text-[11px] text-slate-500 uppercase">Kapasitas</p>
-                <p className="text-sm text-white">{p.capacity} ton/jam</p>
+                <p className="text-sm text-white">{p.capacity_tph ?? p.capacity} ton/jam</p>
               </div>
               <div>
                 <p className="text-[11px] text-slate-500 uppercase">Maintenance</p>

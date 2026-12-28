@@ -131,6 +131,8 @@ interface AutoHealingItem {
 }
 
 interface AnomalyItem {
+  detail?: string;
+  severity?: string;
   title?: string;
   type?: string;
   priority?: string;
@@ -322,8 +324,8 @@ export default function Admin() {
               <div key={i} className="flex items-center gap-3 p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl mt-2">
                 <span className="text-amber-400">⚠️</span>
                 <div>
-                  <p className="text-sm font-semibold text-white">{anom.title}</p>
-                  <p className="text-xs text-slate-400">{anom.type} • {anom.priority}</p>
+                  <p className="text-sm font-semibold text-white">{anom.title || anom.detail || '-'}</p>
+                  <p className="text-xs text-slate-400">{anom.type} • {anom.priority || anom.severity || '-'}</p>
                 </div>
               </div>
             ))

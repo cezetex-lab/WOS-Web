@@ -1254,7 +1254,7 @@ export default function OwnerDashboard() {
                         {adminAccounts.map(a => (
                           <div key={a.nrp} className="flex items-center justify-between text-xs">
                             <span className="text-gray-300">{a.nrp} - {a.nama}</span>
-                            <span className="text-amber-400">{a.role_code}</span>
+                            <span className="text-amber-400">{a.role_code || (a as unknown as { role?: string }).role}</span>
                           </div>
                         ))}
                         {adminAccounts.length === 0 && !accessError && <div className="text-gray-500 text-xs text-center py-2">Tidak ada admin account</div>}

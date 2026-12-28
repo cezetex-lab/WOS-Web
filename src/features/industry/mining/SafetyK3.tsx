@@ -20,7 +20,7 @@ export default function SafetyK3() {
     setLoading(true);
     try {
       const r = await rpc('get_safety_incidents');
-      if (r?.ok && r.data) { setIncidents(r.data); setStats(r.summary); }
+      if (r?.ok && r.data) { setIncidents(r.data); setStats(r.summary || (() => { const rows = r.data as any[]; return { total: rows.length, open: rows.filter((x) => x.status === 'OPEN').length, lti: rows.filter((x) => x.type === 'INCIDENT').length }; })()); }
     } catch (e) {
       setIncidents([]);
     }

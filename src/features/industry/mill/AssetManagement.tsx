@@ -83,7 +83,7 @@ export default function AssetManagement() {
 
   const filtered = catFilter === 'all' ? assets : assets.filter(a => a.category === catFilter);
   const totalAssets = assets.length;
-  const checkedOut = assignments.filter(a => !a.returned_at).length;
+  const checkedOut = assignments.filter(a => !(a.returned_at || a.checkin_date)).length;
   const available = totalAssets - checkedOut;
 
   const tabs = [
@@ -130,10 +130,10 @@ export default function AssetManagement() {
                   <GlassCard key={a.id} className="p-3">
                     <div className="flex items-center justify-between">
                       <div className="flex-1">
-                        <p className="text-white text-sm font-medium">{a.name || a.machine_id || `Aset #${a.id}`}</p>
+                        <p className="text-white text-sm font-medium">{a.name || a.asset_name || a.machine_id || `Aset #${a.id}`}</p>
                         <p className="text-slate-400 text-xs">{a.category || '-'} · {a.location || '-'}</p>
                       </div>
-                      <Badge status={a.condition || 'N/A'} type={CONDITION_COLORS[a.condition as keyof typeof CONDITION_COLORS] || 'default'} />
+                      <Badge status={a.condition || a.status || 'N/A'} type={CONDITION_COLORS[(a.condition || a.status) as keyof typeof CONDITION_COLORS] || 'default'} />
                     </div>
                   </GlassCard>
                 ))}
@@ -152,9 +152,9 @@ export default function AssetManagement() {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-white text-sm">{a.asset_name || a.machine_id || `Aset #${a.asset_id}`}</p>
-                      <p className="text-slate-400 text-xs">oleh: {a.nrp || a.user_nrp} · {a.date || a.checked_out_at || '-'}</p>
+                      <p className="text-slate-400 text-xs">oleh: {a.nrp || a.user_nrp} · {a.date || a.checked_out_at || a.checkout_date || '-'}</p>
                     </div>
-                    <Badge status={a.returned_at ? '✅ Dikembalikan' : '🔄 Dipinjam'} type={a.returned_at ? 'success' : 'warning'} />
+                    <Badge status={(a.returned_at || a.checkin_date) ? '✅ Dikembalikan' : '🔄 Dipinjam'} type={(a.returned_at || a.checkin_date) ? 'success' : 'warning'} />
                   </div>
                 </GlassCard>
               ))}
@@ -169,8 +169,8 @@ export default function AssetManagement() {
             ) : (
               assets.filter(a => a.category === 'vehicle' || a.type === 'vehicle').map((a) => (
                 <GlassCard key={a.id} className="p-3">
-                  <p className="text-white text-sm">{a.name || a.machine_id}</p>
-                  <p className="text-slate-400 text-xs">{a.plate || '-'} · {a.condition || '-'}</p>
+                  <p className="text-white text-sm">{a.name || a.asset_name || a.machine_id}</p>
+                  <p className="text-slate-400 text-xs">{a.plate || a.serial_number || '-'} · {a.condition || a.status || '-'}</p>
                 </GlassCard>
               ))
             )}

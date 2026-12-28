@@ -46,7 +46,7 @@ export default function DivisionsManagement() {
     data.forEach(row => {
       const div = row.divisi || row.division || 'Unknown';
       if (!map[div]) map[div] = { name: div, departments: new Set<string>(), employees: 0 };
-      map[div].employees++;
+      map[div].employees += Number((row as { headcount?: number }).headcount ?? 1);
       if (row.departemen || row.department) map[div].departments.add((row.departemen || row.department) as string);
     });
     return Object.values(map).map(d => ({ ...d, departments: Array.from(d.departments) }));
@@ -54,16 +54,16 @@ export default function DivisionsManagement() {
 
   const columns = [
     { key: 'divisi', label: 'Divisi', render: (v: unknown) => <span className="text-sm font-semibold text-white">{(v as string) || '-'}</span> },
-    { key: 'departemen', label: 'Departemen', render: (v: unknown) => <span className="text-xs text-slate-300">{(v as string) || '-'}</span> },
-    { key: 'nama', label: 'Karyawan', render: (v: unknown) => <span className="text-xs text-slate-300">{(v as string) || '-'}</span> },
-    { key: 'nrp', label: 'NRP', render: (v: unknown) => <span className="text-xs text-slate-400 font-mono">{v as string}</span> },
-    { key: 'jabatan', label: 'Jabatan', render: (v: unknown) => <span className="text-xs text-slate-300">{(v as string) || '-'}</span> },
+    { key: 'headcount', label: 'Jumlah Karyawan', render: (v: unknown) => <span className="text-xs text-slate-300">{String(v ?? '-')}</span> },
+
+
+
   ];
 
   const statCards: Array<{ icon: string; value: number; label: string; color: 'blue' | 'green' | 'teal' }> = [
     { icon: '📂', value: divisions.length, label: 'Total Divisi', color: 'blue' },
-    { icon: '👥', value: data.length, label: 'Total Karyawan', color: 'green' },
-    { icon: '🏛️', value: divisions.reduce((s: number, d: DivisionSummary) => s + d.departments.length, 0), label: 'Departemen', color: 'teal' },
+    { icon: '👥', value: divisions.reduce((s: number, d: DivisionSummary) => s + d.employees, 0), label: 'Total Karyawan', color: 'green' },
+    { icon: '🏛️', value: divisions.length ? Math.round(divisions.reduce((s: number, d: DivisionSummary) => s + d.employees, 0) / divisions.length) : 0, label: 'Rata-rata/Divisi', color: 'teal' },
   ];
 
   if (loading) return <PageLayout backTo="/admin" title="Divisi" subtitle="Manajemen divisi & departemen"><LoadingSpinner text="Memuat data divisi..." /></PageLayout>;
@@ -82,7 +82,7 @@ export default function DivisionsManagement() {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-white">📂 {div.name}</h3>
-                <p className="text-xs text-slate-400 mt-1">{div.employees} karyawan • {div.departments.length} departemen</p>
+                <p className="text-xs text-slate-400 mt-1">{div.employees} karyawan</p>
               </div>
               <span className="text-2xl font-bold text-blue-400">{div.employees}</span>
             </div>
@@ -102,7 +102,7 @@ export default function DivisionsManagement() {
       </div>
 
       <GlassCard accent="blue">
-        <h3 className="text-sm font-bold text-white mb-3">📋 Detail Karyawan per Divisi</h3>
+        <h3 className="text-sm font-bold text-white mb-3">📋 Rekap per Divisi</h3>
         <DataTable columns={columns} data={selected ? data.filter(d => (d.divisi || d.division) === selected) : data} searchPlaceholder="Cari divisi/karyawan..." onRowClick={(row: DivisionRow) => setSelected((row.divisi || row.division) as string)} emptyMessage="Tidak ada data divisi" />
       </GlassCard>
     </PageLayout>
