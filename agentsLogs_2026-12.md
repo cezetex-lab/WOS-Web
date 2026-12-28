@@ -2411,3 +2411,35 @@ WorkforceSimulation (admin) yang berubah; Dashboard worker/Owner membaca RPC lai
 - **Gate:** `npx eslint` 4 file LINT_EXIT=0; `npm run check:types` TYPES_EXIT=0; `npm run build` BUILD_EXIT=0.
 - **Sisa butuh keputusan produk/RPC:** `CareerPathPage` (RPC per-karyawan vs halaman daftar admin), `ExportPage` (`admin_export_sheet` stub tanpa CSV), `Home` `verify_admin_otp` tidak mengirim `role_level`/`business_unit_id`.
 - **Dampak lintas-page:** worker → admin → dashboard → owner — hanya tampilan worker/admin yang berubah; tidak ada perubahan RPC, DB, auth, atau kontrak sesi. Deploy tidak dijalankan (keputusan user: commit + push saja).
+## [2026-12-28] Fail-closed + perbaiki kontrak RPC halaman berisiko error/kosong
+
+- **Perubahan (9 file frontend, commit `bafaba7`):**
+  - `src/features/industry/estate/BlockManagement.tsx`: hapus seed blok palsu di `catch`; baca `area`/`terrain`/`division`/`status`; error banner + retry + EmptyState; total luas `-` bila tidak ada angka.
+  - `src/features/industry/estate/MedicalCheckup.tsx`: panggil `get_medical_checkup({ p_nrp: null })` (sebelumnya `'*'` tidak cocok dengan `WHERE p_nrp IS NULL OR nrp = p_nrp` -> kosong); hapus `RECORDS` & `HEALTH_STATS` palsu; baca `nrp`/`checkup_date`/`result`/`expiry_date`; statistik dihitung dari baris nyata; status dari `expiry_date`.
+  - `src/features/industry/mill/BoilerMonitor.tsx`: kirim `p_site_code: null` (RPC wajib parameter); tangani `error`/`ok:false`; hapus fallback angka 0; EmptyState + retry.
+  - `src/features/industry/mill/MesinPress.tsx`: kirim `p_site_code: null`; tangani `error`/`ok:false`; nilai kosong tampil `-`; EmptyState + retry.
+  - `src/features/industry/mill/AssetManagement.tsx`: pakai `rpc` + tangani error/`ok:false` untuk aset & assignment; baca kunci nyata `asset_name`/`status`/`serial_number`/`checkin_date`/`checkout_date`; error banner + retry; cek hasil checkout/checkin.
+  - `src/features/core/performance/WorkerKpi.tsx`: baca `periode`/`kpi_score`/`feedback`; skor kosong tampil `-` (tidak dihitung 0); hapus blok sub-skor mati; error banner + EmptyState.
+  - `src/features/platform/exports/ExportPage.tsx`: jangan unduh saat `admin_export_sheet` tidak mengembalikan string CSV; tampilkan pesan error eksplisit (stub belum tersedia).
+  - `src/features/core/talent/WorkerCareer.tsx`: baca objek `get_career_path`; error `ok:false`/RpcError ditampilkan; hapus fallback level/skill palsu.
+  - `src/features/core/career/CareerPathPage.tsx`: baca objek per NRP (bukan `{data:[]}`); tambah input NRP untuk admin; tampilkan skill/gap/rekomendasi dari data nyata; error/empty state.
+- **Gate (output mentah):**
+```
+LINT_EXIT=0
+TYPES_EXIT=0
+=== RINGKASAN: 0 drift, 9 warning, 45 klaim dicek ===
+NUMERIC_EXIT=0
+npm run build: vite v8.2.2 ... ✓ 2014 modules transformed ... ✓ built in 27.25s
+BUILD_EXIT=0
+Test Files  50 passed (50)
+     Tests  305 passed | 4 todo (309)
+TEST_EXIT=0
+npm run verify:rpc-keys: MISSING FUNCTIONS: get_worker_medical
+SKIP get_worker_medical: no matching signature
+Done. failures=1
+RPCKEYS_EXIT=1
+```
+- **Catatan `verify:rpc-keys`:** gagal karena nama `get_worker_medical` ada di whitelist `scripts/verify-rpc-keys.mjs:52` tetapi tidak ada di `src/` maupun fungsi live yang cocok; bukan dari 9 file yang diubah (tidak ada pemanggil `get_worker_medical` di `src/`). Tidak disentuh di batch ini.
+- **Push:** `ed07537..bafaba7  migrasi-vite -> migrasi-vite`.
+- **Deploy production:** `npx vercel --prod --scope cezetex-lab --yes` -> `DEPLOY_EXIT=0`; Production `https://insightwos-k792bx4u1-cezetex-lab.vercel.app`; `▲ Aliased https://insightwos.vercel.app`; `✓ Ready in 1m`. (Percobaan pertama tanpa `--scope` gagal `Not authorized`.) Cek production: `curl ... https://insightwos.vercel.app` -> `PROD_HTTP_STATUS=200`, `CURL_EXIT=0`.
+- **Dampak lintas-page:** worker → admin → dashboard → owner — `WorkerKpi`/`WorkerCareer` (worker) dan `CareerPathPage`/`ExportPage`/`AssetManagement` (admin); `BlockManagement`/`MedicalCheckup` (estate admin), `BoilerMonitor`/`MesinPress` (mill admin); Dashboard/Owner tidak diubah karena membaca RPC masing-masing; tidak ada perubahan RPC/DB/auth/kontrak sesi. Tampilan belum dilihat langsung di browser (verifikasi hanya lint/tipe/build/test/deploy).
