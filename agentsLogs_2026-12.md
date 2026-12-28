@@ -2465,3 +2465,68 @@ verify:numeric OK — klaim angka sinkron (atau hanya WARN pada kategori yang di
 ```
 - **Push:** `cefdb82..c0f53ba  migrasi-vite -> migrasi-vite`.
 - **Dampak lintas-page:** worker → admin → dashboard → owner — `WorkerLeave`/`PerformanceTrend` (worker), `Dashboard` (dashboard), `WorkforceSimulation` (admin), `ProductionDaily`/`EmergencyProcedures` (mining), `MedicalCheckup` (estate admin); `Owner` tidak diubah; tidak ada perubahan RPC/DB/auth/kontrak sesi. Tampilan belum dilihat di browser. Deploy tidak dijalankan (tidak diminta pada batch ini).
+## [2026-12-28] Perbaiki semua temuan kunci RPC (batch akhir)
+
+- **Sumber:** audit read-only `node .agents/scripts/find-missing-rpc-keys.mjs` (210 callsite) vs bentuk respons live + `prosrc` (`.agents/logs/rpc-live-shapes.json`). Laporan awal: `callsites=212 findings=43 unknownShape=19`. Setelah perbaikan: `callsites=210 findings=24 unknownShape=22`; 24 baris sisa sudah diverifikasi sebagai **false positive parser** (bukan mismatch kunci):
+  - `jsonb_agg(t.*)` / `row_to_json(t)` / `sub.*` tidak diekstrak scanner (`prosrcKeys=[]` atau hanya `data,ok`): `get_onboarding_tasks`, `get_screening_results`, `get_shift_schedule`, `get_harvest_records`, `get_transport_dispatch`, `get_pkwt_expiry_alert`, `get_role_overview`, `get_owner_employees_by_bu`, `get_audit_log_actions`, `owner_get_security_settings`, `owner_get_employees`, `owner_get_announcements`, `get_notification_config`, `owner_get_system_announcements`, `owner_get_activity_stats`, `owner_get_integrations`, `owner_get_retention_rules`, `owner_get_changelog`, `owner_get_tickets`, `owner_get_usage_analytics`, `get_company_config`.
+  - `get_anomaly_sentinel`: baris ada di dalam `data` (`detail`,`type`,`severity`); UI sudah unwrap `data`.
+  - `verify_admin_otp`: `prosrc` wrapper hanya `msg,ok`; `verify_admin_otp_core` mengembalikan `ok,token,nrp,role,nama`; UI membaca kunci core + `role_level`/`business_unit_id` dari sesi pra-OTP.
+  - `get_notification_config`: `push_ena` di laporan adalah potongan regex scanner; UI membaca `push_enabled` yang ada di baris live.
+- **Perbaikan kunci (17 file, commit `cca18d7`):**
+  - `src/features/core/offboarding/Offboarding.tsx`: baca `reason`/`created_at`, `thr_prorata`/`pesangon`/`sisa_cuti_paid`/`total_settlement`, checklist `item`; hapus fallback `alasan`/`date`/`tanggal`/`amount`/`basic_salary`/`severance`/`leave_pay`/`step`.
+  - `src/features/core/organization/DivisionsManagement.tsx`: baca `divisi`/`headcount`; hapus fallback `division`/`departemen`/`department` dan field departemen palsu.
+  - `src/features/core/payroll/CompensationIntel.tsx`: payroll baca `base_salary`/`allowance`/`deduction`/`net_salary`/`periode`; benefits baca envelope `data` array tanpa kunci baris karangan (`name`/`nama`/`type`/`tipe`).
+  - `src/features/core/payroll/IncentiveCalc.tsx`: baca `amount`/`period`/`type`; hapus fallback `total`/`periode`/`category`/`error`.
+  - `src/features/core/performance/Okrs.tsx`: baca `objective`; hapus fallback `indicator`.
+  - `src/features/core/performance/PerformanceTrend.tsx`: baca `kpi_score` saja; hapus `kpi_scor`.
+  - `src/features/core/talent/CertificationsPage.tsx`: pisahkan state admin (`level`/`target_level`/`gap`) dan worker (`cert_name`/`issuer`/`issue_date`/`expiry_date`/`status`).
+  - `src/features/core/workforce/WorkerActivities.tsx`: baca `action`/`detail`/`timestamp`; hapus fallback `type`/`action_type`/`created_at`/`description`/`details`.
+  - `src/features/industry/estate/FacilityRequest.tsx`: daftar baca `id`/`nrp`/`type`/`note`/`status`/`created_at` (sesuai `get_my_facility_requests`); respons `create_facility_request` baca `ok`/`msg`; tambah `p_nrp: null` sesuai signature RPC.
+  - `src/features/industry/estate/HarvestRecord.tsx`: respons `create_harvest_record` baca `ok`/`msg` dan tambah `p_nrp: null`; baris panen tetap memakai kunci nyata `block`/`quality`/`weight_kg`/`date`/`worker`/`ripe_pct`.
+  - `src/features/industry/estate/TransportTBS.tsx`: hapus seed dispatch palsu di `catch`; kunci baris sudah sesuai `prosrc`.
+  - `src/features/industry/mining/SafetyK3.tsx`: baca `data` (bukan `summary`), hitung statistik dari baris; kirim `p_nrp: null`.
+  - `src/features/platform/authorization/RoleMatrixPage.tsx`: baca `level`/`scope`; hapus fallback `role_level`/`divisi`.
+  - `src/features/platform/configuration/pages/ModuleManagement.tsx`: baca `business_unit`/`role_level`; hapus fallback `business_unit_id`; field internal `RoleStat` dinamai `business_unit`.
+  - `src/pages/Admin.tsx`: baca `detail`/`severity` (hapus `title`/`priority`); unwrap array `data` pada `get_anomaly_sentinel`.
+  - `src/pages/Home.tsx`: callback `get_branding` pakai `branding`; hapus fungsi mati `requestAdminOtp` (`otp`) dan `submitAdminOtp`; `verify_admin_otp` pakai `role`/`nama`/`nrp` dari core dan `role_level`/`business_unit_id` dari sesi pra-OTP.
+  - `src/pages/OwnerDashboard.tsx`: akun admin baca `role` (bukan `role_code`); nama role baca `nama` saja; cast `PromiseRejectedResult.reason` agar scanner tidak salah mengira kunci respons.
+- **Bukti mentah audit sesudah perbaikan (`node .agents/scripts/find-missing-rpc-keys.mjs`):**
+```
+callsites=210 findings=24 unknownShape=22
+!	src\features\core\recruitment\OnboardingWorkflow.tsx:15	get_onboarding_tasks	var=result	MISSING_ENV=[]	MISSING_ROW=[category,task_name,due_date,assigned_to]	ENV=[]	ROW=[]
+!	src\features\core\recruitment\ScreeningPage.tsx:15	get_screening_results	var=result	MISSING_ENV=[]	MISSING_ROW=[check_type,candidate_name,created_at,notes]	ENV=[]	ROW=[]
+!	src\features\core\workforce\ShiftSchedule.tsx:28	get_shift_schedule	var=data	MISSING_ENV=[]	MISSING_ROW=[shift_name,shift_code,start_time,end_time,grace_minutes]	ENV=[]	ROW=[]
+!	src\features\industry\estate\HarvestRecord.tsx:22	get_harvest_records	var=r	MISSING_ENV=[]	MISSING_ROW=[block,quality,weight_kg,date,worker,ripe_pct]	ENV=[data,ok,summary]	ROW=[achievement,avg_ripe,data,ok,summary,target_ton,total_ton]
+!	src\features\industry\estate\TransportTBS.tsx:16	get_transport_dispatch	var=r	MISSING_ENV=[]	MISSING_ROW=[weight_ton,truck,driver]	ENV=[data,ok]	ROW=[data,ok]
+!	src\features\platform\configuration\pages\ModuleManagement.tsx:61	get_role_overview	var=roles	MISSING_ENV=[]	MISSING_ROW=[business_unit,role_level]	ENV=[]	ROW=[]
+!	src\features\platform\settings\Wave1Settings.tsx:26	get_pkwt_expiry_alert	var=result	MISSING_ENV=[]	MISSING_ROW=[risk_level,nama,nrp,po,posisi,divisi,tanggal_masuk,expiry_date]	ENV=[data,ok]	ROW=[data,ok]
+!	src\pages\Admin.tsx:180	get_anomaly_sentinel	var=a	MISSING_ENV=[]	MISSING_ROW=[detail,type,severity]	ENV=[data,ok]	ROW=[data,ok]
+!	src\pages\CompanyConfig.tsx:21	get_company_config	var=res	MISSING_ENV=[]	MISSING_ROW=[category_id,category_name,category_icon,label,config_key]	ENV=[]	ROW=[]
+!	src\pages\Home.tsx:387	verify_admin_otp	var=d	MISSING_ENV=[role,nama,nrp]	MISSING_ROW=[]	ENV=[msg,ok]	ROW=[msg,ok]
+!	src\pages\OwnerDashboard.tsx:242	get_owner_employees_by_bu	var=b	MISSING_ENV=[]	MISSING_ROW=[unit_name,total_employees,active_employees]	ENV=[]	ROW=[AKTIF,PKWTT]
+!	src\pages\OwnerDashboard.tsx:250	get_role_overview	var=r	MISSING_ENV=[]	MISSING_ROW=[business_unit]	ENV=[]	ROW=[]
+!	src\pages\OwnerDashboard.tsx:261	get_audit_log_actions	var=actions	MISSING_ENV=[]	MISSING_ROW=[action]	ENV=[]	ROW=[]
+!	src\pages\OwnerDashboard.tsx:270	owner_get_security_settings	var=ss	MISSING_ENV=[]	MISSING_ROW=[label,description,config_value]	ENV=[]	ROW=[]
+!	src\pages\OwnerDashboard.tsx:279	owner_get_employees	var=r	MISSING_ENV=[]	MISSING_ROW=[nrp,nama,divisi,posisi,unit_name,status_kerja]	ENV=[data,total]	ROW=[data,total]
+!	src\pages\OwnerDashboard.tsx:286	owner_get_announcements	var=r	MISSING_ENV=[]	MISSING_ROW=[title,priority,target_audience,created_at,expiry_date]	ENV=[]	ROW=[]
+!	src\pages\OwnerDashboard.tsx:293	get_notification_config	var=r	MISSING_ENV=[]	MISSING_ROW=[event_type,label,email_enabled,push_enabled,push_ena]	ENV=[]	ROW=[]
+!	src\pages\OwnerDashboard.tsx:300	owner_get_system_announcements	var=r	MISSING_ENV=[]	MISSING_ROW=[title,type,dismissible,created_at,end_at]	ENV=[]	ROW=[]
+!	src\pages\OwnerDashboard.tsx:306	owner_get_activity_stats	var=r	MISSING_ENV=[]	MISSING_ROW=[action]	ENV=[]	ROW=[actions_today,actions_week,top_actions]
+!	src\pages\OwnerDashboard.tsx:310	owner_get_integrations	var=r	MISSING_ENV=[]	MISSING_ROW=[name,type,created_at]	ENV=[]	ROW=[]
+!	src\pages\OwnerDashboard.tsx:314	owner_get_retention_rules	var=r	MISSING_ENV=[]	MISSING_ROW=[table_name,retention_days,archive_enabled,last_cleanup]	ENV=[]	ROW=[]
+!	src\pages\OwnerDashboard.tsx:318	owner_get_changelog	var=r	MISSING_ENV=[]	MISSING_ROW=[version,title,description,created_at,created_by]	ENV=[]	ROW=[]
+!	src\pages\OwnerDashboard.tsx:322	owner_get_tickets	var=r	MISSING_ENV=[]	MISSING_ROW=[subject,creator_nama,creator_nrp,priority]	ENV=[]	ROW=[]
+!	src\pages\OwnerDashboard.tsx:326	owner_get_usage_analytics	var=r	MISSING_ENV=[]	MISSING_ROW=[date,action]	ENV=[]	ROW=[action_distribution,daily_actions]
+```
+- **Gate (output mentah):**
+```
+npx eslint <17 file> -> LINT_EXIT=0
+npm run check:types -> TYPES_EXIT=0
+npm run build -> BUILD_EXIT=0 (vite v8.2.2, ✓ 2014 modules transformed)
+npm test -> Test Files 50 passed (50); Tests 305 passed | 4 todo (309); TEST_EXIT=0
+npm run verify:numeric -> === RINGKASAN: 0 drift, 9 warning, 45 klaim dicek ===; verify:numeric OK — klaim angka sinkron (atau hanya WARN pada kategori yang diizinkan).; NUMERIC_EXIT=0
+git diff --check -> DIFF_CHECK_EXIT=0
+```
+- **Secret scan pre-commit:** `git diff --cached | grep -Ei 'postgresql://|SERVICE_ROLE'` -> `SECRET_SCAN_EXIT=1` (0 match).
+- **Dampak lintas-page:** worker → admin → dashboard → owner — `Offboarding`/`DivisionsManagement`/`CompensationIntel`/`IncentiveCalc`/`Okrs`/`PerformanceTrend`/`CertificationsPage`/`WorkerActivities` (worker/admin), `FacilityRequest`/`HarvestRecord`/`TransportTBS`/`SafetyK3` (estate/mining), `RoleMatrixPage`/`ModuleManagement`/`Admin`/`Home` (admin/auth), `OwnerDashboard` (owner); Dashboard tidak berubah karena membaca RPC terpisah. Tidak ada perubahan RPC/DB/migrasi, auth, route, atau kontrak sesi (field sesi lama tetap dipakai untuk `role_level`/`business_unit_id`).
+- **Catatan:** tampilan belum dilihat langsung di browser (verifikasi hanya gate); deploy tidak dijalankan karena tidak diminta.
