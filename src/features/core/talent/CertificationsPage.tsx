@@ -33,10 +33,10 @@ export default function CertificationsPage() {
 
   const columns = isAdmin ? [
     { key: 'nrp', label: 'NRP', render: (v: unknown) => <span className="text-xs font-mono text-slate-400">{String(v ?? '')}</span> },
-    { key: 'nama', label: 'Nama', render: (v: unknown) => <span className="text-sm font-semibold text-white">{(v as string) || '-'}</span> },
+    { key: 'target_level', label: 'Target Level', render: (v: unknown) => <Badge status={`Level ${v || 1}`} type="info" /> },
     { key: 'skill', label: 'Skill/Sertifikasi', render: (v: unknown) => <span className="text-xs text-slate-300">{(v as string) || '-'}</span> },
     { key: 'level', label: 'Level', render: (v: unknown) => <Badge status={`Level ${v || 1}`} type={(v as number) >= 4 ? 'success' : (v as number) >= 2 ? 'warning' : 'info'} /> },
-    { key: 'certified', label: 'Certified', render: (v: unknown) => <Badge status={v ? 'Ya' : 'Tidak'} type={v ? 'success' : 'danger'} /> },
+    { key: 'gap', label: 'Gap', render: (v: unknown) => <Badge status={v ? `Kurang ${v}` : 'Tercapai'} type={v ? 'warning' : 'success'} /> },
   ] : [
     { key: 'cert_name', label: 'Sertifikasi', render: (v: unknown) => <span className="text-sm font-semibold text-white">{(v as string) || '-'}</span> },
     { key: 'issuer', label: 'Penerbit', render: (v: unknown) => <span className="text-xs text-slate-300">{(v as string) || '-'}</span> },
@@ -45,14 +45,14 @@ export default function CertificationsPage() {
     { key: 'status', label: 'Status', render: (v: unknown) => <Badge status={(v as string) || 'Active'} type={v === 'Active' ? 'success' : 'warning'} /> },
   ];
 
-  const certified = isAdmin ? data.filter(r => r.certified).length : data.length;
+  const certified = isAdmin ? data.filter(r => Number(r.level || 0) >= Number(r.target_level || 0)).length : data.length;
   if (loading) return <PageLayout backTo={isAdmin ? '/admin' : '/worker'} title="Sertifikasi"><LoadingSpinner text="Memuat sertifikasi..." /></PageLayout>;
 
   return (
     <PageLayout backTo={isAdmin ? '/admin' : '/worker'} title={isAdmin ? '📜 Sertifikasi' : '📜 Sertifikasi Saya'} subtitle={`${data.length} ${isAdmin ? 'skill tercatat' : 'sertifikat'}`}>
       <div className="grid grid-cols-3 gap-3 mb-6">
         <MetricCard icon="📜" value={data.length} label={isAdmin ? 'Total Skill' : 'Sertifikat'} color="blue" />
-        <MetricCard icon="✅" value={certified} label="Certified" color="green" />
+        <MetricCard icon="✅" value={certified} label={isAdmin ? 'Target Tercapai' : 'Sertifikat'} color="green" />
         {isAdmin && <MetricCard icon="📈" value={data.length > 0 ? ((certified / data.length) * 100).toFixed(0) : 0} label="Coverage %" color="teal" />}
       </div>
       <GlassCard accent="blue">

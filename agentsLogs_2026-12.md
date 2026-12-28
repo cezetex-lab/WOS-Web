@@ -2401,3 +2401,13 @@ WorkforceSimulation (admin) yang berubah; Dashboard worker/Owner membaca RPC lai
 - **Gate:** `npx eslint` 18 file LINT_EXIT=0; `npm run check:types` TYPES_EXIT=0; `npm run build` BUILD_EXIT=0.
 - **Belum diperbaiki (butuh keputusan produk/RPC):** `WorkerKpi` (profil & sub-skor tidak ada di RPC), `CertificationsPage` (`certified`/`nama` tidak ada), `WorkerCareer` + `CareerPathPage` (bentuk respons objek vs daftar), `ExportPage` (`admin_export_sheet` stub tanpa CSV), `Home` (`generate_admin_otp` tanpa `otp`, `verify_admin_otp` tanpa `role_level`/`business_unit_id`).
 - **Dampak lintas-page:** worker → admin → dashboard → owner — perbaikan hanya pemetaan kunci tampilan di halaman admin/worker/owner; tidak mengubah RPC, DB, auth, atau kontrak sesi. Deploy tidak dijalankan (keputusan user: commit + push saja).
+## [2026-12-28] Lanjutan fix kunci respons RPC (batch 2)
+
+- **Perubahan (4 file frontend):**
+  - `src/features/core/talent/WorkerCareer.tsx`: `get_career_path` dibaca sebagai satu objek (`ok`, `current_level`, `next_level`, `current_position`, `division`, `business_unit`, `career_path`, `skills`, `recommendations`), bukan `{data:[]}`; tampilan disesuaikan.
+  - `src/features/core/talent/CertificationsPage.tsx`: kolom admin pakai `level`/`target_level`/`gap` (bukan `nama`/`certified`); metrik "Target Tercapai" dihitung dari `level >= target_level`.
+  - `src/features/core/performance/WorkerKpi.tsx`: nama profil diambil dari `get_worker_profile`; kartu rincian skor disembunyikan bila sub-skor tidak dikirim RPC; riwayat menampilkan `feedback` string saja.
+  - `src/pages/Home.tsx`: `resendOtp` tab admin memakai edge `password-reset` (`action: login_otp`) seperti jalur utama, bukan `generate_admin_otp` yang tidak mengirim `otp`.
+- **Gate:** `npx eslint` 4 file LINT_EXIT=0; `npm run check:types` TYPES_EXIT=0; `npm run build` BUILD_EXIT=0.
+- **Sisa butuh keputusan produk/RPC:** `CareerPathPage` (RPC per-karyawan vs halaman daftar admin), `ExportPage` (`admin_export_sheet` stub tanpa CSV), `Home` `verify_admin_otp` tidak mengirim `role_level`/`business_unit_id`.
+- **Dampak lintas-page:** worker → admin → dashboard → owner — hanya tampilan worker/admin yang berubah; tidak ada perubahan RPC, DB, auth, atau kontrak sesi. Deploy tidak dijalankan (keputusan user: commit + push saja).

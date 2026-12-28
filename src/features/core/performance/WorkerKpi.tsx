@@ -14,9 +14,9 @@ export default function WorkerKpi() {
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const result = await rpc('get_worker_kpi', { p_nrp: nrp });
+      const [result, prof] = await Promise.all([rpc('get_worker_kpi', { p_nrp: nrp }), rpc('get_worker_profile', { p_nrp: nrp })]);
       setData(Array.isArray(result) ? result : result?.data || []);
-      if (result?.profile) setProfile(result.profile);
+      if (prof?.data) setProfile(prof.data as Record<string, any>);
     } catch (e) { }
     setLoading(false);
   }, [nrp]);
@@ -62,7 +62,7 @@ export default function WorkerKpi() {
       )}
 
       {/* Breakdown */}
-      {latest && (
+      {latest && typeof latest.attendance_score === 'number' && (
         <GlassCard accent="teal" className="mb-4">
           <h3 className="text-sm font-bold text-white mb-3">📋 Rincian Skor</h3>
           <div className="space-y-3">
@@ -95,7 +95,7 @@ export default function WorkerKpi() {
               <div key={i} className="flex items-center justify-between py-2 border-b border-white/5">
                 <div>
                   <p className="text-xs text-white">{row.period || row.periode || `Periode ${i + 1}`}</p>
-                  <p className="text-[11px] text-slate-400">Kehadiran: {row.attendance_score || 0} • Prod: {row.productivity_score || 0}</p>
+                  {typeof row.feedback === 'string' && row.feedback && <p className="text-[11px] text-slate-400 truncate">{row.feedback}</p>}
                 </div>
                 <Badge status={`${row.kpi_score || row.overall_score || 0}`} type={getScoreColor(row.kpi_score || row.overall_score || 0)} />
               </div>

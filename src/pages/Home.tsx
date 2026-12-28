@@ -541,7 +541,7 @@ export default function Home() {
     try {
       let res;
       if (tab === 'admin') {
-        res = await rpc('generate_admin_otp', {});
+        res = await callEdgeFunction('password-reset', { action: 'login_otp', nrp: validatedNrp });
       } else if (tab === 'dashboard') {
         res = await callEdgeFunction('password-reset', { action: 'login_otp', nrp: validatedNrp });
         if (res?.ok && res.dev_code) res = { ...res, otp: res.dev_code };
