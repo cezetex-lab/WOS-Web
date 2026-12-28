@@ -2263,6 +2263,11 @@ BEGIN
     VALUES ('375', '375_drop_dead_remaining.sql', 'b125e47c9579be231c8a8423e2f4b9c9c688cb7c259f24269fee68db31894046', 'baseline install (schema dari DB live)');
     v_n := v_n + 1;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '376_add_hr_constraints_and_extended_audit.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('376', '376_add_hr_constraints_and_extended_audit.sql', 'c91d78ebc930c86684c92c6ab711695c15677f0e72a0e2ead73a007f41427399', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
   RAISE NOTICE 'schema_migrations: % baris baru dicap', v_n;
 END $$;
 

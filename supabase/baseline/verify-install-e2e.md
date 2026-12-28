@@ -11,19 +11,19 @@ prereq platform disiapkan (schema auth/extensions, auth.*(), stub cron, default 
   role   : postgres
   postgres: 17.6
   tabel di public: 0
---- APPLY 000_baseline_schema.sql ... ok (3603ms)
---- APPLY 010_baseline_config_data.sql ... ok (487ms)
+--- APPLY 000_baseline_schema.sql ... ok (14533ms)
+--- APPLY 010_baseline_config_data.sql ... ok (2126ms)
 --- IDENTITAS PERUSAHAAN ---
   branding.company_name → "PT Uji Instalasi Otomatis" (1 baris)
   company_config.owner_email → owner@uji-instalasi.test (baris baru dibuat, 1)
 --- VERIFIKASI ---
-  tabel non-partisi         : 210
-  fungsi project            : 540
-  policy RLS                : 227
-  trigger                   : 28
+  tabel non-partisi         : 202
+  fungsi project            : 310
+  policy RLS                : 281
+  trigger                   : 29
   partisi absensi           : 0
   menu (module_definitions) : 155
-  cap schema_migrations     : 216
+  cap schema_migrations     : 299
   branding (nama perusahaan): PT Uji Instalasi Otomatis
   owner_email               : owner@uji-instalasi.test
   check_migrations()        : bersih (0 issue)
@@ -35,29 +35,30 @@ prereq platform disiapkan (schema auth/extensions, auth.*(), stub cron, default 
   4. Arahkan frontend (env VITE_SUPABASE_*) ke project ini, lalu deploy
 
 --- 3) metrik: live vs hasil instalasi lewat installer ---
-  SAMA  tabel_non_partisi  live=  210  install=  210
+  SAMA  tabel_non_partisi  live=  202  install=  202
   SAMA  partisi            live=    0  install=    0
   SAMA  view               live=    1  install=    1
-  SAMA  fungsi_project     live=  540  install=  540
-  SAMA  policy             live=  227  install=  227
-  SAMA  trigger            live=   28  install=   28
-  SAMA  sequence           live=   96  install=   96
+  SAMA  fungsi_project     live=  310  install=  310
+  SAMA  policy             live=  281  install=  281
+  SAMA  trigger            live=   29  install=   29
+  SAMA  sequence           live=   93  install=   93
   SAMA  cron_job           live=    5  install=    5
-  SAMA  migration_cap      live=  216  install=  216
+  SAMA  migration_cap      live=  299  install=  299
 
 --- 4) identitas perusahaan hasil instalasi ---
   branding.company_name   : "PT Uji Instalasi Otomatis"  (dari --company-name)
   company_config.owner_email : "owner@uji-instalasi.test"  (dari --owner-email)
-  get_owner_email()        : "owner@uji-instalasi.test"  (harus sama dengan owner_email)
+  get_owner_email() sebelum owner identity : null  (harus null — fail-closed sejak 341)
   ceo_email (tidak diwariskan) : 0 baris
   module_definitions       : 155
   merek DB sumber (tidak boleh muncul) : "Perusahaan Anda"
+  get_owner_email() sesudah owner identity : "owner@uji-instalasi.test"  (harus sama dengan owner_email)
 
 --- 5) jalankan ulang dengan --force (uji idempoten) → exit 0
-    --- APPLY 000_baseline_schema.sql ... ok (2250ms)
-    --- APPLY 010_baseline_config_data.sql ... ok (227ms)
-  tabel non-partisi : sebelum=210 sesudah=210 (harus sama)
-  cap migrasi       : sebelum=216 sesudah=216 (harus sama)
+    --- APPLY 000_baseline_schema.sql ... ok (5474ms)
+    --- APPLY 010_baseline_config_data.sql ... ok (1847ms)
+  tabel non-partisi : sebelum=202 sesudah=202 (harus sama)
+  cap migrasi       : sebelum=299 sesudah=299 (harus sama)
 
 database scratch wos_replay_install_e2e di-drop (pakai --keep untuk menyimpannya)
 

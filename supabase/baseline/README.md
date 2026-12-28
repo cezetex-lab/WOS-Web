@@ -78,10 +78,11 @@ migrasi baru tetap bisa menyusul lewat `npm run db:migrate`.
       set config_value = jsonb_set(config_value, '{value}', to_jsonb('owner@perusahaan.com'::text))
     where config_key = 'owner_email';
    ```
-   Sejak migrasi 230 fungsi `get_owner_email()` **fail-closed**: tanpa baris ini tidak ada email
-   yang diterima, dan `owner_login` menjawab *"owner_email belum dikonfigurasi"*. Sebelum 230,
-   fungsi ini justru default ke domain insightWOS — artinya owner perusahaan baru diminta
-   memakai email kita.
+   Sejak migrasi 341 `get_owner_email()` membaca `system_owner_identity` (single source of truth),
+   jadi langkah 2 di bawah **wajib**: fungsi ini fail-closed (`null`) sampai ada baris
+   `system_owner_identity` aktif. Baris `company_config.owner_email` tetap diisi installer dan
+   dipakai sebagai konfigurasi/identitas tampilan. Sebelum 230 fungsi ini default ke domain
+   insightWOS — artinya owner perusahaan baru diminta memakai email kita.
 2. **Akun owner pertama** — lihat `first-owner.example.sql` di folder ini,
    atau manual: Dashboard → Authentication → Users → *Add user* dengan **email yang sama
    dengan `owner_email`**, salin UUID-nya, lalu:
@@ -105,7 +106,7 @@ migrasi baru tetap bisa menyusul lewat `npm run db:migrate`.
 ```sql
 select count(*) from information_schema.tables where table_schema='public';   -- 209 (208 + 1 view)
 select count(*) from public.module_definitions;                               -- 155
-select public.get_owner_email();                                              -- email owner Anda
+select public.get_owner_email();                                              -- null sebelum langkah 4.2; email owner sesudahnya
 select * from public.check_migrations();                                      -- 0 baris
 select count(*) from public.ensure_attendance_partitions(null, 24);           -- partisi sampai +24 bulan
 ```

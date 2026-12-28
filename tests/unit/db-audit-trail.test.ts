@@ -172,3 +172,52 @@ describe.skipIf(!hasDb())('P2-13-01: retensi audit_log', { timeout: 15000 }, () 
     );
   });
 });
+
+describe.skipIf(!hasDb())('P2-F14-V: audit karyawan mencakup employees_extended', { timeout: 15000 }, () => {
+  it('employees_extended punya trigger trg_audit generik', async () => {
+    const r = await withDb((c) =>
+      c.query(
+        `select p.proname
+           from pg_trigger t
+           join pg_proc p on p.oid = t.tgfoid
+          where t.tgrelid = 'public.employees_extended'::regclass
+            and t.tgname = 'trg_audit'
+            and not t.tgisinternal`,
+      ),
+    );
+    expect(
+      r.rowCount,
+      'employees_extended tidak punya trg_audit — perubahan data pribadi/alamat ' +
+        'langsung ke tabel ini tidak tercatat di audit_log (P2-F14-V).',
+    ).toBe(1);
+    expect(r.rows[0].proname).toBe('_generic_audit_trigger_fixed');
+  });
+
+  it('UPDATE langsung employees_extended menulis 1 baris audit_log', async () => {
+    const r = await inRolledBackTx(async (c) => {
+      const who = await c.query(
+        `select nrp from employees_extended order by nrp limit 1`,
+      );
+      if (who.rowCount === 0) return null;
+      const before = await c.query(`select coalesce(max(id),0)::int m from audit_log`);
+      await c.query(
+        `update employees_extended
+            set alamat = coalesce(alamat, '') || ' [P2-F14-V probe]'
+          where nrp = $1`,
+        [who.rows[0].nrp],
+      );
+      return c.query(
+        `select actor, action from audit_log
+          where id > $1 and action = 'UPDATE employees_extended'
+          order by id`,
+        [before.rows[0].m],
+      );
+    });
+    expect(r, 'employees_extended harus berisi minimal 1 baris untuk uji efek').not.toBeNull();
+    expect(
+      r!.rows.length,
+      'UPDATE employees_extended tidak menghasilkan tepat 1 baris audit_log (P2-F14-V).',
+    ).toBe(1);
+    expect(r!.rows[0].actor, 'actor audit harus terisi').not.toBeNull();
+  });
+});
