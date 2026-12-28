@@ -61,28 +61,18 @@ export default function MedicalCheckup() {
           </GlassCard>
         )}
 
-        <div className="grid grid-cols-3 gap-2 mb-4">
-          <GlassCard className="text-center p-3"><div className="text-xl font-bold text-white">{records.length}</div><div className="text-[11px] text-slate-400">Total Pemeriksaan</div></GlassCard>
-          <GlassCard className="text-center p-3"><div className="text-xl font-bold text-emerald-400">{validCount}</div><div className="text-[11px] text-slate-400">Berlaku</div></GlassCard>
-          <GlassCard className="text-center p-3"><div className="text-xl font-bold text-red-400">{expiredCount}</div><div className="text-[11px] text-slate-400">Kadaluarsa</div></GlassCard>
-        </div>
-        {missingExpiry > 0 && (
-          <p className="text-[11px] text-amber-400 mb-3">{missingExpiry} data belum memiliki tanggal kadaluarsa.</p>
+        {(!error || records.length > 0) && (
+          <>
+            <div className="grid grid-cols-3 gap-2 mb-4">
+              <GlassCard className="text-center p-3"><div className="text-xl font-bold text-white">{records.length}</div><div className="text-[11px] text-slate-400">Total Pemeriksaan</div></GlassCard>
+              <GlassCard className="text-center p-3"><div className="text-xl font-bold text-emerald-400">{validCount}</div><div className="text-[11px] text-slate-400">Berlaku</div></GlassCard>
+              <GlassCard className="text-center p-3"><div className="text-xl font-bold text-red-400">{expiredCount}</div><div className="text-[11px] text-slate-400">Kadaluarsa</div></GlassCard>
+            </div>
+            {missingExpiry > 0 && (
+              <p className="text-[11px] text-amber-400 mb-3">{missingExpiry} data belum memiliki tanggal kadaluarsa.</p>
+            )}
+          </>
         )}
-
-        {/* Quick Actions */}
-        <div className="grid grid-cols-2 gap-2 mb-4">
-          <GlassCard className="p-3 text-center cursor-pointer hover:bg-white/5 transition-all">
-            <div className="text-2xl mb-1">📞</div>
-            <div className="text-xs font-semibold text-white">Hubungi Dokter</div>
-            <div className="text-[11px] text-slate-500">ext 120</div>
-          </GlassCard>
-          <GlassCard className="p-3 text-center cursor-pointer hover:bg-white/5 transition-all">
-            <div className="text-2xl mb-1">💊</div>
-            <div className="text-xs font-semibold text-white">Ambil Obat</div>
-            <div className="text-[11px] text-slate-500">Apotek kebun</div>
-          </GlassCard>
-        </div>
 
         {records.length === 0 ? (
           <EmptyState
