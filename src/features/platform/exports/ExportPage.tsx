@@ -1,7 +1,7 @@
 // ExportPage.tsx — Ekspor data ke Excel/CSV
 import React, { useState, useCallback } from 'react';
 import { rpc, isRpcError } from '@/lib/supabase-browser';
-import { PageLayout, GlassCard, Button, LoadingSpinner } from '@/lib/design-system';
+import { PageLayout, GlassCard, Button } from '@/lib/design-system';
 import useAdminAuth from '@/hooks/useAdminAuth';
 
 const EXPORT_OPTIONS = [
@@ -18,30 +18,43 @@ const EXPORT_OPTIONS = [
 
 export default function ExportPage() {
   useAdminAuth(["admin_pusat", "admin_finance"]);
-  const [exporting, setExporting] = useState<any>(null);
+  const [exporting, setExporting] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleExport = useCallback(async (sheet: any) => {
+  const handleExport = useCallback(async (sheet: { id: string; label: string }) => {
     setExporting(sheet.id);
+    setError(null);
     try {
-      const result = await rpc('admin_export_sheet', { p_sheet: sheet.id });
-      if (isRpcError(result)) { alert(result.msg || 'Akses ditolak.'); setExporting(null); return; }
-      const csv = result?.csv || result?.data;
-      if (csv) {
-        const blob = new Blob([typeof csv === 'string' ? csv : JSON.stringify(csv, null, 2)], { type: 'text/csv' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `insightWOS_${sheet.id}_${new Date().toISOString().slice(0, 10)}.csv`;
-        a.click();
-        URL.revokeObjectURL(url);
+      const result = await rpc<{ ok?: boolean; msg?: string; csv?: unknown }>('admin_export_sheet', { p_sheet: sheet.id });
+      if (isRpcError(result) || result?.ok === false) {
+        setError((isRpcError(result) ? result.msg : result?.msg) || 'Akses ditolak.');
+        return;
       }
-    // eslint-disable-next-line no-console -- DEV-only export error logging
-    } catch (e) { if (import.meta.env.DEV) console.error('Export failed:', e); alert('Export gagal. Silakan coba lagi.'); }
-    setExporting(null);
+      if (typeof result?.csv !== 'string' || result.csv.trim() === '') {
+        setError(`Ekspor "${sheet.label}" belum tersedia: server belum mengembalikan data CSV.`);
+        return;
+      }
+      const blob = new Blob([result.csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `insightWOS_${sheet.id}_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setError('Export gagal. Silakan coba lagi.');
+    } finally {
+      setExporting(null);
+    }
   }, []);
 
   return (
     <PageLayout backTo="/admin" title="📤 Export Data" subtitle="Ekspor data ke Excel/CSV">
+      {error && (
+        <GlassCard className="p-3 mb-4 border border-red-500/30">
+          <p className="text-xs text-red-300">{error}</p>
+        </GlassCard>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
         {EXPORT_OPTIONS.map(sheet => (
           <GlassCard key={sheet.id} accent="blue" className="cursor-pointer hover:border-blue-500/30 transition-all">

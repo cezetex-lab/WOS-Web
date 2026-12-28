@@ -1,14 +1,14 @@
 // ============================================================
 // AssetManagement.tsx — #131-134 Asset Management
-// RPC: get_assets, checkout_asset, checkin_asset, admin_get_assets, admin_get_asset_assignments
+// RPC: admin_get_assets, admin_get_asset_assignments, checkout_asset, checkin_asset
 // ============================================================
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { supabase, rpc, getSession } from '@/lib/supabase-browser';
+import { rpc, getSession, isRpcError } from '@/lib/supabase-browser';
 import useAdminAuth from '@/hooks/useAdminAuth';
 import {
   PageLayout, GlassCard, Button, Badge, LoadingSpinner,
-  EmptyState, Tabs, Input, StatItem, Divider
+  EmptyState, Tabs, StatItem
 } from '@/lib/design-system';
 
 // Inline Modal
@@ -39,51 +39,109 @@ const CATEGORIES = [
 
 const CONDITION_COLORS = { good: 'green', fair: 'yellow', poor: 'red', maintenance: 'orange' };
 
+interface AssetRow {
+  id?: string | number;
+  asset_name?: string;
+  category?: string;
+  serial_number?: string;
+  location?: string;
+  status?: string;
+  assigned_to?: string | null;
+  assigned_name?: string | null;
+  purchase_date?: string | null;
+}
+
+interface AssignmentRow {
+  id?: string | number;
+  asset_id?: string | number;
+  asset_name?: string;
+  nrp?: string | null;
+  nama?: string | null;
+  checkout_date?: string | null;
+  checkin_date?: string | null;
+  condition_out?: string | null;
+  condition_in?: string | null;
+}
+
 export default function AssetManagement() {
   const nrp = getSession()?.nrp;
   const [loading, setLoading] = useState(true);
-  const [assets, setAssets] = useState<any[]>([]);
-  const [assignments, setAssignments] = useState<any[]>([]);
+  const [assets, setAssets] = useState<AssetRow[]>([]);
+  const [assignments, setAssignments] = useState<AssignmentRow[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState('inventory');
   const [catFilter, setCatFilter] = useState('all');
-  const [showCheckout, setShowCheckout] = useState<any>(null);
-  const [showCheckin, setShowCheckin] = useState<any>(null);
+  const [showCheckout, setShowCheckout] = useState<AssetRow | null>(null);
+  const [showCheckin, setShowCheckin] = useState<AssetRow | null>(null);
   const [condition, setCondition] = useState('good');
-  const [note, setNote] = useState('');
 
   const fetchAssets = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
-      const { data: a1 } = await supabase.rpc('admin_get_assets');
-      if (a1?.ok) setAssets(a1.data || []);
-      const { data: a2 } = await supabase.rpc('admin_get_asset_assignments');
-      if (a2?.ok) setAssignments(a2.data || []);
-    } catch (e) { }
+      const [a1, a2] = await Promise.all([
+        rpc<{ ok?: boolean; data?: AssetRow[]; msg?: string }>('admin_get_assets'),
+        rpc<{ ok?: boolean; data?: AssignmentRow[]; msg?: string }>('admin_get_asset_assignments'),
+      ]);
+      const errors: string[] = [];
+      if (isRpcError(a1) || !a1?.ok) {
+        setAssets([]);
+        errors.push((isRpcError(a1) ? a1.msg : a1?.msg) || 'Gagal memuat daftar aset.');
+      } else {
+        setAssets(Array.isArray(a1.data) ? a1.data : []);
+      }
+      if (isRpcError(a2) || !a2?.ok) {
+        setAssignments([]);
+        errors.push((isRpcError(a2) ? a2.msg : a2?.msg) || 'Gagal memuat data peminjaman aset.');
+      } else {
+        setAssignments(Array.isArray(a2.data) ? a2.data : []);
+      }
+      if (errors.length > 0) setError(errors.join(' · '));
+    } catch (e) {
+      setAssets([]);
+      setAssignments([]);
+      setError(e instanceof Error ? e.message : 'Gagal memuat data aset.');
+    }
     setLoading(false);
   }, []);
 
   useEffect(() => { fetchAssets(); }, [fetchAssets]);
 
-  const handleCheckout = async (assetId: string) => {
+  const handleCheckout = async (assetId: string | number | undefined) => {
+    if (assetId === undefined || assetId === null) { setError('ID aset tidak valid.'); return; }
     try {
-      await supabase.rpc('checkout_asset', { p_asset_id: assetId, p_nrp: nrp });
+      const res = await rpc<{ ok?: boolean; msg?: string }>('checkout_asset', { p_asset_id: assetId, p_nrp: nrp });
+      if (isRpcError(res) || !res?.ok) {
+        setError((isRpcError(res) ? res.msg : res?.msg) || 'Gagal checkout aset.');
+        return;
+      }
       setShowCheckout(null);
       fetchAssets();
-    } catch (e) { }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal checkout aset.');
+    }
   };
 
-  const handleCheckin = async (assetId: string) => {
+  const handleCheckin = async (assetId: string | number | undefined) => {
+    if (assetId === undefined || assetId === null) { setError('ID aset tidak valid.'); return; }
     try {
-      await supabase.rpc('checkin_asset', { p_asset_id: assetId, p_condition: condition });
+      const res = await rpc<{ ok?: boolean; msg?: string }>('checkin_asset', { p_asset_id: assetId, p_condition: condition });
+      if (isRpcError(res) || !res?.ok) {
+        setError((isRpcError(res) ? res.msg : res?.msg) || 'Gagal check-in aset.');
+        return;
+      }
       setShowCheckin(null);
       setCondition('good');
       fetchAssets();
-    } catch (e) { }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal check-in aset.');
+    }
   };
 
-  const filtered = catFilter === 'all' ? assets : assets.filter(a => a.category === catFilter);
+  const assetsOf = (category: string) => assets.filter(a => String(a.category || '').toLowerCase() === category);
+  const filtered = catFilter === 'all' ? assets : assetsOf(catFilter);
   const totalAssets = assets.length;
-  const checkedOut = assignments.filter(a => !(a.returned_at || a.checkin_date)).length;
+  const checkedOut = assignments.filter(a => !a.checkin_date).length;
   const available = totalAssets - checkedOut;
 
   const tabs = [
@@ -97,6 +155,15 @@ export default function AssetManagement() {
     <PageLayout title="📦 Manajemen Aset">
       <div className="space-y-4">
         <Tabs tabs={tabs} active={tab} onChange={setTab} />
+
+        {error && (
+          <GlassCard className="p-3 border border-red-500/30">
+            <p className="text-xs text-red-300 mb-2">{error}</p>
+            <button onClick={fetchAssets} className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-500/20 text-red-300 hover:bg-red-500/30">
+              Muat ulang
+            </button>
+          </GlassCard>
+        )}
 
         {/* Stats */}
         <div className="grid grid-cols-3 gap-3">
@@ -123,17 +190,17 @@ export default function AssetManagement() {
             </div>
 
             {loading ? <LoadingSpinner /> : filtered.length === 0 ? (
-              <EmptyState icon="📦" title="Belum ada aset" subtitle="Aset akan muncul di sini setelah didaftarkan" />
+              <EmptyState icon="📦" title={error ? 'Data aset tidak dapat dimuat' : 'Belum ada aset'} subtitle={error ? 'Coba muat ulang setelah koneksi stabil.' : 'Aset akan muncul di sini setelah didaftarkan'} />
             ) : (
               <div className="space-y-2">
-                {filtered.map((a) => (
-                  <GlassCard key={a.id} className="p-3">
+                {filtered.map((a, i) => (
+                  <GlassCard key={a.id ?? i} className="p-3">
                     <div className="flex items-center justify-between">
                       <div className="flex-1">
-                        <p className="text-white text-sm font-medium">{a.name || a.asset_name || a.machine_id || `Aset #${a.id}`}</p>
+                        <p className="text-white text-sm font-medium">{a.asset_name || '-'}</p>
                         <p className="text-slate-400 text-xs">{a.category || '-'} · {a.location || '-'}</p>
                       </div>
-                      <Badge status={a.condition || a.status || 'N/A'} type={CONDITION_COLORS[(a.condition || a.status) as keyof typeof CONDITION_COLORS] || 'default'} />
+                      <Badge status={a.status || '-'} type={CONDITION_COLORS[String(a.status || '').toLowerCase() as keyof typeof CONDITION_COLORS] || 'default'} />
                     </div>
                   </GlassCard>
                 ))}
@@ -144,17 +211,19 @@ export default function AssetManagement() {
 
         {tab === 'assignments' && (
           loading ? <LoadingSpinner /> : assignments.length === 0 ? (
-            <EmptyState icon="🔄" title="Belum ada peminjaman" subtitle="Check-in/out aset akan tercatat di sini" />
+            <EmptyState icon="🔄" title={error ? 'Data peminjaman tidak dapat dimuat' : 'Belum ada peminjaman'} subtitle={error ? 'Coba muat ulang setelah koneksi stabil.' : 'Check-in/out aset akan tercatat di sini'} />
           ) : (
             <div className="space-y-2">
-              {assignments.map((a) => (
-                <GlassCard key={a.id} className="p-3">
+              {assignments.map((a, i) => (
+                <GlassCard key={a.id ?? i} className="p-3">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-white text-sm">{a.asset_name || a.machine_id || `Aset #${a.asset_id}`}</p>
-                      <p className="text-slate-400 text-xs">oleh: {a.nrp || a.user_nrp} · {a.date || a.checked_out_at || a.checkout_date || '-'}</p>
+                      <p className="text-white text-sm">{a.asset_name || `Aset #${a.asset_id ?? '-'}`}</p>
+                      <p className="text-slate-400 text-xs">
+                        oleh: {a.nrp || '-'}{a.nama ? ` (${a.nama})` : ''} · {a.checkout_date || '-'}
+                      </p>
                     </div>
-                    <Badge status={(a.returned_at || a.checkin_date) ? '✅ Dikembalikan' : '🔄 Dipinjam'} type={(a.returned_at || a.checkin_date) ? 'success' : 'warning'} />
+                    <Badge status={a.checkin_date ? '✅ Dikembalikan' : '🔄 Dipinjam'} type={a.checkin_date ? 'success' : 'warning'} />
                   </div>
                 </GlassCard>
               ))}
@@ -163,18 +232,20 @@ export default function AssetManagement() {
         )}
 
         {tab === 'vehicles' && (
-          <div className="space-y-2">
-            {assets.filter(a => a.category === 'vehicle' || a.type === 'vehicle').length === 0 ? (
-              <EmptyState icon="🚛" title="Belum ada kendaraan" subtitle="Data kendaraan akan muncul setelah didaftarkan" />
-            ) : (
-              assets.filter(a => a.category === 'vehicle' || a.type === 'vehicle').map((a) => (
-                <GlassCard key={a.id} className="p-3">
-                  <p className="text-white text-sm">{a.name || a.asset_name || a.machine_id}</p>
-                  <p className="text-slate-400 text-xs">{a.plate || a.serial_number || '-'} · {a.condition || a.status || '-'}</p>
-                </GlassCard>
-              ))
-            )}
-          </div>
+          loading ? <LoadingSpinner /> : (
+            <div className="space-y-2">
+              {assetsOf('vehicle').length === 0 ? (
+                <EmptyState icon="🚛" title={error ? 'Data kendaraan tidak dapat dimuat' : 'Belum ada kendaraan'} subtitle={error ? 'Coba muat ulang setelah koneksi stabil.' : 'Data kendaraan akan muncul setelah didaftarkan'} />
+              ) : (
+                assetsOf('vehicle').map((a, i) => (
+                  <GlassCard key={a.id ?? i} className="p-3">
+                    <p className="text-white text-sm">{a.asset_name || '-'}</p>
+                    <p className="text-slate-400 text-xs">{a.serial_number || '-'} · {a.status || '-'}</p>
+                  </GlassCard>
+                ))
+              )}
+            </div>
+          )
         )}
 
         {tab === 'facility' && (
@@ -186,7 +257,7 @@ export default function AssetManagement() {
       {showCheckout && (
         <Modal onClose={() => setShowCheckout(null)} title="📤 Checkout Aset">
           <div className="space-y-3">
-            <p className="text-slate-300 text-sm">Pinjam aset: {showCheckout.name || showCheckout.machine_id}?</p>
+            <p className="text-slate-300 text-sm">Pinjam aset: {showCheckout.asset_name || '-'}?</p>
             <Button onClick={() => handleCheckout(showCheckout.id)} className="w-full">✅ Konfirmasi Pinjam</Button>
           </div>
         </Modal>
@@ -196,7 +267,7 @@ export default function AssetManagement() {
       {showCheckin && (
         <Modal onClose={() => setShowCheckin(null)} title="📥 Check-in Aset">
           <div className="space-y-3">
-            <p className="text-slate-300 text-sm">Kembalikan: {showCheckin.name || showCheckin.machine_id}</p>
+            <p className="text-slate-300 text-sm">Kembalikan: {showCheckin.asset_name || '-'}</p>
             <div>
               <label className="text-xs text-slate-400 mb-1 block">Kondisi Saat Dikembalikan</label>
               <div className="flex gap-2">
@@ -220,4 +291,3 @@ export default function AssetManagement() {
     </PageLayout>
   );
 }
-
