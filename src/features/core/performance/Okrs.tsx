@@ -166,7 +166,7 @@ export default function Okrs() {
             ) : (
               adminOkrs.map((okr) => (
                 <GlassCard key={okr.id} className="p-3">
-                  <p className="text-white text-sm font-medium">{okr.indicator || okr.objective || '-'}</p>
+                  <p className="text-white text-sm font-medium">{okr.objective || '-'}</p>
                   <p className="text-slate-400 text-xs">Target: {okr.target_value} · Capaian: {okr.current_value ?? 0} · Key Result: {okr.key_result || '-'}</p>
                 </GlassCard>
               ))

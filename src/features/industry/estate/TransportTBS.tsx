@@ -16,13 +16,7 @@ export default function TransportTBS() {
       const r = await rpc('get_transport_dispatch');
       if (r?.ok && r.data) setDispatches(r.data);
     } catch (e) {
-      setDispatches([
-        { id: 'DSP-001', truck: 'T-001', driver: 'EST0002', from: 'BLOK-A1', weight_ton: 25, status: 'DELIVERED', depart: '06:00', arrive: '07:30', destination: 'MILL-01' },
-        { id: 'DSP-002', truck: 'T-002', driver: 'EST0003', from: 'BLOK-B2', weight_ton: 28, status: 'IN_TRANSIT', depart: '07:00', arrive: null, destination: 'MILL-01' },
-        { id: 'DSP-003', truck: 'T-003', driver: 'EST0004', from: 'BLOK-A2', weight_ton: 22, status: 'LOADING', depart: null, arrive: null, destination: 'MILL-01' },
-        { id: 'DSP-004', truck: 'T-001', driver: 'EST0002', from: 'BLOK-C1', weight_ton: 20, status: 'SCHEDULED', depart: null, arrive: null, destination: 'MILL-01' },
-        { id: 'DSP-005', truck: 'T-004', driver: 'EST0006', from: 'BLOK-C2', weight_ton: 24, status: 'DELIVERED', depart: '05:30', arrive: '07:00', destination: 'MILL-01' },
-      ]);
+      setDispatches([]);
     }
     setLoading(false);
   }

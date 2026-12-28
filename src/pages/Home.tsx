@@ -101,16 +101,16 @@ export default function Home() {
   const [workerEmail, setWorkerEmail] = useState('');
 
   useEffect(() => {
-    rpc('get_branding', {}).then(d => {
-      if (d && d.company_name) setBrand({ company_name: d.company_name, logo_url: d.logo_url ?? '', tagline: d.tagline });
+    rpc('get_branding', {}).then(branding => {
+      if (branding && branding.company_name) setBrand({ company_name: branding.company_name, logo_url: branding.logo_url ?? '', tagline: branding.tagline });
       // Dynamic favicon from branding
-      if (d?.favicon_url) {
+      if (branding?.favicon_url) {
         const link = document.querySelector('link[rel="icon"]') as HTMLLinkElement | null;
-        if (link) link.href = d.favicon_url;
+        if (link) link.href = branding.favicon_url;
       }
       // Dynamic title from branding
-      if (d?.company_name) {
-        document.title = d.company_name + ' — ' + (d.tagline || 'Workforce Intelligence');
+      if (branding?.company_name) {
+        document.title = branding.company_name + ' — ' + (branding.tagline || 'Workforce Intelligence');
       }
     }).catch(() => {});
   }, []);
@@ -357,23 +357,6 @@ export default function Home() {
     setLoading(false);
   }
 
-  async function requestAdminOtp() {
-    setError('');
-    setLoading(true);
-    try {
-      const otpRes = await rpc('generate_admin_otp', {});
-      if (otpRes.ok) {
-        setOtpCode(otpRes.otp || '');
-        setLoginStep('otp');
-      } else {
-        setError(otpRes.msg || 'Gagal generate OTP');
-      }
-    } catch (err: any) {
-      setError('Koneksi error: ' + (err instanceof Error ? err.message : String(err)));
-    }
-    setLoading(false);
-  }
-
   // Kirim OTP login via edge password-reset (action login_otp) setelah
   // user+password sukses (tab admin & dashboard). OTP wajib sebelum redirect.
   async function requestAdminOtpForEntry(nrp: string, entry: string) {
@@ -403,7 +386,8 @@ export default function Home() {
         // verify; bukan dari input user) — lalu cek MFA, finalisasi sesi.
         const d = await rpc('verify_admin_otp', { p_code: otp });
         if (d.ok) {
-          const s: UserSession = { entry: (tab || 'admin') as 'admin' | 'worker' | 'dashboard' | 'owner', role: d.role || 'admin_pusat', nama: d.nama || 'Administrator', nrp: d.nrp || validatedNrp || '', role_level: d.role_level ?? 0, business_unit_id: d.business_unit_id ?? '' };
+          const prev = getSession();
+          const s: UserSession = { entry: (tab || 'admin') as 'admin' | 'worker' | 'dashboard' | 'owner', role: d.role || prev?.role || 'admin_pusat', nama: d.nama || prev?.nama || 'Administrator', nrp: d.nrp || prev?.nrp || validatedNrp || '', role_level: prev?.role_level ?? 0, business_unit_id: prev?.business_unit_id ?? '' };
           const mfaRes = await checkMfaStatus(s.nrp);
           if (mfaRes?.mfa_enabled) {
             setSession(s);
@@ -496,38 +480,6 @@ export default function Home() {
         }
       } else {
         setError(String(d.msg || 'Kode TOTP salah'));
-      }
-    } catch (err: any) {
-      setError('Koneksi error: ' + (err instanceof Error ? err.message : String(err)));
-    }
-    setLoading(false);
-  }
-
-  async function submitAdminOtp(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError('');
-    setLoading(true);
-    try {
-      const d = await rpc('verify_admin_otp', { p_code: otp });
-      if (d.ok) {
-        const adminNrp = d.nrp || 'ADMIN';
-        // Check MFA for admin
-        const mfaRes = await checkMfaStatus(adminNrp);
-        if (mfaRes.mfa_enabled) {
-          setSession({ entry: (tab || 'admin') as 'admin' | 'worker' | 'dashboard' | 'owner', role: d.role || 'admin_pusat', nama: d.nama || 'Administrator', nrp: adminNrp, role_level: d.role_level ?? 0, business_unit_id: d.business_unit_id ?? '' });
-          setMfaRequired(true);
-          setMfaNrp(adminNrp);
-          setMfaContext('admin');
-          setLoginStep('mfa');
-          setLoading(false);
-          return;
-        }
-        setSession({ entry: (tab || 'admin') as 'admin' | 'worker' | 'dashboard' | 'owner', role: d.role || 'admin_pusat', nama: d.nama || 'Administrator', nrp: adminNrp, role_level: d.role_level ?? 0, business_unit_id: d.business_unit_id ?? '' });
-        // V6: sync Supabase Auth for gatekeeper RPCs
-        if (adminEmail) syncSupabaseAuth(adminEmail, adminPass);
-        window.location.href = '/admin';
-      } else {
-        setError(d.msg || 'OTP salah');
       }
     } catch (err: any) {
       setError('Koneksi error: ' + (err instanceof Error ? err.message : String(err)));

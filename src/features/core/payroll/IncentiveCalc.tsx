@@ -54,16 +54,16 @@ export default function IncentiveCalc() {
         alert(`✅ Incentive dihitung!\n\nGaji Dasar: ${formatRupiah(data.base)}\nFaktor KPI: ${data.kpi_factor ?? 0}%\nInsentif: ${formatRupiah(data.incentive)}`);
         fetchIncentives();
       } else {
-        alert('⚠️ Gagal menghitung incentive: ' + (data?.msg || data?.error || 'Unknown error'));
+        alert('⚠️ Gagal menghitung incentive: ' + (data?.msg || 'Unknown error'));
       }
     } catch (e) { }
     setCalculating(false);
   };
 
   // Aggregate stats
-  const totalPaid = incentives.reduce((sum, i) => sum + (i.amount || i.total || 0), 0);
+  const totalPaid = incentives.reduce((sum, i) => sum + (i.amount || 0), 0);
   const thisMonth = incentives.filter(i => i.period === period);
-  const totalThisMonth = thisMonth.reduce((sum, i) => sum + (i.amount || i.total || 0), 0);
+  const totalThisMonth = thisMonth.reduce((sum, i) => sum + (i.amount || 0), 0);
 
   const tabs = [
     { key: 'list', label: '📋 Riwayat Incentive' },
@@ -91,10 +91,10 @@ export default function IncentiveCalc() {
                 <GlassCard key={idx} className="p-3">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-white text-sm font-medium">{inc.period || inc.periode || '-'}</p>
-                      <p className="text-slate-400 text-xs">{inc.type || inc.category || 'General'} · {inc.nrp}</p>
+                      <p className="text-white text-sm font-medium">{inc.period || '-'}</p>
+                      <p className="text-slate-400 text-xs">{inc.type || 'General'} · {inc.nrp}</p>
                     </div>
-                    <p className="text-green-400 font-semibold text-sm">{formatRupiah(inc.amount || inc.total)}</p>
+                    <p className="text-green-400 font-semibold text-sm">{formatRupiah(inc.amount)}</p>
                   </div>
                   {inc.detail && (
                     <p className="text-slate-500 text-xs mt-1">{inc.detail}</p>

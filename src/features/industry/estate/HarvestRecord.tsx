@@ -34,18 +34,19 @@ export default function HarvestRecord() {
     }
     setSubmitting(true);
     try {
-      const r = await rpc('create_harvest_record', {
+      const result = await rpc('create_harvest_record', {
+        p_nrp: null,
         p_block: formBlock,
         p_weight_kg: Number(formWeight),
         p_ripe_pct: Number(formRipe),
         p_quality: formQuality,
       });
-      if (r?.ok) {
-        toast.success(r.msg || 'Panen tercatat');
+      if (result?.ok) {
+        toast.success(result.msg || 'Panen tercatat');
         setFormWeight('');
         loadData();
       } else {
-        toast.error(r?.msg || 'Gagal mencatat panen');
+        toast.error(result?.msg || 'Gagal mencatat panen');
       }
     } catch (e) {
       toast.error('Gagal mencatat panen');
@@ -82,20 +83,20 @@ export default function HarvestRecord() {
         )}
 
         <div className="space-y-2">
-          {records.map((r, i) => (
+          {records.map((rec, i) => (
             <GlassCard key={i} className="p-3">
               <div className="flex items-center justify-between mb-1">
                 <div className="flex items-center gap-2">
                   <span className="text-lg">🌴</span>
-                  <span className="text-sm font-bold text-white">{r.block}</span>
-                  <Badge status={`Grade ${r.quality}`} type={r.quality === 'A' ? 'success' : 'warning'} />
+                  <span className="text-sm font-bold text-white">{rec.block}</span>
+                  <Badge status={`Grade ${rec.quality}`} type={rec.quality === 'A' ? 'success' : 'warning'} />
                 </div>
-                <span className="text-sm font-bold text-emerald-400">{(r.weight_kg / 1000).toFixed(1)} ton</span>
+                <span className="text-sm font-bold text-emerald-400">{(rec.weight_kg / 1000).toFixed(1)} ton</span>
               </div>
               <div className="flex justify-between text-[11px] text-slate-500">
-                <span>📅 {r.date}</span>
-                <span>👷 {r.worker}</span>
-                <span>🍊 Kematangan: {r.ripe_pct}%</span>
+                <span>📅 {rec.date}</span>
+                <span>👷 {rec.worker}</span>
+                <span>🍊 Kematangan: {rec.ripe_pct}%</span>
               </div>
             </GlassCard>
           ))}

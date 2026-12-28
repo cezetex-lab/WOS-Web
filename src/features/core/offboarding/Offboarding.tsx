@@ -49,22 +49,19 @@ interface ExitInterview {
   nama?: string;
   nrp?: string;
   reason?: string;
-  alasan?: string;
-  date?: string;
-  tanggal?: string;
   feedback?: string;
+  created_at?: string;
   [key: string]: unknown;
 }
 
 interface Settlement {
   nama?: string;
   nrp?: string;
+  thr_prorata?: number;
+  pesangon?: number;
+  sisa_cuti_paid?: number;
   total_settlement?: number;
-  amount?: number;
   status?: string;
-  basic_salary?: number;
-  severance?: number;
-  leave_pay?: number;
   [key: string]: unknown;
 }
 
@@ -95,7 +92,7 @@ export default function Offboarding() {
       const { data } = await supabase.rpc('get_offboarding_checklist', { p_nrp: nrp });
       if (data?.ok) {
         const map: Record<string, string> = {};
-        (data.data || []).forEach((item: { item?: string; step?: string; status: string }) => { map[item.item || item.step || ''] = item.status; });
+        (data.data || []).forEach((item: { item?: string; status: string }) => { map[item.item || ''] = item.status; });
         setChecklist(map);
       }
     } catch (e) { }
@@ -143,7 +140,7 @@ export default function Offboarding() {
                           <div className="flex items-center justify-between">
                             <div>
                               <p className="text-white text-sm font-medium">{e.nama || e.nrp}</p>
-                              <p className="text-slate-400 text-xs">Alasan: {e.reason || e.alasan || '-'}</p>
+                              <p className="text-slate-400 text-xs">Alasan: {e.reason || '-'}</p>
                             </div>
                             <Badge status="🎤 Interview" type="info" />
                           </div>
@@ -155,7 +152,7 @@ export default function Offboarding() {
                         <div className="flex items-center justify-between">
                           <div>
                             <p className="text-white text-sm font-medium">{s.nama || s.nrp}</p>
-                            <p className="text-slate-400 text-xs">Total: Rp {(s.total_settlement || s.amount || 0).toLocaleString('id-ID')}</p>
+                            <p className="text-slate-400 text-xs">Total: Rp {(s.total_settlement ?? 0).toLocaleString('id-ID')}</p>
                           </div>
                           <Badge status={s.status || 'pending'} type={s.status === 'completed' ? 'success' : 'warning'} />
                         </div>
@@ -176,8 +173,8 @@ export default function Offboarding() {
               {exitInterviews.map((e, idx) => (
                 <GlassCard key={idx} className="p-3">
                   <p className="text-white text-sm font-medium">{e.nama || e.nrp}</p>
-                  <p className="text-slate-400 text-xs mt-1">Alasan: {e.reason || e.alasan || '-'}</p>
-                  <p className="text-slate-400 text-xs">Tanggal: {String(e.date || e.tanggal || e.created_at || '-')}</p>
+                  <p className="text-slate-400 text-xs mt-1">Alasan: {e.reason || '-'}</p>
+                  <p className="text-slate-400 text-xs">Tanggal: {String(e.created_at || '-')}</p>
                   {e.feedback && <p className="text-slate-300 text-xs mt-2 italic">"{e.feedback}"</p>}
                 </GlassCard>
               ))}
@@ -197,10 +194,10 @@ export default function Offboarding() {
                     <Badge status={s.status || 'pending'} type={s.status === 'completed' ? 'success' : 'warning'} />
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-xs">
-                    <p className="text-slate-400">THR Prorata: <span className="text-white">Rp {Number((s as Record<string, unknown>).thr_prorata ?? s.basic_salary ?? 0).toLocaleString('id-ID')}</span></p>
-                    <p className="text-slate-400">Pesangon: <span className="text-white">Rp {Number((s as Record<string, unknown>).pesangon ?? s.severance ?? 0).toLocaleString('id-ID')}</span></p>
-                    <p className="text-slate-400">Cuti Belum: <span className="text-white">Rp {Number((s as Record<string, unknown>).sisa_cuti_paid ?? s.leave_pay ?? 0).toLocaleString('id-ID')}</span></p>
-                    <p className="text-slate-400 font-semibold">Total: <span className="text-green-400">Rp {(s.total_settlement || s.amount || 0).toLocaleString('id-ID')}</span></p>
+                    <p className="text-slate-400">THR Prorata: <span className="text-white">Rp {Number(s.thr_prorata ?? 0).toLocaleString('id-ID')}</span></p>
+                    <p className="text-slate-400">Pesangon: <span className="text-white">Rp {Number(s.pesangon ?? 0).toLocaleString('id-ID')}</span></p>
+                    <p className="text-slate-400">Cuti Belum: <span className="text-white">Rp {Number(s.sisa_cuti_paid ?? 0).toLocaleString('id-ID')}</span></p>
+                    <p className="text-slate-400 font-semibold">Total: <span className="text-green-400">Rp {(s.total_settlement ?? 0).toLocaleString('id-ID')}</span></p>
                   </div>
                 </GlassCard>
               ))}

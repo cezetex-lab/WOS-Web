@@ -22,8 +22,8 @@ export default function WorkerActivities() {
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
-  const types = [...new Set(data.map(r => r.type || r.action_type || r.action || 'Other'))];
-  const filtered = tab === 'all' ? data : data.filter(r => (r.type || r.action_type || r.action || 'Other') === tab);
+  const types = [...new Set(data.map(r => r.action || 'Other'))];
+  const filtered = tab === 'all' ? data : data.filter(r => (r.action || 'Other') === tab);
 
   const getActionIcon = (type: string) => {
     const icons: Record<string, string> = { login: '🔑', logout: '🚪', leave: '🌴', overtime: '⏰', training: '📚', request: '📝', attendance: '📍', task: '✅', profile: '👤' };
@@ -36,13 +36,13 @@ export default function WorkerActivities() {
     <PageLayout backTo="/worker" title="📋 Aktivitas Saya" subtitle={`${data.length} aktivitas tercatat`}>
       <div className="grid grid-cols-3 gap-3 mb-6">
         <MetricCard icon="📋" value={data.length} label="Total Aktivitas" color="blue" />
-        <MetricCard icon="📅" value={new Set(data.map(r => (r.created_at || r.timestamp) ? new Date(r.created_at || r.timestamp).toLocaleDateString('id-ID') : '')).size} label="Hari Aktif" color="green" />
+        <MetricCard icon="📅" value={new Set(data.map(r => r.timestamp ? new Date(r.timestamp).toLocaleDateString('id-ID') : '')).size} label="Hari Aktif" color="green" />
         <MetricCard icon="🏷️" value={types.length} label="Tipe Aktivitas" color="teal" />
       </div>
 
       {types.length > 1 && (
         <div className="mb-4">
-          <Tabs tabs={[{ id: 'all', label: 'Semua', count: data.length }, ...types.map(t => ({ id: t, label: t, count: data.filter(r => (r.type || r.action_type || r.action || 'Other') === t).length }))]} active={tab} onChange={setTab} />
+          <Tabs tabs={[{ id: 'all', label: 'Semua', count: data.length }, ...types.map(t => ({ id: t, label: t, count: data.filter(r => (r.action || 'Other') === t).length }))]} active={tab} onChange={setTab} />
         </div>
       )}
 
@@ -50,14 +50,13 @@ export default function WorkerActivities() {
         <div className="space-y-1">
           {filtered.slice(0, 50).map((row, i) => (
             <div key={i} className="flex items-start gap-3 py-3 border-b border-white/5 last:border-0">
-              <span className="text-xl mt-0.5">{getActionIcon(row.type || row.action_type || row.action)}</span>
+              <span className="text-xl mt-0.5">{getActionIcon(row.action || '')}</span>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
-                  <p className="text-sm font-semibold text-white truncate">{row.action || row.description || row.type || 'Aktivitas'}</p>
-                  {row.type && <Badge status={row.type} type="info" />}
+                  <p className="text-sm font-semibold text-white truncate">{row.action || 'Aktivitas'}</p>
                 </div>
-                {(row.details || row.detail) && <p className="text-xs text-slate-400 mt-1 truncate">{row.details || row.detail}</p>}
-                <p className="text-[11px] text-slate-500 mt-1">{row.created_at || row.timestamp ? new Date(row.created_at || row.timestamp).toLocaleString('id-ID') : '-'}</p>
+                {row.detail && <p className="text-xs text-slate-400 mt-1 truncate">{row.detail}</p>}
+                <p className="text-[11px] text-slate-500 mt-1">{row.timestamp ? new Date(row.timestamp).toLocaleString('id-ID') : '-'}</p>
               </div>
             </div>
           ))}

@@ -19,8 +19,12 @@ export default function SafetyK3() {
   async function loadData() {
     setLoading(true);
     try {
-      const r = await rpc('get_safety_incidents');
-      if (r?.ok && r.data) { setIncidents(r.data); setStats(r.summary || (() => { const rows = r.data as any[]; return { total: rows.length, open: rows.filter((x) => x.status === 'OPEN').length, lti: rows.filter((x) => x.type === 'INCIDENT').length }; })()); }
+      const r = await rpc('get_safety_incidents', { p_nrp: null });
+      if (r?.ok && Array.isArray(r.data)) {
+        const rows = r.data as Array<{ status?: string; type?: string }>;
+        setIncidents(rows);
+        setStats({ total: rows.length, open: rows.filter((x) => x.status === 'OPEN').length, lti: rows.filter((x) => x.type === 'INCIDENT').length });
+      }
     } catch (e) {
       setIncidents([]);
     }

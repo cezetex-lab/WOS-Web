@@ -82,7 +82,7 @@ export default function PerformanceTrend() {
   const trendData = React.useMemo(() => {
     if (!perfData.length) return null;
     const points = [...perfData]
-      .map(d => ({ periode: d.periode || '-', score: toNumber(d.kpi_score ?? d.kpi_scor) }))
+      .map(d => ({ periode: d.periode || '-', score: toNumber(d.kpi_score) }))
       .filter((p): p is { periode: string; score: number } => p.score !== null)
       .sort((a, b) => a.periode.localeCompare(b.periode));
     if (!points.length) return null;
@@ -116,7 +116,7 @@ export default function PerformanceTrend() {
   // ── CHART 2: Team Bar (manager only) ──
   const teamRows = React.useMemo(() => {
     return teamData
-      .map(d => ({ label: d.nama || d.nrp || '-', score: toNumber(d.kpi_score ?? d.kpi_scor) }))
+      .map(d => ({ label: d.nama || d.nrp || '-', score: toNumber(d.kpi_score) }))
       .filter((d): d is { label: string; score: number } => d.score !== null);
   }, [teamData]);
 
@@ -144,7 +144,7 @@ export default function PerformanceTrend() {
   const radarData = React.useMemo(() => {
     if (!perfData.length) return null;
     const latest = perfData[perfData.length - 1];
-    const kpi = toNumber(latest?.kpi_score ?? latest?.kpi_scor);
+    const kpi = toNumber(latest?.kpi_score);
     const hadir = toNumber(latest?.hadir);
     const totalHari = toNumber(latest?.total_hari);
     const tasks = toNumber(latest?.tasks_done);
@@ -190,7 +190,7 @@ export default function PerformanceTrend() {
   if (loading) return <PageLayout backTo={role === 'manager' ? '/dashboard' : '/worker'} title="Performance Trend"><LoadingSpinner text="Memuat data performa..." /></PageLayout>;
 
   const latest = perfData.length > 0 ? perfData[perfData.length - 1] : null;
-  const latestScore = latest ? toNumber(latest.kpi_score ?? latest.kpi_scor) : null;
+  const latestScore = latest ? toNumber(latest.kpi_score) : null;
   const latestHadir = latest ? toNumber(latest.hadir) : null;
   const latestTotalHari = latest ? toNumber(latest.total_hari) : null;
   const latestTasks = latest ? toNumber(latest.tasks_done) : null;
@@ -258,7 +258,7 @@ export default function PerformanceTrend() {
             <EmptyState icon="📭" title={error ? 'Riwayat performa tidak dapat dimuat' : 'Tidak ada riwayat'} />
           ) : (
             [...perfData].reverse().map((item, i) => {
-              const score = toNumber(item.kpi_score ?? item.kpi_scor);
+              const score = toNumber(item.kpi_score);
               return (
                 <div key={i} className="flex items-center justify-between p-3 bg-slate-900/40 rounded-xl border border-white/5">
                   <div>

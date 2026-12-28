@@ -6,18 +6,12 @@ import useAdminAuth from '@/hooks/useAdminAuth';
 
 interface DivisionRow {
   divisi?: string;
-  division?: string;
-  departemen?: string;
-  department?: string;
-  nama?: string;
-  nrp?: string;
-  jabatan?: string;
+  headcount?: number;
   [key: string]: unknown;
 }
 
 interface DivisionSummary {
   name: string;
-  departments: string[];
   employees: number;
 }
 
@@ -42,14 +36,13 @@ export default function DivisionsManagement() {
 
   // Group by divisi
   const divisions = React.useMemo<DivisionSummary[]>(() => {
-    const map: Record<string, { name: string; departments: Set<string>; employees: number }> = {};
+    const map: Record<string, { name: string; employees: number }> = {};
     data.forEach(row => {
-      const div = row.divisi || row.division || 'Unknown';
-      if (!map[div]) map[div] = { name: div, departments: new Set<string>(), employees: 0 };
-      map[div].employees += Number((row as { headcount?: number }).headcount ?? 1);
-      if (row.departemen || row.department) map[div].departments.add((row.departemen || row.department) as string);
+      const div = row.divisi || 'Unknown';
+      if (!map[div]) map[div] = { name: div, employees: 0 };
+      map[div].employees += Number(row.headcount ?? 0);
     });
-    return Object.values(map).map(d => ({ ...d, departments: Array.from(d.departments) }));
+    return Object.values(map);
   }, [data]);
 
   const columns = [
@@ -86,16 +79,6 @@ export default function DivisionsManagement() {
               </div>
               <span className="text-2xl font-bold text-blue-400">{div.employees}</span>
             </div>
-            {selected === div.name && div.departments.length > 0 && (
-              <div className="mt-3 pt-3 border-t border-white/10">
-                <p className="text-xs text-slate-400 mb-2">Departemen:</p>
-                <div className="flex flex-wrap gap-1">
-                  {div.departments.map((dep: string, j: number) => (
-                    <Badge key={j} status={dep} type="info" />
-                  ))}
-                </div>
-              </div>
-            )}
           </GlassCard>
           </div>
         ))}
@@ -103,7 +86,7 @@ export default function DivisionsManagement() {
 
       <GlassCard accent="blue">
         <h3 className="text-sm font-bold text-white mb-3">📋 Rekap per Divisi</h3>
-        <DataTable columns={columns} data={selected ? data.filter(d => (d.divisi || d.division) === selected) : data} searchPlaceholder="Cari divisi/karyawan..." onRowClick={(row: DivisionRow) => setSelected((row.divisi || row.division) as string)} emptyMessage="Tidak ada data divisi" />
+        <DataTable columns={columns} data={selected ? data.filter(d => d.divisi === selected) : data} searchPlaceholder="Cari divisi/karyawan..." onRowClick={(row: DivisionRow) => setSelected(row.divisi as string)} emptyMessage="Tidak ada data divisi" />
       </GlassCard>
     </PageLayout>
   );

@@ -133,9 +133,7 @@ interface AutoHealingItem {
 interface AnomalyItem {
   detail?: string;
   severity?: string;
-  title?: string;
   type?: string;
-  priority?: string;
 }
 
 export default function Admin() {
@@ -166,7 +164,9 @@ export default function Admin() {
 
   const toArray = (v: unknown): unknown[] => {
     if (!v || (v as { ok?: boolean }).ok === false) return [];
-    return Array.isArray(v) ? v : [];
+    if (Array.isArray(v)) return v;
+    const data = (v as { data?: unknown }).data;
+    return Array.isArray(data) ? data : [];
   };
 
     const fetchData = async () => {
@@ -205,7 +205,7 @@ export default function Admin() {
           if (isRpcError(a.value)) setLoadError((a.value as { msg?: string }).msg || 'Gagal memuat anomali');
           setAnomalies(toArray(a.value) as AnomalyItem[]);
         } else {
-          logError('loadData.anomalies', a.status === 'rejected' ? a.reason : new Error('empty response'));
+          logError('loadData.anomalies', a.status === 'rejected' ? (a as PromiseRejectedResult).reason : new Error('empty response'));
         }
       } catch (e) {
         logError('loadData', e);
@@ -324,8 +324,8 @@ export default function Admin() {
               <div key={i} className="flex items-center gap-3 p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl mt-2">
                 <span className="text-amber-400">⚠️</span>
                 <div>
-                  <p className="text-sm font-semibold text-white">{anom.title || anom.detail || '-'}</p>
-                  <p className="text-xs text-slate-400">{anom.type} • {anom.priority || anom.severity || '-'}</p>
+                  <p className="text-sm font-semibold text-white">{anom.detail || '-'}</p>
+                  <p className="text-xs text-slate-400">{anom.type} • {anom.severity || '-'}</p>
                 </div>
               </div>
             ))

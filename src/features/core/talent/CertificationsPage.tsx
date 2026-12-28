@@ -13,17 +13,18 @@ export default function CertificationsPage() {
   const isAdmin = isAdminRole(role);
 
   const [loading, setLoading] = useState(true);
-  const [data, setData] = useState<Record<string, unknown>[]>([]);
+  const [adminData, setAdminData] = useState<Record<string, unknown>[]>([]);
+  const [workerData, setWorkerData] = useState<Record<string, unknown>[]>([]);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       if (isAdmin) {
         const result = await rpc('get_skills_intelligence') as Record<string, unknown>;
-        setData(Array.isArray(result) ? result : (result?.data as Record<string, unknown>[]) || []);
+        setAdminData(Array.isArray(result) ? result : (result?.data as Record<string, unknown>[]) || []);
       } else {
         const result = await rpc('get_worker_certifications', { p_nrp: nrp }) as Record<string, unknown>;
-        setData(Array.isArray(result) ? result : (result?.data as Record<string, unknown>[]) || []);
+        setWorkerData(Array.isArray(result) ? result : (result?.data as Record<string, unknown>[]) || []);
       }
     } catch (e) { }
     setLoading(false);
@@ -45,7 +46,8 @@ export default function CertificationsPage() {
     { key: 'status', label: 'Status', render: (v: unknown) => <Badge status={(v as string) || 'Active'} type={v === 'Active' ? 'success' : 'warning'} /> },
   ];
 
-  const certified = isAdmin ? data.filter(r => Number(r.level || 0) >= Number(r.target_level || 0)).length : data.length;
+  const data = isAdmin ? adminData : workerData;
+  const certified = isAdmin ? adminData.filter(r => Number(r.level || 0) >= Number(r.target_level || 0)).length : data.length;
   if (loading) return <PageLayout backTo={isAdmin ? '/admin' : '/worker'} title="Sertifikasi"><LoadingSpinner text="Memuat sertifikasi..." /></PageLayout>;
 
   return (

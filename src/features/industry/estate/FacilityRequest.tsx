@@ -5,17 +5,13 @@ import { GlassCard, Badge, LoadingSpinner, useToast } from '@/lib/design-system'
 
 interface FacilityReq {
   id?: string | number;
+  nrp?: string;
   type?: string;
-  description?: string;
+  note?: string;
   status?: string;
-  location?: string;
-  priority?: string;
-  submitted?: string;
-  assigned?: string;
+  created_at?: string;
   [key: string]: unknown;
 }
-
-const PRI_COLOR: Record<string, 'danger' | 'warning' | 'info' | 'default'> = { URGENT: 'danger', HIGH: 'warning', MEDIUM: 'info', LOW: 'default' };
 const STATUS_COLOR: Record<string, 'warning' | 'info' | 'success' | 'danger' | 'default'> = { PENDING: 'warning', APPROVED: 'info', IN_PROGRESS: 'info', RESOLVED: 'success' };
 
 export default function FacilityRequest() {
@@ -32,8 +28,8 @@ export default function FacilityRequest() {
   async function loadData() {
     setLoading(true);
     try {
-      const r = await rpc<{ data?: FacilityReq[] }>('get_my_facility_requests');
-      setRequests(isRpcError(r) ? [] : (r?.data ?? []));
+      const result = await rpc<{ data?: FacilityReq[] }>('get_my_facility_requests');
+      setRequests(isRpcError(result) ? [] : (result?.data ?? []));
     } catch (e: unknown) {
       setRequests([]);
     }
@@ -47,17 +43,18 @@ export default function FacilityRequest() {
     }
     setSubmitting(true);
     try {
-      const r = await rpc('create_facility_request', {
+      const result = await rpc('create_facility_request', {
+        p_nrp: null,
         p_type: formType,
         p_desc: formDesc,
         p_priority: formPriority,
       });
-      if (r?.ok) {
-        toast.success(r.msg || 'Request terkirim');
+      if (result?.ok) {
+        toast.success(result.msg || 'Request terkirim');
         setFormDesc('');
         loadData();
       } else {
-        toast.error(r?.msg || 'Gagal mengirim request');
+        toast.error(result?.msg || 'Gagal mengirim request');
       }
     } catch (e: unknown) {
       toast.error('Gagal mengirim request');
@@ -79,18 +76,17 @@ export default function FacilityRequest() {
         </div>
 
         <div className="space-y-2">
-          {requests.map((r, i) => (
+          {requests.map((req, i) => (
             <GlassCard key={i} className="p-3">
               <div className="flex items-center justify-between mb-1">
-                <span className="text-sm font-bold text-white">{r.id} — {r.type}</span>
-                <Badge status={r.status || 'PENDING'} type={STATUS_COLOR[r.status || 'PENDING'] || 'default'} />
+                <span className="text-sm font-bold text-white">{req.id} — {req.type}</span>
+                <Badge status={req.status || 'PENDING'} type={STATUS_COLOR[req.status || 'PENDING'] || 'default'} />
               </div>
-              <p className="text-xs text-slate-300 mb-2">{r.description}</p>
+              <p className="text-xs text-slate-300 mb-2">{req.note || '-'}</p>
               <div className="flex justify-between text-[11px] text-slate-500">
-                <span>📍 {r.location} • <Badge status={r.priority || 'MEDIUM'} type={PRI_COLOR[r.priority || 'MEDIUM'] || 'default'} /></span>
-                <span>{r.submitted}</span>
+                <span>👤 {req.nrp || '-'}</span>
+                <span>{req.created_at ? new Date(req.created_at).toLocaleDateString('id-ID') : '-'}</span>
               </div>
-              {r.assigned && <div className="text-[11px] text-teal-400 mt-1">👤 {r.assigned}</div>}
             </GlassCard>
           ))}
         </div>

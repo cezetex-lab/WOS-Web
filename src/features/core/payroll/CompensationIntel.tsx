@@ -25,8 +25,8 @@ export default function CompensationIntel() {
         rpc('get_worker_payroll', { p_nrp: nrp }),
         rpc('get_worker_benefits', { p_nrp: nrp }),
       ]);
-      setPayroll(p?.data || p || []);
-      setBenefits(b?.data || b || []);
+      setPayroll(Array.isArray(p?.data) ? p.data : []);
+      setBenefits(Array.isArray(b?.data) ? b.data : []);
     } catch (err) { }
     setLoading(false);
   }, [nrp]);
@@ -35,10 +35,10 @@ export default function CompensationIntel() {
 
   // Latest payroll
   const latest = Array.isArray(payroll) && payroll.length > 0 ? payroll[payroll.length - 1] : {};
-  const basic = Number(latest.basic_salary || latest.gaji_pokok || 0);
-  const allowances = Number(latest.allowances || latest.allowance || latest.tunjangan || 0);
-  const deductions = Number(latest.deductions || latest.deduction || latest.potongan || 0);
-  const net = Number(latest.net_salary || latest.gaji_bersih || 0) || (basic + allowances - deductions);
+  const basic = Number(latest.base_salary || 0);
+  const allowances = Number(latest.allowance || 0);
+  const deductions = Number(latest.deduction || 0);
+  const net = Number(latest.net_salary || 0) || (basic + allowances - deductions);
 
   // Trend
   const months = Array.isArray(payroll) ? payroll.slice(-6) : [];
@@ -85,17 +85,7 @@ export default function CompensationIntel() {
         {benefits.length === 0 ? (
           <p className="text-xs text-slate-500">Tidak ada benefit terdaftar</p>
         ) : (
-          <div className="space-y-2">
-            {(Array.isArray(benefits) ? benefits : []).map((b, i) => (
-              <div key={i} className="flex items-center justify-between p-2 bg-slate-900/40 rounded-xl border border-white/5">
-                <div>
-                  <p className="text-xs font-bold text-white">{b.name || b.nama || '-'}</p>
-                  <p className="text-[11px] text-slate-500">{b.type || b.tipe || '-'}</p>
-                </div>
-                <Badge status={b.status || 'Aktif'} type="success" />
-              </div>
-            ))}
-          </div>
+          <p className="text-xs text-slate-400">{benefits.length} benefit tercatat</p>
         )}
       </GlassCard>
 
@@ -106,10 +96,10 @@ export default function CompensationIntel() {
         ) : (
           <div className="space-y-2">
             {months.reverse().map((m, i) => {
-              const mNet = Number(m.net_salary || m.gaji_bersih || 0) || (Number(m.basic_salary || m.gaji_pokok || 0) + Number(m.allowances || m.allowance || m.tunjangan || 0) - Number(m.deductions || m.deduction || m.potongan || 0));
+              const mNet = Number(m.net_salary || 0) || (Number(m.base_salary || 0) + Number(m.allowance || 0) - Number(m.deduction || 0));
               return (
                 <div key={i} className="flex items-center justify-between p-2 bg-slate-900/40 rounded-xl border border-white/5">
-                  <span className="text-xs text-slate-400">{m.periode || m.period || '-'}</span>
+                  <span className="text-xs text-slate-400">{m.periode || '-'}</span>
                   <span className="text-xs font-bold text-teal-400">Rp {fmt(mNet)}</span>
                 </div>
               );

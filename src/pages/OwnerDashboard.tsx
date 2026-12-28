@@ -176,9 +176,7 @@ interface AdminRole {
 interface AdminAccount {
   nrp: string;
   nama?: string;
-  role_code: string;
-  role_name?: string;
-  assigned_at: string;
+  role: string;
 }
 export default function OwnerDashboard() {
   const navigate = useNavigate();
@@ -341,14 +339,14 @@ export default function OwnerDashboard() {
     } else {
       setAdminRoles([]);
       failed.push('daftar role admin');
-      logError('loadAccessControl.roles', rolesRes.reason instanceof Error ? rolesRes.reason.message : String(rolesRes.reason));
+      logError('loadAccessControl.roles', (rolesRes as PromiseRejectedResult).reason instanceof Error ? ((rolesRes as PromiseRejectedResult).reason as Error).message : String((rolesRes as PromiseRejectedResult).reason));
     }
     if (accountsRes.status === 'fulfilled') {
       setAdminAccounts(Array.isArray(accountsRes.value) ? accountsRes.value : []);
     } else {
       setAdminAccounts([]);
       failed.push('daftar akun admin');
-      logError('loadAccessControl.accounts', accountsRes.reason instanceof Error ? accountsRes.reason.message : String(accountsRes.reason));
+      logError('loadAccessControl.accounts', (accountsRes as PromiseRejectedResult).reason instanceof Error ? ((accountsRes as PromiseRejectedResult).reason as Error).message : String((accountsRes as PromiseRejectedResult).reason));
     }
     if (failed.length) setAccessError(`Gagal memuat ${failed.join(' dan ')}. Data yang tampil mungkin tidak lengkap — coba buka ulang tab ini.`);
   }, []);
@@ -617,7 +615,7 @@ export default function OwnerDashboard() {
                         {list.sort((a,b) => (b.role_level||1) - (a.role_level||1)).map((r, i) => (
                           <tr key={i} className="border-b border-gray-700/30 hover:bg-gray-700/20">
                             <td className="px-4 py-2 text-white text-sm font-mono">{r.nrp}</td>
-                            <td className="px-4 py-2 text-gray-300 text-sm">{r.nama || r.name}</td>
+                            <td className="px-4 py-2 text-gray-300 text-sm">{r.nama || '-'}</td>
                             <td className="px-4 py-2"><span className="px-2 py-1 bg-amber-500/10 text-amber-400 rounded text-xs">{r.role}</span></td>
                             <td className="px-4 py-2"><span className={'px-2 py-1 rounded text-xs font-bold ' + (lc[r.role_level] || lc[1])}>L{r.role_level} - {ll[r.role_level]}</span></td>
                             <td className="px-4 py-2 text-right"><button onClick={() => { setEditRole(r); setEditForm({ role: r.role, role_level: r.role_level }); }} className="px-3 py-1 rounded text-xs bg-gray-700 text-gray-300 hover:bg-gray-600">Edit</button></td>
@@ -1254,7 +1252,7 @@ export default function OwnerDashboard() {
                         {adminAccounts.map(a => (
                           <div key={a.nrp} className="flex items-center justify-between text-xs">
                             <span className="text-gray-300">{a.nrp} - {a.nama}</span>
-                            <span className="text-amber-400">{a.role_code || (a as unknown as { role?: string }).role}</span>
+                            <span className="text-amber-400">{a.role}</span>
                           </div>
                         ))}
                         {adminAccounts.length === 0 && !accessError && <div className="text-gray-500 text-xs text-center py-2">Tidak ada admin account</div>}
