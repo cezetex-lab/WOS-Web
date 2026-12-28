@@ -2552,3 +2552,18 @@ git diff --check -> DIFF_CHECK_EXIT=0
 ```
 - **Dampak lintas-page:** worker → admin → dashboard → owner — halaman estate (`Irrigation`, `Nursery`, `TransportTBS`), mining (`FatigueMonitor`, `HeavyEquipment`, `JobSafetyAnalysis`, `SimperPage`), dan Worker (`/worker` notifikasi). Tidak ada perubahan RPC/DB/migrasi, auth, route, atau kontrak sesi.
 - **Catatan:** tidak ada data seed atau `|| 2` yang tersisa di halaman tersebut; tampilan belum dicek di browser; deploy tidak dijalankan karena tidak diminta.
+## [2026-12-28] Tutup gate `verify:rpc-keys` (whitelist basi `get_worker_medical`)
+
+- **Masalah:** `npm run verify:rpc-keys` gagal `MISSING FUNCTIONS: get_worker_medical` (EXIT 1). Fungsi itu sudah tidak ada di DB live dan tidak dipanggil `src/`; namanya masih ada di daftar `workerScopedExtras` `scripts/verify-rpc-keys.mjs`.
+- **Perubahan:** hapus `get_worker_medical` dari `workerScopedExtras` di `scripts/verify-rpc-keys.mjs`. Tidak ada entri `get_worker_medical` di `scripts/rpc-expected-keys.json` atau test yang perlu diubah.
+- **Gate (output mentah):**
+```
+npm run verify:rpc-keys -> Done. failures=0; RPCKEYS_EXIT=0
+npm run check:types -> TYPES_EXIT=0
+npm run build -> BUILD_EXIT=0
+npm run verify:numeric -> verify:numeric OK — klaim angka sinkron; NUMERIC_EXIT=0
+npm test (run ulang) -> Test Files 50 passed (50); Tests 305 passed | 4 todo (309); TEST_EXIT=0
+```
+  Catatan jujur: run `npm test` pertama selesai `1 failed | 304 passed`; output detail terpotong oleh `tail`, lalu run ulang penuh hijau 50/50. Tidak ada perubahan kode aplikasi di antara kedua run.
+- **Dampak lintas-page:** worker → admin → dashboard → owner — tidak terdampak; hanya skrip guard verifikasi RPC yang berubah, tidak ada perubahan RPC/DB/UI/auth/route/session.
+- **Catatan:** deploy produksi tidak dijalankan karena tidak ada perubahan frontend; item lain di bagian 1 (`constraint`, trigger audit, `hr_org`, rename role CEO) tidak disentuh.
