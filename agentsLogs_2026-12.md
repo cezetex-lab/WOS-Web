@@ -2530,3 +2530,25 @@ git diff --check -> DIFF_CHECK_EXIT=0
 - **Secret scan pre-commit:** `git diff --cached | grep -Ei 'postgresql://|SERVICE_ROLE'` -> `SECRET_SCAN_EXIT=1` (0 match).
 - **Dampak lintas-page:** worker → admin → dashboard → owner — `Offboarding`/`DivisionsManagement`/`CompensationIntel`/`IncentiveCalc`/`Okrs`/`PerformanceTrend`/`CertificationsPage`/`WorkerActivities` (worker/admin), `FacilityRequest`/`HarvestRecord`/`TransportTBS`/`SafetyK3` (estate/mining), `RoleMatrixPage`/`ModuleManagement`/`Admin`/`Home` (admin/auth), `OwnerDashboard` (owner); Dashboard tidak berubah karena membaca RPC terpisah. Tidak ada perubahan RPC/DB/migrasi, auth, route, atau kontrak sesi (field sesi lama tetap dipakai untuk `role_level`/`business_unit_id`).
 - **Catatan:** tampilan belum dilihat langsung di browser (verifikasi hanya gate); deploy tidak dijalankan karena tidak diminta.
+## [2026-12-28] Hapus sisa fallback angka dan data seed palsu (estate, mining, Worker)
+
+- **Masalah:** beberapa halaman industri masih memakai data seed palsu di blok `catch`, nilai statis tanpa RPC, dan fallback angka (`unread_notifications || 2`). Data palsu membuat halaman tampak berisi saat RPC gagal.
+- **Perubahan (8 file):**
+  - `src/features/industry/estate/TransportTBS.tsx`: pertahankan seed yang sudah dihapus; tambah state `error`, banner muat ulang, `EmptyState`; `delivered`/`total` bernilai `null` (tampil `-`) bila data kosong atau `weight_ton` tidak valid.
+  - `src/features/industry/mining/FatigueMonitor.tsx`: hapus 6 baris seed di `catch`; panggil `get_fatigue_data` dengan `{ p_nrp: null }`; tambah error + `EmptyState`; jam kerja/istirahat `null` tampil `-`; statistik hanya tampil bila ada data atau tanpa error.
+  - `src/features/industry/mining/HeavyEquipment.tsx`: hapus 8 baris seed di `catch`; panggil `get_heavy_equipment` dengan `{ p_nrp: null }`; guard `hours`/`fuel_level` sebelum `toLocaleString()`; error + `EmptyState`; empty state khusus filter kosong.
+  - `src/features/industry/mining/JobSafetyAnalysis.tsx`: hapus 5 baris seed di `catch`; panggil `get_jsa_list` dengan `{ p_nrp: null }`; guard `hazards`/`controls` dengan `Array.isArray`; error + `EmptyState`.
+  - `src/features/industry/mining/SimperPage.tsx`: hapus seed 3+2 baris di `catch`; `get_simper_list { p_nrp: nrp }`; kosongkan `permits` saat error; banner muat ulang + `EmptyState` dengan pesan error/empty berbeda.
+  - `src/features/industry/estate/Irrigation.tsx`: hapus array statis `ZONES` dan `setTimeout`; ganti dengan RPC live `get_irrigation_status` (`{ p_bu_id: null }`); baca kunci nyata `id,date,block_name,water_level,ph_level,status,operator_nama`; `Avg Water Level` tampil `-` bila tidak ada nilai valid; error + `EmptyState`.
+  - `src/features/industry/estate/Nursery.tsx`: hapus array statis `SEEDLINGS` dan `setTimeout`; ganti dengan RPC live `get_nursery_data`; prosrc live `row_to_json(nursery_blocks)` mengembalikan `id,block,seedling_count,age_months,species,health,next_transfer,created_at`; total bibit tampil `-` bila `seedling_count` tidak valid; pipeline stage palsu dihapus; error + `EmptyState`.
+  - `src/pages/Worker.tsx`: `status.unread_notifications || 2` diganti `status.unread_notifications ?? '-'` sehingga `0` tetap `0` dan data hilang tampil `-`.
+- **Kontrak RPC diverifikasi ke live DB:** `get_irrigation_status(p_bu_id text DEFAULT NULL)`, `get_nursery_data()`, `get_fatigue_data(p_nrp text DEFAULT NULL)`, `get_heavy_equipment(p_nrp text DEFAULT NULL)`, `get_jsa_list(p_nrp text DEFAULT NULL)`, `get_simper_list(p_nrp text DEFAULT NULL)`, `get_transport_dispatch()`.
+- **Gate (output mentah):**
+```
+npx eslint src/features/industry/estate/TransportTBS.tsx src/features/industry/mining/FatigueMonitor.tsx src/features/industry/mining/HeavyEquipment.tsx src/features/industry/mining/JobSafetyAnalysis.tsx src/features/industry/mining/SimperPage.tsx src/features/industry/estate/Irrigation.tsx src/features/industry/estate/Nursery.tsx src/pages/Worker.tsx -> LINT_EXIT=0
+npm run check:types -> TYPES_EXIT=0
+npm run build -> BUILD_EXIT=0 (✓ built in 6.55s)
+git diff --check -> DIFF_CHECK_EXIT=0
+```
+- **Dampak lintas-page:** worker → admin → dashboard → owner — halaman estate (`Irrigation`, `Nursery`, `TransportTBS`), mining (`FatigueMonitor`, `HeavyEquipment`, `JobSafetyAnalysis`, `SimperPage`), dan Worker (`/worker` notifikasi). Tidak ada perubahan RPC/DB/migrasi, auth, route, atau kontrak sesi.
+- **Catatan:** tidak ada data seed atau `|| 2` yang tersisa di halaman tersebut; tampilan belum dicek di browser; deploy tidak dijalankan karena tidak diminta.
