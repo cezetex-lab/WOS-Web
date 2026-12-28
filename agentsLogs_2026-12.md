@@ -2443,3 +2443,25 @@ RPCKEYS_EXIT=1
 - **Push:** `ed07537..bafaba7  migrasi-vite -> migrasi-vite`.
 - **Deploy production:** `npx vercel --prod --scope cezetex-lab --yes` -> `DEPLOY_EXIT=0`; Production `https://insightwos-k792bx4u1-cezetex-lab.vercel.app`; `▲ Aliased https://insightwos.vercel.app`; `✓ Ready in 1m`. (Percobaan pertama tanpa `--scope` gagal `Not authorized`.) Cek production: `curl ... https://insightwos.vercel.app` -> `PROD_HTTP_STATUS=200`, `CURL_EXIT=0`.
 - **Dampak lintas-page:** worker → admin → dashboard → owner — `WorkerKpi`/`WorkerCareer` (worker) dan `CareerPathPage`/`ExportPage`/`AssetManagement` (admin); `BlockManagement`/`MedicalCheckup` (estate admin), `BoilerMonitor`/`MesinPress` (mill admin); Dashboard/Owner tidak diubah karena membaca RPC masing-masing; tidak ada perubahan RPC/DB/auth/kontrak sesi. Tampilan belum dilihat langsung di browser (verifikasi hanya lint/tipe/build/test/deploy).
+## [2026-12-28] Hapus fallback angka & seed palsu (batch fail-closed)
+
+- **Perubahan (7 file, commit `c0f53ba`):**
+  - `src/features/intelligence/forecasting/WorkforceSimulation.tsx`: hapus fallback headcount 2000, gaji 8.000.000, asumsi profit 30%, dan `cost_change: 0`; hasil hanya dari `run_simulation` (`current_hc`/`projected_hc`/`current_profit`/`projected_profit`); nilai tidak tersedia tampil `-`; error server ditampilkan.
+  - `src/pages/Dashboard.tsx`: `attendance_rate || 98` dan angka `|| 0` diganti `-` bila bukan angka; exec summary memakai `-` saat field kosong.
+  - `src/features/core/leave/WorkerLeave.tsx`: hapus `kuota_cuti || 12` dan `cuti_terpakai || 0`; kuota kosong -> EmptyState "Kuota cuti belum tersedia"; error/refetch ditampilkan.
+  - `src/features/core/performance/PerformanceTrend.tsx`: hapus fallback radar 20/10/70/10 dan `total_hari || 25`; hanya memakai angka nyata; grafik/riwayat kosong -> EmptyState; error banner + retry; `kpi_score` kosong tampil `-`.
+  - `src/features/industry/mining/ProductionDaily.tsx`: kirim `p_nrp: null` (RPC wajib parameter); hapus seed 5 baris + summary 26000/26250/101/5; tangani error/`ok:false`; EmptyState; nilai kosong `-`.
+  - `src/features/industry/estate/MedicalCheckup.tsx`: hapus quick action nomor ext 120 palsu; sembunyikan statistik saat error; tetap pakai data RPC nyata.
+  - `src/features/industry/mining/EmergencyProcedures.tsx`: hapus `PROCEDURES`/`CONTACTS` palsu dan link telepon contoh; tampilkan EmptyState "Data prosedur darurat belum tersedia"/"Kontak darurat belum dikonfigurasi".
+- **Gate (output mentah):**
+```
+LINT_EXIT=0
+TYPES_EXIT=0
+npm run build: vite v8.2.2 building client environment for production...
+✓ 2014 modules transformed.
+✓ built in 7.13s
+BUILD_EXIT=0
+verify:numeric OK — klaim angka sinkron (atau hanya WARN pada kategori yang diizinkan).
+```
+- **Push:** `cefdb82..c0f53ba  migrasi-vite -> migrasi-vite`.
+- **Dampak lintas-page:** worker → admin → dashboard → owner — `WorkerLeave`/`PerformanceTrend` (worker), `Dashboard` (dashboard), `WorkforceSimulation` (admin), `ProductionDaily`/`EmergencyProcedures` (mining), `MedicalCheckup` (estate admin); `Owner` tidak diubah; tidak ada perubahan RPC/DB/auth/kontrak sesi. Tampilan belum dilihat di browser. Deploy tidak dijalankan (tidak diminta pada batch ini).
