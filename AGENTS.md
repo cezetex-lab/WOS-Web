@@ -17,6 +17,7 @@
 > | state OPEN non-SQL: Upstash/region SG, audit `Readme/upppp.txt` (F1–F4), installer baseline | `OPEN_WORK.md` |
 > | roadmap fitur (Workday/SAP/ADP) | `ROADMAP.md` |
 > | backup, RPO/RTO, DR drill, eskalasi insiden | `DISASTER_RECOVERY.md` |
+> | core bisnis aplikasi: persona/role, modul bisnis, alur bisnis end-to-end, rantai dampak data | `Alur_Bisnis.md` |
 > | riwayat pekerjaan yang SUDAH selesai | `agentsLogs_YYYY-MM.md` (indeks bulan: `agentsLogs.md`) — JANGAN taruh history di sini |
 >
 > Nomor bagian lama tidak diubah di berkas barunya (`§3.11`, `§5.7`, `§6.4`, `§7.4`, `§9`, …),

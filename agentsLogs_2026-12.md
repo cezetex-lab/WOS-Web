@@ -2373,3 +2373,8 @@ BUILD=0
 ```
 Dampak lintas-page: worker → admin → dashboard → owner — hanya Analytics (admin) dan
 WorkforceSimulation (admin) yang berubah; Dashboard worker/Owner membaca RPC lain, tidak terdampak.
+## [2026-12-28] Alur_Bisnis.md masuk Reading Map AGENTS.md
+
+- **Perubahan:** tambah 1 baris di tabel Reading Map `AGENTS.md` yang merujuk `Alur_Bisnis.md` sebagai dokumen root yang diakui (core bisnis: persona/role, modul bisnis, alur end-to-end, rantai dampak data).
+- **Bukti:** `git diff AGENTS.md` → 1 insertion; `npm run verify:numeric` → RINGKASAN: 0 drift, 9 warning, 45 klaim dicek, EXIT=0.
+- **Dampak lintas-page:** worker → admin → dashboard → owner — tidak terdampak; perubahan hanya dokumentasi (AGENTS.md), tidak menyentuh kode, RPC, DB, atau route.
