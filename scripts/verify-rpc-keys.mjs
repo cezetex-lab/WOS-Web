@@ -49,7 +49,7 @@ const workerScopedExtras = [
   // karena dead code; nama itu dikeluarkan dari daftar ini supaya tidak dilaporkan MISSING.
   'get_worker_activities','get_worker_attendance','get_worker_badges','get_worker_benefits',
   'get_worker_certifications','get_worker_engagement',
-  'get_worker_kpi','get_worker_learning','get_worker_leave','get_worker_medical',
+  'get_worker_kpi','get_worker_learning','get_worker_leave',
   'get_worker_narrative','get_worker_overtime','get_worker_payroll',
   'get_worker_payroll_secure','get_worker_profile','get_worker_referrals',
   'get_worker_requests','get_worker_status','get_worker_tasks',
