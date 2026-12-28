@@ -88,7 +88,7 @@ export default function Worker() {
         <MetricCard icon="✅" value={`${status.attendance_hadir || 0}/${status.attendance_total || 0}`} label="Kehadiran" trend={`${status.attendance_total || 0} Hari`} color="teal" />
         <MetricCard icon="📋" value={status.pending_requests || 0} label="Pengajuan" trend="Menunggu" color="blue" />
         <MetricCard icon="⏳" value="0" label="Menunggu" trend="Approval" color="orange" />
-        <MetricCard icon="🔔" value={status.unread_notifications || 2} label="Notifikasi" trend="Baru" color="purple" />
+        <MetricCard icon="🔔" value={status.unread_notifications ?? '-'} label="Notifikasi" trend="Baru" color="purple" />
       </div>
 
       {/* 2. QUICK ACCESS — BU-SPECIFIC */}

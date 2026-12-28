@@ -1,32 +1,49 @@
 // FatigueMonitor.tsx — Mining Fatigue Monitoring
-import { useState, useEffect } from 'react';
-import { rpc, getSession } from '@/lib/supabase-browser';
-import { GlassCard, Badge, LoadingSpinner, useToast } from '@/lib/design-system';
+import { useState, useEffect, useCallback } from 'react';
+import { rpc, isRpcError } from '@/lib/supabase-browser';
+import { GlassCard, Badge, LoadingSpinner, EmptyState } from '@/lib/design-system';
+
+interface FatigueRow {
+  nrp?: string | null;
+  name?: string | null;
+  shift?: string | null;
+  hours_worked?: number | string | null;
+  hours_rest?: number | string | null;
+  fatigue_level?: string | null;
+  status?: string | null;
+  last_check?: string | null;
+}
+
+function toNumber(v: unknown): number | null {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
 
 export default function FatigueMonitor() {
   const [loading, setLoading] = useState(true);
-  const [workers, setWorkers] = useState<any[]>([]);
-  const toast = useToast();
+  const [workers, setWorkers] = useState<FatigueRow[]>([]);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => { loadData(); }, []);
-
-  async function loadData() {
+  const loadData = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
-      const r = await rpc('get_fatigue_data');
-      if (r?.ok && r.data) setWorkers(r.data);
+      const r = await rpc<{ ok?: boolean; data?: FatigueRow[]; msg?: string }>('get_fatigue_data', { p_nrp: null });
+      if (isRpcError(r) || !r?.ok) {
+        setWorkers([]);
+        setError((isRpcError(r) ? r.msg : r?.msg) || 'Gagal memuat data fatigue.');
+      } else {
+        setWorkers(Array.isArray(r.data) ? r.data : []);
+      }
     } catch (e) {
-      setWorkers([
-        { nrp: 'MIN0001', name: 'Budi Hartono', shift: 'Pagi', hours_worked: 10, hours_rest: 8, fatigue_level: 'LOW', status: 'FIT', last_check: '06:00' },
-        { nrp: 'MIN0002', name: 'Dedi Kurniawan', shift: 'Pagi', hours_worked: 12, hours_rest: 6, fatigue_level: 'MEDIUM', status: 'CAUTION', last_check: '06:15' },
-        { nrp: 'MIN0003', name: 'Rizki Pratama', shift: 'Malam', hours_worked: 8, hours_rest: 10, fatigue_level: 'LOW', status: 'FIT', last_check: '22:00' },
-        { nrp: 'MIN0004', name: 'Andi Saputra', shift: 'Sore', hours_worked: 14, hours_rest: 4, fatigue_level: 'HIGH', status: 'REST REQUIRED', last_check: '14:30' },
-        { nrp: 'MIN0005', name: 'Tono Sugiarto', shift: 'Pagi', hours_worked: 11, hours_rest: 7, fatigue_level: 'MEDIUM', status: 'CAUTION', last_check: '06:30' },
-        { nrp: 'MIN0006', name: 'Sugeng Riyadi', shift: 'Malam', hours_worked: 9, hours_rest: 9, fatigue_level: 'LOW', status: 'FIT', last_check: '22:15' },
-      ]);
+      setWorkers([]);
+      setError(e instanceof Error ? e.message : 'Gagal memuat data fatigue.');
     }
     setLoading(false);
-  }
+  }, []);
+
+  useEffect(() => { loadData(); }, [loadData]);
 
   if (loading) return <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center"><LoadingSpinner text="Memuat fatigue data..." /></div>;
 
@@ -41,47 +58,70 @@ export default function FatigueMonitor() {
         <h1 className="text-xl font-bold text-white mb-1">⚠️ Fatigue Monitor</h1>
         <p className="text-xs text-slate-400 mb-4">Tracking kelelahan kerja operator tambang</p>
 
-        <div className="grid grid-cols-3 gap-2 mb-4">
-          <GlassCard className="text-center p-3"><div className="text-2xl font-bold text-emerald-400">{low}</div><div className="text-[11px] text-slate-400">🟢 Fit</div></GlassCard>
-          <GlassCard className="text-center p-3"><div className="text-2xl font-bold text-amber-400">{med}</div><div className="text-[11px] text-slate-400">🟡 Caution</div></GlassCard>
-          <GlassCard className="text-center p-3"><div className="text-2xl font-bold text-red-400">{high}</div><div className="text-[11px] text-slate-400">🔴 Rest Required</div></GlassCard>
-        </div>
+        {error && (
+          <GlassCard className="p-3 mb-4 border border-red-500/30">
+            <p className="text-xs text-red-300 mb-2">{error}</p>
+            <button onClick={loadData} className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-500/20 text-red-300 hover:bg-red-500/30">
+              Muat ulang
+            </button>
+          </GlassCard>
+        )}
 
-        <div className="space-y-2">
-          {workers.map((w, i) => (
-            <GlassCard key={i} className="p-3">
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-xs font-bold text-white">{w.name?.charAt(0)}</div>
-                  <div>
-                    <div className="text-sm font-semibold text-white">{w.name}</div>
-                    <div className="text-[11px] text-slate-500">{w.nrp} • Shift {w.shift}</div>
+        {(!error || workers.length > 0) && (
+          <div className="grid grid-cols-3 gap-2 mb-4">
+            <GlassCard className="text-center p-3"><div className="text-2xl font-bold text-emerald-400">{low}</div><div className="text-[11px] text-slate-400">🟢 Fit</div></GlassCard>
+            <GlassCard className="text-center p-3"><div className="text-2xl font-bold text-amber-400">{med}</div><div className="text-[11px] text-slate-400">🟡 Caution</div></GlassCard>
+            <GlassCard className="text-center p-3"><div className="text-2xl font-bold text-red-400">{high}</div><div className="text-[11px] text-slate-400">🔴 Rest Required</div></GlassCard>
+          </div>
+        )}
+
+        {workers.length === 0 ? (
+          <EmptyState
+            icon="⚠️"
+            title={error ? 'Data fatigue tidak dapat dimuat' : 'Belum ada data fatigue'}
+            subtitle={error ? 'Coba muat ulang setelah koneksi stabil.' : 'Hasil pemantauan kelelahan akan muncul di sini.'}
+          />
+        ) : (
+          <div className="space-y-2">
+            {workers.map((w, i) => {
+              const hoursWorked = toNumber(w.hours_worked);
+              const hoursRest = toNumber(w.hours_rest);
+              return (
+                <GlassCard key={i} className="p-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-xs font-bold text-white">{w.name?.charAt(0) || '-'}</div>
+                      <div>
+                        <div className="text-sm font-semibold text-white">{w.name || '-'}</div>
+                        <div className="text-[11px] text-slate-500">{w.nrp || '-'} • Shift {w.shift || '-'}</div>
+                      </div>
+                    </div>
+                    <Badge status={w.status || '-'} type={fatigueColor[w.fatigue_level || ''] || 'info'} />
                   </div>
-                </div>
-                <Badge status={w.status} type={fatigueColor[w.fatigue_level]} />
-              </div>
-              <div className="grid grid-cols-3 gap-2 text-[11px] mt-2">
-                <div className="bg-slate-800/40 rounded p-2 text-center">
-                  <div className="text-slate-500">Jam Kerja</div>
-                  <div className={`font-bold ${w.hours_worked > 12 ? 'text-red-400' : 'text-white'}`}>{w.hours_worked}h</div>
-                </div>
-                <div className="bg-slate-800/40 rounded p-2 text-center">
-                  <div className="text-slate-500">Jam Istirahat</div>
-                  <div className={`font-bold ${w.hours_rest < 6 ? 'text-red-400' : 'text-white'}`}>{w.hours_rest}h</div>
-                </div>
-                <div className="bg-slate-800/40 rounded p-2 text-center">
-                  <div className="text-slate-500">Check Terakhir</div>
-                  <div className="text-white font-bold">{w.last_check}</div>
-                </div>
-              </div>
-              {w.fatigue_level === 'HIGH' && (
-                <div className="mt-2 p-2 bg-red-500/10 border border-red-500/20 rounded-lg text-[11px] text-red-400">
-                  ⚠️ <strong>REST REQUIRED</strong> — Operator melebihi batas jam kerja. Harus istirahat minimal 8 jam.
-                </div>
-              )}
-            </GlassCard>
-          ))}
-        </div>
+                  <div className="grid grid-cols-3 gap-2 text-[11px] mt-2">
+                    <div className="bg-slate-800/40 rounded p-2 text-center">
+                      <div className="text-slate-500">Jam Kerja</div>
+                      <div className={`font-bold ${hoursWorked !== null && hoursWorked > 12 ? 'text-red-400' : 'text-white'}`}>{hoursWorked === null ? '-' : `${hoursWorked}h`}</div>
+                    </div>
+                    <div className="bg-slate-800/40 rounded p-2 text-center">
+                      <div className="text-slate-500">Jam Istirahat</div>
+                      <div className={`font-bold ${hoursRest !== null && hoursRest < 6 ? 'text-red-400' : 'text-white'}`}>{hoursRest === null ? '-' : `${hoursRest}h`}</div>
+                    </div>
+                    <div className="bg-slate-800/40 rounded p-2 text-center">
+                      <div className="text-slate-500">Check Terakhir</div>
+                      <div className="text-white font-bold">{w.last_check || '-'}</div>
+                    </div>
+                  </div>
+                  {w.fatigue_level === 'HIGH' && (
+                    <div className="mt-2 p-2 bg-red-500/10 border border-red-500/20 rounded-lg text-[11px] text-red-400">
+                      ⚠️ <strong>REST REQUIRED</strong> — Operator melebihi batas jam kerja. Harus istirahat minimal 8 jam.
+                    </div>
+                  )}
+                </GlassCard>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

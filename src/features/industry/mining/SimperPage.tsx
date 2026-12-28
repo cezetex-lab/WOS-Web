@@ -1,17 +1,26 @@
 // SimperPage.tsx — Mining SIMPER (Surat Izin Masuk Pertambangan)
 import { useState, useEffect } from 'react';
-import { rpc, getSession } from '@/lib/supabase-browser';
-import { GlassCard, Badge, LoadingSpinner, EmptyState, SectionHeader, useToast } from '@/lib/design-system';
+import { rpc, getSession, isRpcError } from '@/lib/supabase-browser';
+import { GlassCard, Badge, LoadingSpinner, EmptyState } from '@/lib/design-system';
 
 const ZONE_COLORS: Record<string, string> = { 'PIT-1': 'red', 'PIT-2': 'orange', 'PIT-3': 'yellow', 'WORKSHOP': 'blue', 'OFFICE': 'slate', 'CRUSHER': 'purple', 'HAUL ROAD': 'teal' };
 
+interface SimperRow {
+  id?: string | number | null;
+  nrp?: string | null;
+  zone?: string | null;
+  purpose?: string | null;
+  status?: string | null;
+  valid_until?: string | null;
+  issued_by?: string | null;
+}
+
 export default function SimperPage() {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<{ nrp?: string } | null>(null);
   const [loading, setLoading] = useState(true);
-  const [permits, setPermits] = useState<any[]>([]);
-  const [myPermits, setMyPermits] = useState<any[]>([]);
+  const [permits, setPermits] = useState<SimperRow[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState('active');
-  const toast = useToast();
 
   useEffect(() => {
     const u = getSession();
@@ -22,23 +31,18 @@ export default function SimperPage() {
 
   async function loadData(nrp: string) {
     setLoading(true);
+    setError(null);
     try {
-      const r = await rpc('get_simper_list', { p_nrp: nrp });
-      if (r?.ok && r.data) {
-        setMyPermits(r.data.filter((p: any) => p.nrp === nrp));
-        setPermits(r.data);
+      const r = await rpc<{ ok?: boolean; data?: SimperRow[]; msg?: string }>('get_simper_list', { p_nrp: nrp });
+      if (isRpcError(r) || !r?.ok) {
+        setPermits([]);
+        setError((isRpcError(r) ? r.msg : r?.msg) || 'Gagal memuat data SIMPER.');
+      } else {
+        setPermits(Array.isArray(r.data) ? r.data : []);
       }
     } catch (e) {
-      // Seed fallback
-      setPermits([
-        { id: 'SIM-001', nrp, zone: 'PIT-1', purpose: 'Operasi excavator', status: 'ACTIVE', valid_until: '2026-09-01', issued_by: 'Safety Manager' },
-        { id: 'SIM-002', nrp, zone: 'CRUSHER', purpose: 'Maintenance crusher', status: 'ACTIVE', valid_until: '2026-09-15', issued_by: 'Safety Manager' },
-        { id: 'SIM-003', nrp, zone: 'WORKSHOP', purpose: 'Perbaikan alat berat', status: 'EXPIRED', valid_until: '2026-08-15', issued_by: 'Safety Manager' },
-      ]);
-      setMyPermits([
-        { id: 'SIM-001', nrp, zone: 'PIT-1', purpose: 'Operasi excavator', status: 'ACTIVE', valid_until: '2026-09-01', issued_by: 'Safety Manager' },
-        { id: 'SIM-002', nrp, zone: 'CRUSHER', purpose: 'Maintenance crusher', status: 'ACTIVE', valid_until: '2026-09-15', issued_by: 'Safety Manager' },
-      ]);
+      setPermits([]);
+      setError(e instanceof Error ? e.message : 'Gagal memuat data SIMPER.');
     }
     setLoading(false);
   }
@@ -54,30 +58,43 @@ export default function SimperPage() {
         <h1 className="text-xl font-bold text-white mb-1">⛏️ SIMPER</h1>
         <p className="text-xs text-slate-400 mb-4">Surat Izin Masuk Pertambangan</p>
 
+        {error && (
+          <GlassCard className="p-3 mb-4 border border-red-500/30">
+            <p className="text-xs text-red-300 mb-2">{error}</p>
+            <button onClick={() => user?.nrp && loadData(user.nrp)} className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-500/20 text-red-300 hover:bg-red-500/30">
+              Muat ulang
+            </button>
+          </GlassCard>
+        )}
+
         {/* Stats */}
-        <div className="grid grid-cols-3 gap-2 mb-4">
-          <GlassCard className="text-center p-3">
-            <div className="text-2xl font-bold text-emerald-400">{activePermits.length}</div>
-            <div className="text-[11px] text-slate-400">Aktif</div>
-          </GlassCard>
-          <GlassCard className="text-center p-3">
-            <div className="text-2xl font-bold text-red-400">{expiredPermits.length}</div>
-            <div className="text-[11px] text-slate-400">Expired</div>
-          </GlassCard>
-          <GlassCard className="text-center p-3">
-            <div className="text-2xl font-bold text-blue-400">{new Set(permits.map(p => p.zone)).size}</div>
-            <div className="text-[11px] text-slate-400">Zones</div>
-          </GlassCard>
-        </div>
+        {(!error || permits.length > 0) && (
+          <div className="grid grid-cols-3 gap-2 mb-4">
+            <GlassCard className="text-center p-3">
+              <div className="text-2xl font-bold text-emerald-400">{activePermits.length}</div>
+              <div className="text-[11px] text-slate-400">Aktif</div>
+            </GlassCard>
+            <GlassCard className="text-center p-3">
+              <div className="text-2xl font-bold text-red-400">{expiredPermits.length}</div>
+              <div className="text-[11px] text-slate-400">Expired</div>
+            </GlassCard>
+            <GlassCard className="text-center p-3">
+              <div className="text-2xl font-bold text-blue-400">{new Set(permits.map(p => p.zone).filter(Boolean)).size}</div>
+              <div className="text-[11px] text-slate-400">Zones</div>
+            </GlassCard>
+          </div>
+        )}
 
         {/* Tabs */}
-        <div className="flex gap-2 mb-4">
-          {['active', 'expired', 'all'].map(t => (
-            <button key={t} onClick={() => setTab(t)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${tab === t ? 'bg-teal-500/20 text-teal-400' : 'bg-white/5 text-slate-400 hover:text-white'}`}>
-              {t === 'active' ? '✅ Aktif' : t === 'expired' ? '❌ Expired' : '📋 Semua'} ({t === 'active' ? activePermits.length : t === 'expired' ? expiredPermits.length : permits.length})
-            </button>
-          ))}
-        </div>
+        {permits.length > 0 && (
+          <div className="flex gap-2 mb-4">
+            {['active', 'expired', 'all'].map(t => (
+              <button key={t} onClick={() => setTab(t)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${tab === t ? 'bg-teal-500/20 text-teal-400' : 'bg-white/5 text-slate-400 hover:text-white'}`}>
+                {t === 'active' ? '✅ Aktif' : t === 'expired' ? '❌ Expired' : '📋 Semua'} ({t === 'active' ? activePermits.length : t === 'expired' ? expiredPermits.length : permits.length})
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Permit List */}
         <div className="space-y-2">
@@ -85,23 +102,29 @@ export default function SimperPage() {
             <GlassCard key={i} className="p-3">
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold text-white">{p.id}</span>
+                  <span className="text-sm font-bold text-white">{p.id ?? '-'}</span>
                   <Badge status={p.status === 'ACTIVE' ? 'Approved' : 'Rejected'} type={p.status === 'ACTIVE' ? 'success' : 'danger'} />
                 </div>
-                <span className={`px-2 py-0.5 rounded text-[11px] font-bold bg-${ZONE_COLORS[p.zone] || 'slate'}-500/20 text-${ZONE_COLORS[p.zone] || 'slate'}-400`}>
-                  {p.zone}
+                <span className={`px-2 py-0.5 rounded text-[11px] font-bold bg-${ZONE_COLORS[p.zone || ''] || 'slate'}-500/20 text-${ZONE_COLORS[p.zone || ''] || 'slate'}-400`}>
+                  {p.zone || '-'}
                 </span>
               </div>
-              <p className="text-xs text-slate-300 mb-1">📌 {p.purpose}</p>
+              <p className="text-xs text-slate-300 mb-1">📌 {p.purpose || '-'}</p>
               <div className="flex justify-between text-[11px] text-slate-500">
-                <span>Issued: {p.issued_by}</span>
-                <span>Valid until: {p.valid_until}</span>
+                <span>Issued: {p.issued_by || '-'}</span>
+                <span>Valid until: {p.valid_until || '-'}</span>
               </div>
             </GlassCard>
           ))}
         </div>
 
-        {permits.length === 0 && <EmptyState icon="⛏️" title="Belum ada SIMPER" subtitle="Ajukan SIMPER baru melalui form di bawah" />}
+        {permits.length === 0 && (
+          <EmptyState
+            icon="⛏️"
+            title={error ? 'Data SIMPER tidak dapat dimuat' : 'Belum ada SIMPER'}
+            subtitle={error ? 'Coba muat ulang setelah koneksi stabil.' : 'Ajukan SIMPER baru melalui form di bawah'}
+          />
+        )}
 
         {/* Request New SIMPER */}
         <GlassCard title="📝 Ajukan SIMPER Baru" icon="📝" accent="blue" className="mt-4">
