@@ -2567,3 +2567,58 @@ npm test (run ulang) -> Test Files 50 passed (50); Tests 305 passed | 4 todo (30
   Catatan jujur: run `npm test` pertama selesai `1 failed | 304 passed`; output detail terpotong oleh `tail`, lalu run ulang penuh hijau 50/50. Tidak ada perubahan kode aplikasi di antara kedua run.
 - **Dampak lintas-page:** worker → admin → dashboard → owner — tidak terdampak; hanya skrip guard verifikasi RPC yang berubah, tidak ada perubahan RPC/DB/UI/auth/route/session.
 - **Catatan:** deploy produksi tidak dijalankan karena tidak ada perubahan frontend; item lain di bagian 1 (`constraint`, trigger audit, `hr_org`, rename role CEO) tidak disentuh.
+## [2026-12-28] Migrasi 376 — constraint Fix #6 + audit `employees_extended` (P1-27-01/02/03, P2-F14-V)
+
+- **Perubahan (commit `ed579c2`):**
+  - `supabase/migrations/376_add_hr_constraints_and_extended_audit.sql`: CHECK `hr_payroll_nominal_valid` (15 kolom nominal 0 s.d. 1e15), UNIQUE `hr_leave_nrp_tahun_unique (nrp, tahun)`, UNIQUE `hr_attendance_nrp_date_unique (nrp, date)`, trigger `trg_audit` pada `employees_extended` via `_generic_audit_trigger_fixed()`.
+  - `supabase/migrations/rollback/376_rollback.sql`: rollback constraint + trigger.
+  - `tests/unit/db-constraint-guard.test.ts`: 4 `it.todo` jadi test aktif (termasuk efek negatif/1e20/duplikat); todo `employees_core.email` jadi test aktif. `tests/unit/db-audit-trail.test.ts`: +2 test `employees_extended` (trigger + efek update = 1 baris audit).
+  - Koreksi premis P2-F14-V: `employees_master` adalah VIEW; update lewat view sudah menulis audit `employees_core` (probe 1 baris). Celah nyata = `employees_extended` (0 baris audit sebelum 376).
+  - Baseline diregenerasi (`npm run db:baseline`) + `verify-install-e2e.mjs` diselaraskan dengan migrasi 341 (`get_owner_email()` membaca `system_owner_identity`; null sebelum identity, terisi sesudah insert simulasi) dan README baseline §4/§5 dikoreksi. Ini wajib menurut SECURITY aturan 15 dan membuka temuan test verifikasi yang basi.
+  - Dokumen angka disinkronkan: ARCHITECTURE §7.4 Migrations 298 → 299 / §7.5 Unit tests 309 → 314; SECURITY unit 314/314 & migrasi 299; CONSTANTS-INVENTORY; FORENSIC-INDEX P2-F14-V → CLOSED.
+- **Apply (APPROVE user):**
+```
+berkas    : 376_add_hr_constraints_and_extended_audit.sql
+versi     : 376
+checksum  : c91d78ebc930c86684c92c6ab711695c15677f0e72a0e2ead73a007f41427399
+status    : DITERAPKAN + terdaftar + checksum terverifikasi (615ms)
+APPLY_EXIT=0
+```
+- **Bukti live sesudah apply:**
+```
+hr_attendance | hr_attendance_nrp_date_unique | UNIQUE (nrp, date)
+hr_leave | hr_leave_nrp_tahun_unique | UNIQUE (nrp, tahun)
+hr_payroll | hr_payroll_nominal_valid | CHECK (15 kolom nominal 0..1e15)
+employees_core | trg_audit | _generic_audit_trigger_fixed
+employees_extended | trg_audit | _generic_audit_trigger_fixed
+schema_migrations { n: 299, max: 376 }
+376_add_hr_constraints_and_extended_audit.sql | c91d78eb... | 2026-12-28T15:40:08.119Z
+duplicates [ { k: 'leave_dup', n: 0 }, { k: 'att_dup', n: 0 } ]
+rows { payroll: 9, leave: 9, att: 459, ext: 17 }
+```
+- **RED pra-apply:** 8 test baru gagal (constraint/trigger belum ada), 12 test lama lulus. **GREEN pasca-apply:** `npx vitest run tests/unit/db-constraint-guard.test.ts tests/unit/db-audit-trail.test.ts` → `2 passed (2)`, `20 passed (20)`.
+- **Gate penuh (output mentah kunci):**
+```
+npm run verify:test-logged -> Test Files 50 passed (50); Tests 314 passed (314); TEST_EXIT=0
+npm run lint -> LINT_EXIT=0
+npm run check:types -> TYPES_EXIT=0
+npm run build -> BUILD_EXIT=0
+npm run verify:numeric -> verify:numeric OK — klaim angka sinkron ... NUMERIC_EXIT=0
+npm run verify:artifacts -> migration rows 299; max(version) 376; 0 drift; ARTIFACTS_EXIT=0
+npm run verify:test-count -> OK total tests 314; test files 50; SECURITY.md unit 314; failed tests 0; TESTCOUNT_EXIT=0
+npm run verify:test-freshness -> 0 stale, 0 warning; FRESHNESS_EXIT=0
+npm run verify:encoding -> 0 file non-UTF8; ENCODING_EXIT=0
+npm run verify:rpc-keys -> Done. failures=0; RPCKEYS_EXIT=0
+```
+  Catatan jujur: run `npm test` pertama setelah apply gagal 1 test (`doc-claims-vs-live`: Migrations tracked dokumen 298 vs live 299); dokumen diperbarui dan run penuh berikutnya 314/314 lulus.
+- **Baseline (wajib SECURITY aturan 15):**
+```
+npm run db:baseline -> EXIT 0; 000_baseline_schema.sql 850.2 KB / 5479 baris; tabel 202 | fungsi 310 | view 1 | sequence 92 | cron 5; 010_baseline_config_data.sql: 17 tabel referensi, 584 baris, cap migrasi 299, 301.0 KB
+npm run db:verify-install -> PASS — installer siap dipakai; VERIFY_INSTALL_EXIT=0
+  metrik semua SAMA (tabel 202, partisi 0, view 1, fungsi 310, policy 281, trigger 29, sequence 93, cron 5, migration_cap 299)
+  get_owner_email() sebelum owner identity: null (fail-closed sejak 341); sesudah insert simulasi: "owner@uji-instalasi.test"
+  run ulang --force exit 0; tabel 202→202; cap 299→299; scratch wos_replay_install_e2e di-drop
+```
+  Run `db:verify-install` pertama setelah regen gagal 1 (`get_owner_email()` null) karena script verifikasi masih memakai kontrak lama sebelum migrasi 341; script diselaraskan dengan kontrak `system_owner_identity` + README dikoreksi, lalu PASS.
+- **Dampak lintas-page:** worker → admin → dashboard → owner — constraint DB menjaga tabel bersama (payroll/leave/attendance) untuk semua penulis RPC; data live 9/9/459 baris lolos tanpa duplikat/negatif; tidak ada perubahan signature RPC, route, auth, session, atau UI. Audit `employees_extended` menambah jejak perubahan data pribadi karyawan untuk admin/owner.
+- **Deploy:** perubahan DB sudah diterapkan ke live (migrasi 376 + registry). Tidak ada perubahan frontend, jadi deploy Vercel tidak dijalankan. Push kode/log dilakukan ke `migrasi-vite`.
