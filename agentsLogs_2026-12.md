@@ -2690,3 +2690,31 @@ npm run verify:test-freshness -> akan diverifikasi sesudah commit log
 ```
 - **Dampak lintas-page:** worker → admin → dashboard → owner — hanya halaman Worker yang berubah; tidak ada perubahan RPC/DB/auth/route/session/admin/dashboard/owner.
 - **Catatan:** tampilan belum dicek di browser; deploy produksi Vercel belum dijalankan.
+## [2026-12-29] Tahap 2: `get_worker_benefits`, CSV `admin_export_sheet`, RPC `create_simper_request`
+
+- **Masalah:** `get_worker_benefits` masih stub `'[]'` padahal `hr_benefits` punya 9 baris; `admin_export_sheet` hanya membalas pesan "RPC executed"; tombol "Kirim Permohonan" SIMPER tidak punya `onClick` dan belum ada RPC penulis.
+- **Perubahan:** migrasi `378_complete_export_benefits_simper.sql` (checksum `54623df1c88d0d1988bfabd295b033257d1cc881f1514039bde5612129b57744`):
+  - `get_worker_benefits(p_nrp)` membaca `hr_benefits` aktif (filter tanggal) dengan gate owner/`authz_in_scope` tetap.
+  - `admin_export_sheet(p_sheet)` menghasilkan CSV nyata untuk 9 sheet (employees, payroll, attendance, performance, overtime, leave, training, assets, audit_log; audit_log dibatasi 2000 baris); gate menerima `export.payroll` (finance_ops), `payroll.export` (admin_pusat/ceo), atau `export_financial`.
+  - `create_simper_request(p_zone,p_purpose)` RPC baru SECURITY DEFINER: validasi zona (7 zona termasuk OFFICE) dan tujuan 3–500 karakter; id `SIMPER-YYYYMMDD-XXXXXX`, status ACTIVE, `valid_until=CURRENT_DATE+7`, `issued_by='Self-Service'`; ACL `postgres,authenticated,service_role` (anon/PUBLIC dicabut).
+  - Frontend: `SimperPage.tsx` form terkontrol + submit nyata + pesan sukses/gagal; `CompensationIntel.tsx` menampilkan daftar benefit + nilai.
+  - Test baru `tests/unit/db-stage2-features.test.ts` (6 test); rollback `supabase/migrations/rollback/378_rollback.sql`.
+- **Live:** `apply-migration.mjs 378... --apply` → `DITERAPKAN + terdaftar + checksum terverifikasi (725ms)`; `schema_migrations` 301 baris max 378; functions project 425 (total Functions 429); ACL ketiga fungsi `{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}`.
+- **Gate (output mentah kunci):**
+```
+npm run db:verify-install -> HASIL: PASS — installer siap dipakai (9/9 metrik SAMA; cap 301; idempoten)
+npm run verify:test-logged -> Test Files 52 passed (52); Tests 326 passed (326); TEST_EXIT=0
+npm run lint -> LINT_EXIT=0
+npm run check:types -> TYPES_EXIT=0
+npm run verify:numeric -> OK (0 drift; 9 warning)
+npm run verify:artifacts -> Tables 202; Functions 429; Migrations tracked 301; max(version) 378; 0 drift
+npm run verify:test-count -> total tests 326; test files 52; 0 failed
+npm run verify:test-freshness -> OK
+npm run verify:rpc-keys -> failures=0
+npm run verify:acl-dependencies -> 0 pelanggaran
+npm run verify:encoding -> 0 file non-UTF8
+```
+  Catatan jujur: run gate pertama gagal di `verify:numeric` karena pola overload dokumen dan JSON test belum diperbarui; run kedua gagal 1 test `doc-claims-vs-live` (`FuturePlans.md` masih 428, regex overload ARCHITECTURE); setelah perbaikan dokumen, run ketiga lulus penuh.
+- **Rollback proof (dry-run transaksi):** apply 378 dalam transaksi 468 ms; rollback mengembalikan prosrc `admin_export_sheet`/`get_worker_benefits`, `create_simper_request` hilang, `extra [] missing [] notRestored []`; data tidak berubah.
+- **Dampak lintas-page:** worker → `get_worker_benefits`/SIMPER milik sendiri; admin/ceo/admin_finance → export CSV; export worker ditolak `42501`; tidak ada perubahan route/auth/session.
+- **Catatan:** tampilan UI belum dicek di browser; deploy produksi Vercel dijalankan terpisah setelah entri ini.
