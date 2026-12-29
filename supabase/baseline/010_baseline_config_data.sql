@@ -2288,6 +2288,11 @@ BEGIN
     VALUES ('379', '379_emergency_procedures_data.sql', '507ca665d0bc6b78ff63b21856d79ca0b1d92c9ca30c304702b95142686dee16', 'baseline install (schema dari DB live)');
     v_n := v_n + 1;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '380_admin_update_emergency_contact.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('380', '380_admin_update_emergency_contact.sql', 'a3463bb37886d4f0b8f8e18190e5740e2cfb72d83e96c7582113e06080aecf0c', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
   RAISE NOTICE 'schema_migrations: % baris baru dicap', v_n;
 END $$;
 

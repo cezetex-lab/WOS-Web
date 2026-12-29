@@ -1,5 +1,5 @@
 // EmergencyProcedures.tsx — Mining Emergency Procedures & Contacts
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { rpc, getSession, isRpcError } from '@/lib/supabase-browser';
 import { GlassCard, SectionHeader, EmptyState, LoadingSpinner } from '@/lib/design-system';
 
@@ -32,10 +32,17 @@ export default function EmergencyProcedures() {
   const [loading, setLoading] = useState(true);
   const [procedures, setProcedures] = useState<EmergencyProcedure[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [canEdit, setCanEdit] = useState(false);
+  const [editingCode, setEditingCode] = useState<string | null>(null);
+  const [contactDraft, setContactDraft] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     const u = getSession();
     if (!u) { window.location.href = '/'; return; }
+    setCanEdit(u.entry === 'admin' || u.entry === 'owner' || (u.role_level ?? 0) >= 4);
     void loadData();
   }, []);
 
@@ -55,6 +62,33 @@ export default function EmergencyProcedures() {
       setError(e instanceof Error ? e.message : 'Gagal memuat prosedur darurat.');
     }
     setLoading(false);
+  }
+
+  async function saveContact(e: FormEvent, code: string) {
+    e.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    setSaveError(null);
+    setSaveMessage(null);
+    try {
+      const r = await rpc<{ ok?: boolean; code?: string; contact?: string | null; msg?: string }>(
+        'admin_update_emergency_contact',
+        { p_code: code, p_contact: contactDraft },
+      );
+      if (isRpcError(r) || !r?.ok) {
+        setSaveError((isRpcError(r) ? r.msg : r?.msg) || 'Gagal menyimpan kontak.');
+      } else {
+        const next = r.contact ?? null;
+        setProcedures((prev) => prev.map((x) => (x.code === code ? { ...x, contact: next } : x)));
+        setEditingCode(null);
+        setContactDraft('');
+        setSaveMessage(`Kontak ${code} disimpan.`);
+      }
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Gagal menyimpan kontak.');
+    } finally {
+      setSaving(false);
+    }
   }
 
   if (loading) {
@@ -98,6 +132,16 @@ export default function EmergencyProcedures() {
         </div>
 
         <SectionHeader title="📋 Prosedur Darurat" />
+        {saveMessage && (
+          <GlassCard className="p-3 mb-3 border border-teal-500/30">
+            <p className="text-xs text-teal-300">{saveMessage}</p>
+          </GlassCard>
+        )}
+        {saveError && (
+          <GlassCard className="p-3 mb-3 border border-red-500/30">
+            <p className="text-xs text-red-300">{saveError}</p>
+          </GlassCard>
+        )}
         {error && (
           <GlassCard className="p-4 mb-4 border border-red-500/30">
             <p className="text-xs text-red-300">{error}</p>
@@ -108,10 +152,11 @@ export default function EmergencyProcedures() {
         ) : (
           <div className="space-y-3">
             {procedures.map((p) => {
+              const code = String(p.code || '');
               const steps = String(p.steps || '').split('\n').map((s) => s.trim()).filter(Boolean);
               const sev = String(p.severity || 'HIGH').toUpperCase();
               return (
-                <GlassCard key={p.code || p.id} className="p-4">
+                <GlassCard key={code || p.id} className="p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
                     <div>
                       <div className="text-[11px] font-mono text-slate-500">{p.code} · {p.category || 'SAFETY'}</div>
@@ -127,9 +172,59 @@ export default function EmergencyProcedures() {
                     </ol>
                   )}
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 border-t border-white/5 pt-2">
-                    <span>📞 {p.contact || '112 (darurat)'}</span>
+                    <span>📞 {p.contact || 'belum diisi — hubungi HSE/atasan shift'}</span>
                     <span>🧯 Drill terakhir: {p.last_drill ? new Date(p.last_drill).toLocaleDateString('id-ID') : 'belum ada catatan'}</span>
                   </div>
+                  {canEdit && code && (
+                    <div className="mt-2 border-t border-white/5 pt-2">
+                      {editingCode === code ? (
+                        <form onSubmit={(e) => void saveContact(e, code)} className="space-y-2">
+                          <label htmlFor={`contact-${code}`} className="block text-[11px] text-slate-400">
+                            Kontak darurat internal perusahaan
+                          </label>
+                          <input
+                            id={`contact-${code}`}
+                            type="text"
+                            value={contactDraft}
+                            onChange={(e) => setContactDraft(e.target.value)}
+                            placeholder="Isi kontak resmi perusahaan (nomor/kanal internal) — jangan dikarang"
+                            className="w-full rounded-lg border border-white/10 bg-slate-900/70 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-teal-400 focus:outline-none"
+                            disabled={saving}
+                          />
+                          <div className="flex gap-2">
+                            <button
+                              type="submit"
+                              disabled={saving}
+                              className="rounded-lg bg-teal-500 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-teal-400 disabled:opacity-50"
+                            >
+                              {saving ? 'Menyimpan...' : 'Simpan'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() => { setEditingCode(null); setContactDraft(''); }}
+                              className="rounded-lg bg-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-600 disabled:opacity-50"
+                            >
+                              Batal
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingCode(code);
+                            setContactDraft(p.contact || '');
+                            setSaveError(null);
+                            setSaveMessage(null);
+                          }}
+                          className="rounded-lg bg-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-600"
+                        >
+                          Edit kontak
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </GlassCard>
               );
             })}

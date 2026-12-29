@@ -4,7 +4,7 @@
 --
 -- Sumber     : DB live (host, project ref & password sengaja TIDAK ditulis)
 -- Generator  : supabase/scripts/generate-baseline.mjs (FULL)
--- Objek      : 202 tabel, 312 fungsi, 1 view,
+-- Objek      : 202 tabel, 313 fungsi, 1 view,
 --               92 sequence, trigger/policy sesuai tabel
 --
 -- JANGAN disunting tangan. Regenerate dengan generator di atas.
@@ -4991,6 +4991,42 @@ BEGIN
   END IF;
   UPDATE webhook_configs SET active = p_active WHERE id = p_id;
   RETURN jsonb_build_object('ok', true);
+END;
+$function$;
+-- admin_update_emergency_contact(p_code text, p_contact text)
+CREATE OR REPLACE FUNCTION public.admin_update_emergency_contact(p_code text, p_contact text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+DECLARE
+  v_code text := NULLIF(btrim(COALESCE(p_code, '')), '');
+  v_contact text := NULLIF(btrim(COALESCE(p_contact, '')), '');
+  v_row public.emergency_procedures%ROWTYPE;
+BEGIN
+  IF NOT public.authz_check_admin('employee.view_all') THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
+
+  IF v_code IS NULL THEN
+    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Kode prosedur wajib diisi.');
+  END IF;
+
+  UPDATE public.emergency_procedures
+     SET contact = v_contact
+   WHERE code = v_code
+   RETURNING * INTO v_row;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', FALSE, 'msg', 'Prosedur darurat tidak ditemukan.');
+  END IF;
+
+  RETURN jsonb_build_object(
+    'ok', TRUE,
+    'code', v_row.code,
+    'contact', v_row.contact
+  );
 END;
 $function$;
 -- admin_update_idea_status(p_idea_id text, p_status text)
@@ -13054,6 +13090,7 @@ REVOKE ALL ON FUNCTION public.admin_set_employee_role(p_target_nrp text, p_role 
 REVOKE ALL ON FUNCTION public.admin_set_feature_flag(p_name text, p_enabled boolean) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_set_role(p_nrp text, p_level integer, p_scope text, p_plan text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_toggle_webhook(p_id bigint, p_active boolean) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.admin_update_emergency_contact(p_code text, p_contact text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.admin_update_idea_status(p_idea_id text, p_status text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.ai_check_rate_limit(p_nrp text, p_max_queries integer, p_max_tokens bigint) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.ai_record_query(p_nrp text, p_tokens integer) FROM PUBLIC, anon, authenticated, service_role;
@@ -14513,6 +14550,9 @@ GRANT EXECUTE ON FUNCTION public.admin_set_role(p_nrp text, p_level integer, p_s
 GRANT EXECUTE ON FUNCTION public.admin_toggle_webhook(p_id bigint, p_active boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_toggle_webhook(p_id bigint, p_active boolean) TO postgres;
 GRANT EXECUTE ON FUNCTION public.admin_toggle_webhook(p_id bigint, p_active boolean) TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_update_emergency_contact(p_code text, p_contact text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_update_emergency_contact(p_code text, p_contact text) TO postgres;
+GRANT EXECUTE ON FUNCTION public.admin_update_emergency_contact(p_code text, p_contact text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.admin_update_idea_status(p_idea_id text, p_status text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_update_idea_status(p_idea_id text, p_status text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.admin_update_idea_status(p_idea_id text, p_status text) TO service_role;

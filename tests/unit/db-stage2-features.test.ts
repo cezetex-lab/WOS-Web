@@ -134,3 +134,47 @@ describe.skipIf(!hasDb())('tahap 2: get_emergency_procedures', { timeout: 15000 
   });
 });
 
+describe.skipIf(!hasDb())('tahap 2: admin_update_emergency_contact', { timeout: 15000 }, () => {
+  it('admin dapat mengisi kontak internal dan mengosongkannya tanpa nomor karangan', async () => {
+    await inRolledBackTx(async (c) => {
+      await asUser(c, 'NRP100');
+      const updated = await c.query(
+        `select admin_update_emergency_contact('EP-001', '  Posko HSE 021-555-0100 / Security 021-555-0101  ') as res`,
+      );
+      const res = updated.rows[0].res as { ok: boolean; code: string; contact: string | null };
+      expect(res.ok).toBe(true);
+      expect(res.code).toBe('EP-001');
+      expect(res.contact).toBe('Posko HSE 021-555-0100 / Security 021-555-0101');
+
+      const read1 = await c.query(`select get_emergency_procedures() as res`);
+      const rows1 = (read1.rows[0].res as { data: Array<{ code: string; contact: string | null }> }).data;
+      expect(rows1.find((x) => x.code === 'EP-001')?.contact).toBe('Posko HSE 021-555-0100 / Security 021-555-0101');
+
+      const cleared = await c.query(`select admin_update_emergency_contact('EP-001', '   ') as res`);
+      const clearRes = cleared.rows[0].res as { ok: boolean; contact: string | null };
+      expect(clearRes.ok).toBe(true);
+      expect(clearRes.contact).toBeNull();
+
+      const read2 = await c.query(`select get_emergency_procedures() as res`);
+      const rows2 = (read2.rows[0].res as { data: Array<{ code: string; contact: string | null }> }).data;
+      expect(rows2.find((x) => x.code === 'EP-001')?.contact).toBeNull();
+    });
+  });
+
+  it('worker dan tanpa JWT ditolak 42501', async () => {
+    await inRolledBackTx(async (c) => {
+      await asUser(c, 'NRP002');
+      await expect(
+        c.query(`select admin_update_emergency_contact('EP-001', 'Kontak karangan')`),
+      ).rejects.toMatchObject({ code: '42501' });
+    });
+
+    await inRolledBackTx(async (c) => {
+      await c.query(`select set_config('request.jwt.claim.sub', '', true)`);
+      await expect(
+        c.query(`select admin_update_emergency_contact('EP-001', 'Kontak karangan')`),
+      ).rejects.toMatchObject({ code: '42501' });
+    });
+  });
+});
+
