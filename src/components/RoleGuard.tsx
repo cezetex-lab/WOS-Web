@@ -69,7 +69,10 @@ export default function RoleGuard({ children, allowedRoles = [], entry = null, r
             // eslint-disable-next-line no-console -- fail-closed: dev-time diagnostic, stripped in prod
             console.error('[RoleGuard] allowedRoles kosong — akses ditolak (fail-closed)');
             navigate(redirectTo, { replace: true });
-          } else if (allowedRoles.includes(userRole)) {
+          } else if (
+            allowedRoles.includes(userRole) ||
+            (userRole === 'ceo' && allowedRoles.includes('admin_pusat'))
+          ) {
             setAuthorized(true);
           } else {
             // Role tidak diizinkan → kembalikan ke login (isolasi 3 page:

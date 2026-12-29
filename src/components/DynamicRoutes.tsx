@@ -61,7 +61,7 @@ const normalizePath = (p: string) => ((p || '').replace(/\/+$/, '') || '/');
  * one guard covers every /admin/* route from module_definitions.
  */
 const ADMIN_AREA_ROLES = [
-  'admin_pusat', 'admin_hrd', 'admin_finance', 'admin_operasional',
+  'ceo', 'admin_pusat', 'admin_hrd', 'admin_finance', 'admin_operasional',
   'admin_mining', 'admin_mill', 'admin_estate', 'owner',
 ];
 

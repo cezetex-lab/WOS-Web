@@ -192,7 +192,8 @@ export function AppDrawer({ isOpen, onClose }: { isOpen: boolean; onClose: () =>
 
   if (!isOpen) return null;
   const session = getSession();
-  const role = session?.role || 'worker';
+  // P1-F14-J: menu CEO memakai fallback admin_pusat.
+  const role = session?.role === 'ceo' ? 'admin_pusat' : (session?.role || 'worker');
   const path = location.pathname;
   const isOwner = session?.is_owner || role === 'owner';
 

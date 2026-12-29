@@ -22,6 +22,7 @@ interface QuickTileItem {
 
 // Role badges
 const ROLE_BADGES: Record<string, RoleBadge> = {
+  ceo: { label: 'CEO', color: 'bg-amber-500/20 text-amber-300 border-amber-500/30', icon: '👑' },
   admin_pusat: { label: 'Admin Pusat', color: 'bg-red-500/20 text-red-400 border-red-500/30', icon: '👑' },
   admin_hrd: { label: 'Admin HRD', color: 'bg-blue-500/20 text-blue-400 border-blue-500/30', icon: '👥' },
   admin_finance: { label: 'Admin Finance', color: 'bg-green-500/20 text-green-400 border-green-500/30', icon: '💰' },

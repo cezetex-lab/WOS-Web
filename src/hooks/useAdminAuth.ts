@@ -48,7 +48,7 @@ export default function useAdminAuth(arg: string[] | { permission: string } = []
 
   useEffect(() => {
     if (!roleSettled) return; // OPS-12: tunggu role termuat / fail-safe sebelum memutuskan redirect
-    if (role === 'owner' || role === 'admin_pusat') return; // owner & pusat bypass
+    if (role === 'owner' || role === 'admin_pusat' || role === 'ceo') return; // owner, pusat & CEO bypass
     if (permission && permissions !== undefined) {
       // 270C: permissions ADA → pakai permissions, fail-closed ([] = ditolak).
       if (!permissions.includes(permission)) navigate('/admin', { replace: true });
@@ -64,7 +64,7 @@ export default function useAdminAuth(arg: string[] | { permission: string } = []
   }, [role, roleSettled, navigate, permission, allowedRolesKey, permissionsKey]);
 
   const isAllowed =
-    role === 'owner' || role === 'admin_pusat'
+    role === 'owner' || role === 'admin_pusat' || role === 'ceo'
       ? true
       : permission && permissions !== undefined
         ? permissions.includes(permission)

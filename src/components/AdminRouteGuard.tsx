@@ -121,7 +121,8 @@ export default function AdminRouteGuard({ children }: AdminRouteGuardProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const session = getSession();
-  const role = session?.role || 'admin_pusat';
+  // P1-F14-J: ceo memakai peta akses admin_pusat.
+  const role = session?.role === 'ceo' ? 'admin_pusat' : (session?.role || 'admin_pusat');
 
   useEffect(() => {
     const path = location.pathname;

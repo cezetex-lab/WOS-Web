@@ -491,7 +491,7 @@ END $$;
 
 -- role_page_access: dilewati (tabel tidak ada di DB sumber)
 
--- ── role_permission_sets (25 baris) ──
+-- ── role_permission_sets (29 baris) ──
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM public.role_permission_sets LIMIT 1) THEN
     RAISE NOTICE 'role_permission_sets sudah berisi data — dilewati';
@@ -522,6 +522,10 @@ DO $$ BEGIN
   INSERT INTO public.role_permission_sets (id, role_code, permission_set, created_at) VALUES ('26', 'admin_pusat', 'admin_pusat_all', '2026-09-04 10:00:41.03652+00'::timestamptz);
   INSERT INTO public.role_permission_sets (id, role_code, permission_set, created_at) VALUES ('27', 'admin_operasional', 'worker_basic', '2026-09-24 10:31:16.422916+00'::timestamptz);
   INSERT INTO public.role_permission_sets (id, role_code, permission_set, created_at) VALUES ('28', 'admin_operasional', 'supervisor_ext', '2026-09-24 10:31:16.422916+00'::timestamptz);
+  INSERT INTO public.role_permission_sets (id, role_code, permission_set, created_at) VALUES ('45', 'ceo', 'worker_basic', '2026-12-28 16:51:39.649213+00'::timestamptz);
+  INSERT INTO public.role_permission_sets (id, role_code, permission_set, created_at) VALUES ('46', 'ceo', 'supervisor_ext', '2026-12-28 16:51:39.649213+00'::timestamptz);
+  INSERT INTO public.role_permission_sets (id, role_code, permission_set, created_at) VALUES ('47', 'ceo', 'manager_ext', '2026-12-28 16:51:39.649213+00'::timestamptz);
+  INSERT INTO public.role_permission_sets (id, role_code, permission_set, created_at) VALUES ('48', 'ceo', 'admin_pusat_all', '2026-12-28 16:51:39.649213+00'::timestamptz);
 END $$;
 
 -- ── permission_set_items (92 baris) ──
@@ -624,7 +628,7 @@ DO $$ BEGIN
   INSERT INTO public.permission_set_items (id, permission_set, permission_code, created_at) VALUES ('93', 'supervisor_ext', 'shift.approve', '2026-09-08 12:16:50.312358+00'::timestamptz);
 END $$;
 
--- ── admin_roles (7 baris) ──
+-- ── admin_roles (8 baris) ──
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM public.admin_roles LIMIT 1) THEN
     RAISE NOTICE 'admin_roles sudah berisi data — dilewati';
@@ -637,6 +641,7 @@ DO $$ BEGIN
   INSERT INTO public.admin_roles (id, role_code, role_name, scope_type, scope_id, permissions, can_manage_users, can_manage_modules, is_active, created_at, created_by) VALUES ('5', 'admin_mining', 'Admin Mining', 'industry', 'mining', '["mining.*"]'::jsonb, 'false', 'false', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz, NULL);
   INSERT INTO public.admin_roles (id, role_code, role_name, scope_type, scope_id, permissions, can_manage_users, can_manage_modules, is_active, created_at, created_by) VALUES ('6', 'admin_mill', 'Admin Mill', 'industry', 'mill', '["mill.*"]'::jsonb, 'false', 'false', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz, NULL);
   INSERT INTO public.admin_roles (id, role_code, role_name, scope_type, scope_id, permissions, can_manage_users, can_manage_modules, is_active, created_at, created_by) VALUES ('7', 'admin_estate', 'Admin Estate', 'industry', 'estate', '["estate.*"]'::jsonb, 'false', 'false', 'true', '2026-09-03 14:49:48.795518+00'::timestamptz, NULL);
+  INSERT INTO public.admin_roles (id, role_code, role_name, scope_type, scope_id, permissions, can_manage_users, can_manage_modules, is_active, created_at, created_by) VALUES ('8', 'ceo', 'CEO', 'global', NULL, '["*"]'::jsonb, 'true', 'false', 'true', '2026-12-28 16:51:39.649213+00'::timestamptz, 'migration:377');
 END $$;
 
 -- ── validation_rules (46 baris) ──
@@ -2266,6 +2271,11 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '376_add_hr_constraints_and_extended_audit.sql') THEN
     INSERT INTO public.schema_migrations (version, filename, checksum, description)
     VALUES ('376', '376_add_hr_constraints_and_extended_audit.sql', 'c91d78ebc930c86684c92c6ab711695c15677f0e72a0e2ead73a007f41427399', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '377_seed_hr_org_and_ceo_role.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('377', '377_seed_hr_org_and_ceo_role.sql', '1ad16c59506e3659a5ba885cd32a0d100d16e7a2d026d2f5033e312e1358123b', 'baseline install (schema dari DB live)');
     v_n := v_n + 1;
   END IF;
   RAISE NOTICE 'schema_migrations: % baris baru dicap', v_n;

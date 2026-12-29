@@ -15,7 +15,8 @@ interface OrgNode {
   nama?: string;
   posisi?: string;
   role_level?: number | string;
-  atasan_nrp?: string;
+  level?: number | string;
+  atasan?: string | null;
   children?: OrgNode[];
   [key: string]: unknown;
 }
@@ -51,9 +52,9 @@ export default function OrgSubtree() {
     });
     let root: OrgNode | null = null;
     orgData.forEach((item) => {
-      if (item.atasan_nrp && map[item.atasan_nrp]) {
-        map[item.atasan_nrp].children!.push(map[item.nrp]);
-      } else if (!item.atasan_nrp) {
+      if (item.atasan && map[item.atasan]) {
+        map[item.atasan].children!.push(map[item.nrp]);
+      } else if (!item.atasan) {
         root = map[item.nrp];
       }
     });
@@ -124,7 +125,7 @@ export default function OrgSubtree() {
             <div className="text-[11px] text-slate-400">Total Node</div>
           </div>
           <div className="p-2 bg-slate-900/40 rounded-xl">
-            <div className="text-lg font-bold text-teal-400">{orgData.filter(d => !d.atasan_nrp).length || 1}</div>
+            <div className="text-lg font-bold text-teal-400">{orgData.filter(d => !d.atasan).length || 1}</div>
             <div className="text-[11px] text-slate-400">Root Nodes</div>
           </div>
           <div className="p-2 bg-slate-900/40 rounded-xl">
@@ -175,7 +176,7 @@ function TreeNode({ node, level, expanded, toggleExpand, searchNrp }: TreeNodePr
         <Avatar name={node.nama || node.nrp} size="sm" />
         <div className="flex-1 min-w-0">
           <p className="text-xs font-bold text-white truncate">{node.nama || node.nrp}</p>
-          <p className="text-[11px] text-slate-500">{node.nrp} • {node.posisi || node.role_level || '-'}</p>
+          <p className="text-[11px] text-slate-500">{node.nrp} • {node.posisi || node.level || node.role_level || '-'}</p>
         </div>
 
         {/* Children count */}

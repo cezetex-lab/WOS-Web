@@ -3487,7 +3487,7 @@ CREATE OR REPLACE FUNCTION public.admin_change_password(p_old_password text, p_n
 AS $function$
 DECLARE v_stored TEXT;
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code = 'admin_pusat') AND NOT authz_is_owner() THEN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat', 'ceo')) AND NOT authz_is_owner() THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
 
@@ -3524,7 +3524,7 @@ CREATE OR REPLACE FUNCTION public.admin_create_webhook(p_name text, p_url text, 
 AS $function$
 DECLARE v_id BIGINT;
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code = 'admin_pusat') AND NOT authz_is_owner() THEN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat', 'ceo')) AND NOT authz_is_owner() THEN
     RAISE EXCEPTION 'Akses ditolak. Hanya admin_pusat.' USING ERRCODE = '42501';
   END IF;
   INSERT INTO webhook_configs(name, url, events) VALUES(p_name, p_url, p_events) RETURNING id INTO v_id;
@@ -3540,7 +3540,7 @@ CREATE OR REPLACE FUNCTION public.admin_deactivate_worker(p_nrp text)
 AS $function$
 DECLARE v_emp RECORD;
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
 
@@ -3567,7 +3567,7 @@ CREATE OR REPLACE FUNCTION public.admin_delete_webhook(p_id bigint)
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code = 'admin_pusat') AND NOT authz_is_owner() THEN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat', 'ceo')) AND NOT authz_is_owner() THEN
     RAISE EXCEPTION 'Akses ditolak. Hanya admin_pusat.' USING ERRCODE = '42501';
   END IF;
   DELETE FROM webhook_configs WHERE id = p_id;
@@ -3597,7 +3597,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_asset_assignments()
 AS $function$
 
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_operasional')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat','admin_operasional')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
   RETURN (
   SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
     jsonb_build_object('id', aa.id, 'asset_id', aa.asset_id, 'asset_name', aa.asset_name,
@@ -3625,7 +3625,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_assets()
 AS $function$
 
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_operasional')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat','admin_operasional')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
   RETURN (
   SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
     jsonb_build_object('id', a.id, 'asset_name', a.asset_name, 'category', a.category,
@@ -3650,7 +3650,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_audit_chain()
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
- BEGIN IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code = 'admin_pusat') AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak. Hanya admin_pusat.' USING ERRCODE = '42501'; END IF; RETURN (
+ BEGIN IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat', 'ceo')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak. Hanya admin_pusat.' USING ERRCODE = '42501'; END IF; RETURN (
   SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
     jsonb_build_object('id',sub.id,'timestamp',sub.timestamp,'actor',sub.actor,'action',sub.action,'detail',sub.detail)
     ORDER BY sub.timestamp DESC),'[]'::jsonb))
@@ -3695,7 +3695,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_badges()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   RETURN (
@@ -3722,7 +3722,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_budget()
 AS $function$
 
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_finance')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat','admin_finance')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
   RETURN (
   SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
     jsonb_build_object('id', ba.id, 'divisi', ba.divisi, 'year', ba.year,
@@ -3747,7 +3747,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_divisions()
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-BEGIN IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code = 'admin_pusat') AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak. Hanya admin_pusat.' USING ERRCODE = '42501'; END IF; RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(jsonb_build_object('divisi',divisi,'headcount',hc)),'[]'::jsonb))
+BEGIN IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat', 'ceo')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak. Hanya admin_pusat.' USING ERRCODE = '42501'; END IF; RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(jsonb_build_object('divisi',divisi,'headcount',hc)),'[]'::jsonb))
 FROM (SELECT divisi,COUNT(*) as hc FROM employees_master WHERE divisi IS NOT NULL GROUP BY divisi) t); END;
 $function$;
 -- admin_get_employee_stats()
@@ -3758,7 +3758,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_employee_stats()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
 
@@ -3824,7 +3824,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_estate_blocks()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin\_%') OR authz_is_owner()) THEN
+  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND (role_code LIKE 'admin\_%' OR role_code = 'ceo')) OR authz_is_owner()) THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   RETURN (
@@ -3849,7 +3849,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_exit_interviews()
 AS $function$
 
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
   RETURN (
   SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
     jsonb_build_object('id', ei.id, 'nrp', ei.nrp, 'nama', ei.nama,
@@ -3874,7 +3874,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_external_notifications()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code = 'admin_pusat') AND NOT authz_is_owner() THEN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat', 'ceo')) AND NOT authz_is_owner() THEN
     RAISE EXCEPTION 'Akses ditolak. Hanya admin_pusat.' USING ERRCODE = '42501';
   END IF;
   RETURN (
@@ -3893,7 +3893,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_facility_requests()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin\_%') OR authz_is_owner()) THEN
+  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND (role_code LIKE 'admin\_%' OR role_code = 'ceo')) OR authz_is_owner()) THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   RETURN (
@@ -3941,7 +3941,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_kpi_overview()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd','admin_finance','admin_operasional')) AND NOT authz_is_owner() THEN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat','admin_hrd','admin_finance','admin_operasional')) AND NOT authz_is_owner() THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
 
@@ -3970,7 +3970,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_kpi_trend()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd','admin_finance','admin_operasional')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat','admin_hrd','admin_finance','admin_operasional')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
   RETURN (
     SELECT COALESCE(jsonb_agg(sub.* ORDER BY sub.periode ASC), '[]'::jsonb)
     FROM (
@@ -3997,7 +3997,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_learning()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
 
@@ -4024,7 +4024,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_leave()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd','admin_operasional')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat','admin_hrd','admin_operasional')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
   RETURN (
     SELECT COALESCE(jsonb_agg(sub.* ORDER BY sub.nama), '[]'::jsonb)
     FROM (
@@ -4048,7 +4048,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_low_performers()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd','admin_finance','admin_operasional')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat','admin_hrd','admin_finance','admin_operasional')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
   RETURN (
     SELECT COALESCE(jsonb_agg(sub.*), '[]'::jsonb)
     FROM (
@@ -4078,7 +4078,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_master_data()
 AS $function$
 
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code = 'admin_pusat') AND NOT authz_is_owner() THEN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat', 'ceo')) AND NOT authz_is_owner() THEN
     RAISE EXCEPTION 'Akses ditolak. Hanya admin_pusat.' USING ERRCODE = '42501';
   END IF;
   RETURN (
@@ -4109,7 +4109,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_okr()
 AS $function$
 
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
   RETURN (
   SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
     jsonb_build_object('id', o.id, 'nrp', o.nrp, 'nama', o.nama,
@@ -4135,7 +4135,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_org_structure()
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-BEGIN IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code = 'admin_pusat') AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak. Hanya admin_pusat.' USING ERRCODE = '42501'; END IF; RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
+BEGIN IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat', 'ceo')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak. Hanya admin_pusat.' USING ERRCODE = '42501'; END IF; RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
   jsonb_build_object('nrp',e.nrp,'nama',e.nama,'divisi',e.divisi,'posisi',e.posisi,'atasan',o.atasan_nrp,'level',COALESCE(ur.role_level,1)) ORDER BY e.nama),'[]'::jsonb))
 FROM employees_master e LEFT JOIN hr_org o ON o.nrp=e.nrp LEFT JOIN user_roles ur ON ur.nrp=e.nrp); END;
 $function$;
@@ -4147,7 +4147,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_overtime()
  SET search_path TO 'public', 'extensions'
 AS $function$
  BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_finance','admin_operasional')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat','admin_finance','admin_operasional')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
  RETURN (
   SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
     jsonb_build_object('id',sub.id,'nrp',sub.nrp,'date',sub.date,'hours',sub.hours,'reason',sub.reason,'status',sub.status)
@@ -4176,7 +4176,7 @@ BEGIN
     SELECT ura.role_code INTO v_role
     FROM user_role_assignments ura
     WHERE ura.nrp = authz_current_nrp()
-      AND ura.role_code IN ('admin_pusat', 'admin_hrd', 'admin_finance')
+      AND ura.role_code IN ('ceo', 'admin_pusat', 'admin_hrd', 'admin_finance')
     LIMIT 1;
   END IF;
   IF v_role IS NULL THEN
@@ -4215,7 +4215,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_payroll_summary(p_period text DEFAUL
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_finance')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat','admin_finance')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
   RETURN (
     SELECT jsonb_build_object(
       'total_employees', COUNT(*),
@@ -4238,7 +4238,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_pending_requests()
  SET search_path TO 'public', 'extensions'
 AS $function$
  BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd','admin_operasional')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat','admin_hrd','admin_operasional')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
  RETURN (
   SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
     jsonb_build_object('id',r.id,'nrp',r.nrp,'nama',r.nama,'type',r.type,'status',r.status,'note',r.note,'created_at',r.created_at)
@@ -4259,7 +4259,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_referrals()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   RETURN (
@@ -4285,7 +4285,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_role_matrix()
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-BEGIN IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code = 'admin_pusat') AND NOT authz_is_owner() THEN RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak. Hanya admin_pusat.'); END IF; RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
+BEGIN IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat', 'ceo')) AND NOT authz_is_owner() THEN RETURN jsonb_build_object('ok', FALSE, 'msg', 'Akses ditolak. Hanya admin_pusat.'); END IF; RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
   jsonb_build_object('nrp',ur.nrp,'nama',e.nama,'level',ur.role_level,'scope',ur.scope_divisi,'plan',COALESCE(ur.plan,'FREE'),'role_code',COALESCE((SELECT a.role_code FROM user_role_assignments a WHERE a.nrp = ur.nrp ORDER BY a.is_primary DESC NULLS LAST, a.role_code ASC LIMIT 1), ur.role)) ORDER BY ur.role_level DESC, ur.nrp ASC),'[]'::jsonb))
 FROM user_roles ur LEFT JOIN employees_master e ON e.nrp=ur.nrp); END; $function$;
 -- admin_get_settlements()
@@ -4297,7 +4297,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_settlements()
 AS $function$
 
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
   RETURN (
   SELECT jsonb_build_object('ok', true, 'data', COALESCE(jsonb_agg(
     jsonb_build_object('id', fs.id, 'nrp', fs.nrp, 'nama', fs.nama,
@@ -4323,7 +4323,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_sso_providers()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code = 'admin_pusat') AND NOT authz_is_owner() THEN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat', 'ceo')) AND NOT authz_is_owner() THEN
     RAISE EXCEPTION 'Akses ditolak. Hanya admin_pusat.' USING ERRCODE = '42501';
   END IF;
   RETURN (
@@ -4367,7 +4367,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_surveys()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin\_%') OR authz_is_owner()) THEN
+  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND (role_code LIKE 'admin\_%' OR role_code = 'ceo')) OR authz_is_owner()) THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   RETURN (
@@ -4394,7 +4394,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_timesheet()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat', 'admin_finance', 'admin_operasional')) AND NOT authz_is_owner() THEN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat', 'admin_finance', 'admin_operasional')) AND NOT authz_is_owner() THEN
     RAISE EXCEPTION 'Akses ditolak. Hanya admin_pusat, admin_finance, admin_operasional.' USING ERRCODE = '42501';
   END IF;
   RETURN (
@@ -4425,7 +4425,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_top_performers()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd','admin_finance','admin_operasional')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat','admin_hrd','admin_finance','admin_operasional')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
   RETURN (
     SELECT COALESCE(jsonb_agg(sub.*), '[]'::jsonb)
     FROM (
@@ -4454,7 +4454,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_vacancies()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
   RETURN (
     SELECT jsonb_build_object(
       'ok', true,
@@ -4485,7 +4485,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_webhook_logs()
 AS $function$
 
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code = 'admin_pusat') AND NOT authz_is_owner() THEN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat', 'ceo')) AND NOT authz_is_owner() THEN
     RAISE EXCEPTION 'Akses ditolak. Hanya admin_pusat.' USING ERRCODE = '42501';
   END IF;
   RETURN (
@@ -4511,7 +4511,7 @@ CREATE OR REPLACE FUNCTION public.admin_get_webhooks()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code = 'admin_pusat') AND NOT authz_is_owner() THEN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat', 'ceo')) AND NOT authz_is_owner() THEN
     RAISE EXCEPTION 'Akses ditolak. Hanya admin_pusat.' USING ERRCODE = '42501';
   END IF;
   RETURN (
@@ -4770,12 +4770,12 @@ BEGIN
   IF p_target_nrp IS NULL OR p_target_nrp = '' THEN
     RETURN jsonb_build_object('ok', false, 'msg', 'NRP target tidak valid.');
   END IF;
-  IF p_role NOT IN ('owner','director','admin_pusat','admin_hrd','admin_finance','admin_produksi','admin_operasional','admin_mining','admin_mill','admin_estate','manager','supervisor','worker') THEN
+  IF p_role NOT IN ('owner','director','admin_pusat','admin_hrd','admin_finance','ceo','admin_operasional','admin_mining','admin_mill','admin_estate','manager','supervisor','worker') THEN
     RETURN jsonb_build_object('ok', false, 'msg', 'Role tidak valid.');
   END IF;
 
   v_level := CASE
-    WHEN p_role IN ('owner','director') THEN 5
+    WHEN p_role IN ('owner','director','ceo') THEN 5
     WHEN p_role LIKE 'admin\_%' THEN 4
     WHEN p_role = 'manager' THEN 3
     WHEN p_role = 'supervisor' THEN 2
@@ -4862,7 +4862,7 @@ CREATE OR REPLACE FUNCTION public.admin_toggle_webhook(p_id bigint, p_active boo
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code = 'admin_pusat') AND NOT authz_is_owner() THEN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat', 'ceo')) AND NOT authz_is_owner() THEN
     RAISE EXCEPTION 'Akses ditolak. Hanya admin_pusat.' USING ERRCODE = '42501';
   END IF;
   UPDATE webhook_configs SET active = p_active WHERE id = p_id;
@@ -5819,7 +5819,7 @@ CREATE OR REPLACE FUNCTION public.checkin_asset(p_asset_id text, p_condition tex
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_operasional')) AND NOT authz_is_owner() THEN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat','admin_operasional')) AND NOT authz_is_owner() THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
 
@@ -5836,7 +5836,7 @@ CREATE OR REPLACE FUNCTION public.checkout_asset(p_asset_id text, p_nrp text)
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_operasional')) AND NOT authz_is_owner() THEN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat','admin_operasional')) AND NOT authz_is_owner() THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
 
@@ -6399,10 +6399,10 @@ BEGIN
       SELECT CASE
                WHEN EXISTS (SELECT 1 FROM user_role_assignments a WHERE a.nrp = v_nrp) THEN
                  EXISTS (SELECT 1 FROM user_role_assignments a
-                          WHERE a.nrp = v_nrp AND a.role_code LIKE 'admin\_%')
+                          WHERE a.nrp = v_nrp AND (a.role_code LIKE 'admin\_%' OR a.role_code = 'ceo'))
                ELSE
                  EXISTS (SELECT 1 FROM user_roles ur
-                          WHERE ur.nrp = v_nrp AND (ur.role = 'owner' OR ur.role LIKE 'admin\_%'))
+                          WHERE ur.nrp = v_nrp AND (ur.role = 'owner' OR (ur.role LIKE 'admin\_%' OR ur.role = 'ceo')))
              END
         INTO v_is_admin;
     END IF;
@@ -6583,7 +6583,7 @@ CREATE OR REPLACE FUNCTION public.get_anomaly_sentinel()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin\_%') OR authz_is_owner()) THEN
+  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND (role_code LIKE 'admin\_%' OR role_code = 'ceo')) OR authz_is_owner()) THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   RETURN (
@@ -6692,7 +6692,7 @@ CREATE OR REPLACE FUNCTION public.get_auto_healing_actions()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin\_%') OR authz_is_owner()) THEN
+  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND (role_code LIKE 'admin\_%' OR role_code = 'ceo')) OR authz_is_owner()) THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   RETURN (
@@ -6777,7 +6777,7 @@ CREATE OR REPLACE FUNCTION public.get_breakdown_log(p_limit integer DEFAULT 50)
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code = 'admin_pusat') AND NOT authz_is_owner() THEN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat', 'ceo')) AND NOT authz_is_owner() THEN
     RAISE EXCEPTION 'Akses ditolak. Hanya admin_pusat.' USING ERRCODE = '42501';
   END IF;
   RETURN (
@@ -7080,7 +7080,7 @@ BEGIN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   IF NOT (
-    EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = v_caller AND role_code IN ('admin_pusat','admin_hrd'))
+    EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = v_caller AND role_code IN ('ceo', 'admin_pusat','admin_hrd'))
     OR authz_is_owner()
   ) THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
@@ -7121,7 +7121,7 @@ BEGIN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   IF NOT (
-    EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = v_caller AND role_code IN ('admin_pusat','admin_hrd'))
+    EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = v_caller AND role_code IN ('ceo', 'admin_pusat','admin_hrd'))
     OR authz_is_owner()
   ) THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
@@ -7464,7 +7464,7 @@ CREATE OR REPLACE FUNCTION public.get_industry_admin_stats(p_industry text)
 AS $function$
 DECLARE v_ctx JSONB := get_current_user_context(); v_role TEXT; v_scope TEXT; v_result JSONB;
 BEGIN
-  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin\_%') OR authz_is_owner()) THEN
+  IF NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND (role_code LIKE 'admin\_%' OR role_code = 'ceo')) OR authz_is_owner()) THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   IF v_ctx IS NULL THEN
@@ -7474,7 +7474,7 @@ BEGIN
 
   -- Verify user has industry admin role
   SELECT scope_id INTO v_scope FROM admin_roles WHERE role_code = v_role AND scope_type = 'industry' AND is_active = TRUE;
-  IF v_scope IS NULL AND v_role != 'admin_pusat' AND NOT (v_ctx->>'is_owner')::BOOLEAN THEN
+  IF v_scope IS NULL AND v_role NOT IN ('admin_pusat', 'ceo') AND NOT (v_ctx->>'is_owner')::BOOLEAN THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
 
@@ -8050,7 +8050,7 @@ CREATE OR REPLACE FUNCTION public.get_packing_log(p_limit integer DEFAULT 50)
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code = 'admin_pusat') AND NOT authz_is_owner() THEN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat', 'ceo')) AND NOT authz_is_owner() THEN
     RAISE EXCEPTION 'Akses ditolak. Hanya admin_pusat.' USING ERRCODE = '42501';
   END IF;
   RETURN (
@@ -8427,7 +8427,7 @@ CREATE OR REPLACE FUNCTION public.get_succession(p_nrp text)
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat','admin_hrd')) AND NOT authz_is_owner() THEN RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501'; END IF;
  RETURN (
   SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
     jsonb_build_object('position',position,'candidate_nrp',candidate_nrp,'readiness',readiness)),'[]'::jsonb))
@@ -9178,7 +9178,7 @@ CREATE OR REPLACE FUNCTION public.get_workforce_planning()
  SET search_path TO 'public', 'extensions'
 AS $function$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('admin_pusat')) AND NOT authz_is_owner() THEN
+  IF NOT EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code IN ('ceo', 'admin_pusat')) AND NOT authz_is_owner() THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
 
@@ -9263,7 +9263,7 @@ AS $function$
     SELECT 1 FROM user_role_assignments ura
     JOIN employees_master em ON em.nrp = ura.nrp
     WHERE em.auth_id = auth.uid()
-    AND ura.role_code LIKE 'admin\_%'
+    AND (ura.role_code LIKE 'admin\_%' OR ura.role_code = 'ceo')
   ) OR EXISTS (
     SELECT 1 FROM user_roles WHERE nrp = (
       SELECT nrp FROM employees_master WHERE auth_id = auth.uid() LIMIT 1
@@ -9598,7 +9598,7 @@ BEGIN
   END IF;
   INSERT INTO user_roles (nrp, role, role_level)
   SELECT p_nrp, p_role_code, CASE
-    WHEN p_role_code LIKE 'admin\_%' THEN 3
+    WHEN p_role_code = 'ceo' THEN 5 WHEN p_role_code LIKE 'admin\_%' THEN 3
     ELSE 3
   END
   ON CONFLICT (nrp) DO UPDATE SET role = p_role_code, role_level = EXCLUDED.role_level;
@@ -9948,7 +9948,7 @@ BEGIN
     )), '[]'::JSONB)
     FROM user_roles ur
     LEFT JOIN employees_master em ON em.nrp = ur.nrp
-    WHERE ur.role LIKE 'admin\_%'
+    WHERE (ur.role LIKE 'admin\_%' OR ur.role = 'ceo')
     ORDER BY ur.role
   );
 END;
@@ -10925,7 +10925,7 @@ CREATE OR REPLACE FUNCTION public.verify_admin_otp(p_code text)
  SET search_path TO 'public'
 AS $function$
 BEGIN
-  IF auth.uid() IS NOT NULL AND NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND role_code LIKE 'admin\_%') OR authz_is_owner()) THEN
+  IF auth.uid() IS NOT NULL AND NOT (EXISTS (SELECT 1 FROM user_role_assignments WHERE nrp = authz_current_nrp() AND (role_code LIKE 'admin\_%' OR role_code = 'ceo')) OR authz_is_owner()) THEN
     RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
   END IF;
   IF to_regprocedure('public.verify_admin_otp_core(text)') IS NULL THEN
@@ -10984,7 +10984,7 @@ BEGIN
   IF v_nrp <> 'OWNER001'
      AND (COALESCE(v_assign_role, v_role.role) IS NULL
           OR (COALESCE(v_assign_role, v_role.role) <> 'owner'
-              AND COALESCE(v_assign_role, v_role.role) NOT LIKE 'admin\_%')) THEN
+              AND COALESCE(v_assign_role, v_role.role) NOT LIKE 'admin\_%' AND COALESCE(v_assign_role, v_role.role) <> 'ceo')) THEN
     UPDATE otp_attempts SET attempts = attempts + 1,
       blocked_until = CASE WHEN attempts >= 4 THEN NOW() + INTERVAL '15 minutes' ELSE blocked_until END
     WHERE nrp = v_nrp;
@@ -11837,7 +11837,7 @@ CREATE POLICY owner_only_testing_override ON public.auth_testing_override FOR AL
      JOIN user_role_assignments ura ON ((ura.role_code = ar.role_code)))
   WHERE ((ura.nrp = ( SELECT employees_core.nrp
            FROM employees_core
-          WHERE (employees_core.auth_id = auth.uid()))) AND (ar.role_code = ANY (ARRAY['admin_pusat'::text, 'owner'::text])))))));
+          WHERE (employees_core.auth_id = auth.uid()))) AND (ar.role_code = ANY (ARRAY['admin_pusat'::text, 'ceo'::text, 'owner'::text])))))));
 DROP POLICY IF EXISTS deny_select_all ON public.badges;
 CREATE POLICY deny_select_all ON public.badges FOR SELECT TO PUBLIC USING (false);
 DROP POLICY IF EXISTS br_insert ON public.branding;

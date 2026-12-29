@@ -137,7 +137,8 @@ const ROLE_CONFIG = {
 export function BottomNav({ onMenuClick }: BottomNavProps) {
   const location = useLocation();
   const session = getSession();
-  const role = session?.role || 'worker';
+  // P1-F14-J: nav CEO memakai konfigurasi admin_pusat.
+  const role = session?.role === 'ceo' ? 'admin_pusat' : (session?.role || 'worker');
   const path = location.pathname;
   // Nav mengikuti AREA tempat user berada (bukan role) — admin di /worker = nav worker
   const config = path.startsWith('/admin')

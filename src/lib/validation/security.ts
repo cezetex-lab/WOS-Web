@@ -161,5 +161,5 @@ const SENSITIVE_FIELDS = ['salary', 'bank_account', 'tax_number', 'npwp', 'bpjs_
 export function canViewSensitiveField(userRole: string, field: string): boolean {
   if (!SENSITIVE_FIELDS.includes(field)) return true;
   // Only admin_pusat, admin_hr, manager, and the employee themselves
-  return ['admin_pusat', 'admin_hrd', 'manager'].includes(userRole);
+  return ['ceo', 'admin_pusat', 'admin_hrd', 'manager'].includes(userRole);
 }

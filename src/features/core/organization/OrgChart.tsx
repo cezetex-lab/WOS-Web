@@ -17,7 +17,8 @@ interface OrgNode {
   posisi?: string;
   divisi?: string;
   business_unit?: string;
-  atasan_nrp?: string;
+  atasan?: string | null;
+  level?: number | string;
   children: OrgNode[];
   [key: string]: unknown;
 }
@@ -62,9 +63,9 @@ export default function OrgChart() {
     
     let root = null;
     enriched.forEach(item => {
-      if (item.atasan_nrp && map[item.atasan_nrp]) {
-        map[item.atasan_nrp].children.push(map[item.nrp]);
-      } else if (!item.atasan_nrp) {
+      if (item.atasan && map[item.atasan]) {
+        map[item.atasan].children.push(map[item.nrp]);
+      } else if (!item.atasan) {
         root = map[item.nrp];
       }
     });
@@ -96,7 +97,7 @@ export default function OrgChart() {
       {/* ── STATS ── */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
         <StatItem label="Total" value={orgData.length} color="#38bdf8" />
-        <StatItem label="Root" value={orgData.filter(d => !d.atasan_nrp).length || 1} color="#34d399" />
+        <StatItem label="Root" value={orgData.filter(d => !d.atasan).length || 1} color="#34d399" />
         <StatItem label="Divisi" value={new Set(orgData.map(d => d.divisi)).size} color="#a78bfa" />
         <StatItem label="Level Max" value={calcDepth(tree)} color="#fb923c" />
       </div>
@@ -158,7 +159,7 @@ export default function OrgChart() {
                   { label: 'NRP', value: selectedNode.nrp },
                   { label: 'Divisi', value: selectedNode.divisi },
                   { label: 'Posisi', value: selectedNode.posisi },
-                  { label: 'Atasan', value: selectedNode.atasan_nrp || 'Root (No Supervisor)' },
+                  { label: 'Atasan', value: selectedNode.atasan || 'Root (No Supervisor)' },
                   { label: 'Unit Bisnis', value: selectedNode.business_unit || 'HQ' },
                   { label: 'Bawahan Langsung', value: `${selectedNode.children?.length || 0} orang` },
                 ].map((row, i) => (
