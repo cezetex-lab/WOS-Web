@@ -20,6 +20,7 @@ export default function Worker() {
   const [statusError, setStatusError] = useState<string | null>(null);
   const [narrativeError, setNarrativeError] = useState<string | null>(null);
   const [announcementsError, setAnnouncementsError] = useState<string | null>(null);
+  const [showAllAnnouncements, setShowAllAnnouncements] = useState(false);
 
   useEffect(() => {
     // Isolasi 3 page: worker HANYA menerima sesi dari tab login worker
@@ -131,7 +132,7 @@ export default function Worker() {
         ) : announcements.length === 0 ? (
           <p className="text-slate-400 text-sm text-center py-4">📭 Tidak ada pengumuman</p>
         ) : (
-          announcements.slice(0, 2).map((item) => (
+          announcements.slice(0, showAllAnnouncements ? announcements.length : 2).map((item) => (
             <div key={item.id} className="p-3 bg-white/5 rounded-xl mb-2 last:mb-0 border border-white/5">
               <div className="flex items-center justify-between">
                 <h4 className="text-sm font-bold text-white">{item.title}</h4>
@@ -141,9 +142,16 @@ export default function Worker() {
             </div>
           ))
         )}
-        <button className="text-xs font-bold text-teal-400 hover:text-teal-300 transition-all mt-2 flex items-center gap-1">
-          Lihat Semua →
-        </button>
+        {announcements.length > 2 && (
+          <button
+            type="button"
+            onClick={() => setShowAllAnnouncements((v) => !v)}
+            aria-expanded={showAllAnnouncements}
+            className="text-xs font-bold text-teal-400 hover:text-teal-300 transition-all mt-2 flex items-center gap-1"
+          >
+            {showAllAnnouncements ? 'Tutup' : 'Lihat Semua →'}
+          </button>
+        )}
       </GlassCard>
 
       {/* 5. AKUN SAYA */}

@@ -2676,3 +2676,17 @@ npm run verify:encoding -> 0 file non-UTF8; ENCODING_EXIT=0
   - dashboard: `RoleGuard` route `/dashboard` mengizinkan `admin_pusat`; `ceo` dinormalisasi di `RoleGuard` sehingga ikut lolos; tidak ada perubahan RPC dashboard.
   - owner: `OwnerDashboard` ROLE_OPTIONS ditambah `ceo`; fungsi owner (`owner_assign_admin_user`, `owner_get_admin_accounts`) mengenali `ceo`; `is_owner` tidak berubah (NRP001 tetap `is_owner=false`).
 - **Catatan:** tampilan UI belum dicek di browser; deploy produksi Vercel belum dijalankan (menunggu approval terpisah sesuai §0.17).
+## [2026-12-29] Perbaiki tombol "Lihat Semua" pengumuman Worker
+
+- **Masalah:** tombol `Lihat Semua →` di `src/pages/Worker.tsx` tidak punya `onClick`; pengumuman selalu terpotong 2 item.
+- **Perubahan:** tambah state `showAllAnnouncements`; daftar menampilkan semua pengumuman saat aktif; tombol hanya tampil bila pengumuman > 2 dan berubah label `Tutup` saat terbuka, dengan `aria-expanded`.
+- **Gate (output mentah kunci):**
+```
+npx eslint src/pages/Worker.tsx -> LINT_EXIT=0
+npm run check:types -> TYPES_EXIT=0
+npm run build -> BUILD_EXIT=0 (✓ built in 9.55s)
+npm run verify:test-logged -> Test Files 51 passed (51); Tests 320 passed (320); TEST_EXIT=0
+npm run verify:test-freshness -> akan diverifikasi sesudah commit log
+```
+- **Dampak lintas-page:** worker → admin → dashboard → owner — hanya halaman Worker yang berubah; tidak ada perubahan RPC/DB/auth/route/session/admin/dashboard/owner.
+- **Catatan:** tampilan belum dicek di browser; deploy produksi Vercel belum dijalankan.
