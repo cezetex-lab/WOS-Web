@@ -2718,3 +2718,34 @@ npm run verify:encoding -> 0 file non-UTF8
 - **Rollback proof (dry-run transaksi):** apply 378 dalam transaksi 468 ms; rollback mengembalikan prosrc `admin_export_sheet`/`get_worker_benefits`, `create_simper_request` hilang, `extra [] missing [] notRestored []`; data tidak berubah.
 - **Dampak lintas-page:** worker → `get_worker_benefits`/SIMPER milik sendiri; admin/ceo/admin_finance → export CSV; export worker ditolak `42501`; tidak ada perubahan route/auth/session.
 - **Catatan:** tampilan UI belum dicek di browser; deploy produksi Vercel dijalankan terpisah setelah entri ini.
+## [2026-12-29] Tahap 2: prosedur & kontak darurat (`get_emergency_procedures`)
+
+- **Masalah:** halaman `EmergencyProcedures.tsx` hanya empty state; tabel `emergency_procedures` 0 baris; RPC `get_emergency_procedures` sudah di-drop migrasi 366.
+- **Perubahan:** migrasi `379_emergency_procedures_data.sql` (checksum `507ca665d0bc6b78ff63b21856d79ca0b1d92c9ca30c304702b95142686dee16`):
+  - Isi 6 prosedur umum (EP-001..EP-006: kebakaran hutan, kecelakaan alat berat, tumpahan bahan kimia, gempa bumi, banjir, kecelakaan kerja ringan) dengan kontak layanan publik Indonesia (112/119/113), tanpa nomor internal fiktif; `last_drill` NULL (jujur: belum ada catatan drill).
+  - RPC baru `get_emergency_procedures()` SECURITY DEFINER STABLE: wajib `auth.uid()` (tanpa JWT → `42501`); mengembalikan prosedur aktif; ACL `postgres,authenticated,service_role` (anon/PUBLIC dicabut).
+  - Frontend `EmergencyProcedures.tsx` membaca RPC, menampilkan loading/error/empty, kartu 5 kontak publik (112, 119, 113, 110, 115) dengan tautan `tel:`, dan daftar prosedur + langkah + kontak + status drill.
+  - Test: 2 test tambahan di `tests/unit/db-stage2-features.test.ts` (total file 8 test; suite 328).
+  - Rollback `supabase/migrations/rollback/379_rollback.sql`: drop RPC + hapus 6 baris kode EP-001..EP-006 (pre-image 0 baris).
+- **Live:** `apply-migration.mjs 379_emergency_procedures_data.sql --apply` → `DITERAPKAN + terdaftar + checksum terverifikasi (950ms)`; `schema_migrations` 302 baris max 379; functions project 426 (total Functions 430); `emergency_procedures` aktif 6 baris; ACL `{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}`.
+- **Dry-run/rollback proof:** apply dalam transaksi 164 ms; RPC 6 prosedur; tanpa JWT ditolak `42501`; re-apply idempoten 6 baris; rollback → 0 baris, fungsi hilang 0.
+- **Baseline:** `npm run db:baseline` EXIT 0 (cap 302; fungsi schema 312); `npm run db:verify-install` PASS 9/9 metrik SAMA (tabel_non_partisi 202, partisi 0, view 1, fungsi_project 312, policy 281, trigger 29, sequence 93, cron_job 5, migration_cap 302); idempoten `--force` 202→202, cap 302→302.
+- **Gate (output mentah kunci):**
+```
+npx vitest run tests/unit/doc-claims-vs-live.test.ts -> Test Files 1 passed (1); Tests 5 passed (5)
+npm run lint -> LINT_EXIT=0
+npm run check:types -> TYPES_EXIT=0
+npm run verify:test-logged -> Test Files 52 passed (52); Tests 328 passed (328); TEST_EXIT=0
+npm run build -> BUILD_EXIT=0
+npm run verify:numeric -> OK (0 drift)
+npm run verify:artifacts -> Tables 202; Functions 430; Migrations tracked 302; max(version) 379; 0 drift
+npm run verify:test-count -> total tests 328; test files 52; 0 failed
+npm run verify:test-freshness -> OK
+npm run verify:rpc-keys -> failures=0
+npm run verify:acl-dependencies -> 0 pelanggaran
+npm run verify:encoding -> 0 file non-UTF8 (719 file teks)
+GATE_EXIT:0
+```
+  Catatan jujur: run targeted pertama `doc-claims-vs-live` gagal karena sel pertama tabel `Functions` di ARCHITECTURE masih 429 (live 430); diperbaiki ke 430, lalu run gate penuh lulus.
+- **Dampak lintas-page:** worker → halaman `/worker/emergency` membaca prosedur setelah login; admin → route `/admin/mining/emergency` halaman sama; dashboard/owner tidak memakai RPC ini (tidak terdampak). Tidak ada perubahan route/menu/session/authz role.
+- **Catatan:** nomor internal perusahaan belum diisi (tidak dikarang); tampilan UI belum dicek di browser; deploy Vercel masih terblokir `Not authorized` (CLI belum login/token).
