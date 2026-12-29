@@ -2749,3 +2749,36 @@ GATE_EXIT:0
   Catatan jujur: run targeted pertama `doc-claims-vs-live` gagal karena sel pertama tabel `Functions` di ARCHITECTURE masih 429 (live 430); diperbaiki ke 430, lalu run gate penuh lulus.
 - **Dampak lintas-page:** worker → halaman `/worker/emergency` membaca prosedur setelah login; admin → route `/admin/mining/emergency` halaman sama; dashboard/owner tidak memakai RPC ini (tidak terdampak). Tidak ada perubahan route/menu/session/authz role.
 - **Catatan:** nomor internal perusahaan belum diisi (tidak dikarang); tampilan UI belum dicek di browser; deploy Vercel masih terblokir `Not authorized` (CLI belum login/token).
+## [2026-12-29] Tahap 2: uji E2E PWA offline (`tests/e2e/pwa-offline.spec.ts`)
+
+- **Masalah:** PWA (`sw.js` v3, `manifest.json`, `PwaUpdater`, `OfflineIndicator`) sudah hidup, tetapi belum ada spec E2E di `tests/e2e`; catatan lama hanya spec gitignored `.freebuff/audit/live-smoke/pwa-offline-mode.spec.ts` yang timeout.
+- **Perubahan:**
+  - Spec baru `tests/e2e/pwa-offline.spec.ts` (2 test) berjalan di build produksi (`vite preview` port 4173): menunggu SW aktif, reload online agar SW mengontrol + bundle `/assets/*.js` masuk cache `insightwos-static-v3`, cek `index.html`/JS/manifest ada di cache, lalu `context.setOffline(true)` + reload → `#root` terisi dan banner "Anda sedang offline" tampil; online lagi → "Kembali online". Test kedua: link manifest, `/manifest.json` (name insightWOS + icons), `/sw.js`, ikon 192/512 status 200.
+  - `playwright.config.ts`: `webServer` menjadi array; server pertama tetap dev 5173, server kedua `npm run build && npm run preview -- --port 4173 --strictPort --host 127.0.0.1` (reuseExistingServer) untuk spec PWA.
+  - Dokumen: ARCHITECTURE ts-total 244 → 245 (158 src + 79 tests + 8 config); CONSTANTS ts-total sinkron; TESTING_GUIDE §4 PWA ditandai selesai + item §5.7 no.1/9 selesai; FuturePlans F1 PWA offline teruji.
+- **Bukti E2E (output mentah):**
+```
+npx playwright test tests/e2e/pwa-offline.spec.ts --reporter=list
+Running 2 tests using 1 worker
+  ok 1 [chromium] › tests\e2e\pwa-offline.spec.ts:15:3 › PWA offline mode › service worker registers, caches app shell, and page loads offline (9.4s)
+  ok 2 [chromium] › tests\e2e\pwa-offline.spec.ts:53:3 › PWA offline mode › manifest, icons, and sw.js are reachable (1.1s)
+  2 passed (52.7s)
+EXIT:0
+```
+- **Gate penuh (output mentah kunci):**
+```
+npm run lint -> LINT_EXIT=0
+npm run check:types -> TYPES_EXIT=0
+npm run verify:test-logged -> Test Files 52 passed (52); Tests 328 passed (328); TEST_EXIT=0
+npm run build -> BUILD_EXIT=0
+npm run verify:numeric -> OK (0 drift)
+npm run verify:artifacts -> Tables 202; Functions 430; Migrations tracked 302; max(version) 379; ts-total 245; 0 drift
+npm run verify:test-count -> total tests 328; test files 52; 0 failed
+npm run verify:test-freshness -> OK
+npm run verify:rpc-keys -> failures=0
+npm run verify:acl-dependencies -> 0 pelanggaran
+npm run verify:encoding -> 0 file non-UTF8 (720 file teks)
+GATE_EXIT:0
+```
+- **Dampak lintas-page:** worker → halaman yang sudah dibuka tetap tampil saat offline (app shell + cache); admin → app shell yang sama, tidak ada perubahan route/RPC/auth; dashboard/owner → tidak terdampak (tidak ada perubahan data/API). Perubahan hanya test + konfigurasi Playwright + dokumen.
+- **Catatan:** verifikasi visual dilakukan lewat Playwright headless di build produksi lokal, bukan browser manual; deploy Vercel produksi masih terblokir `Not authorized` (CLI belum login/token).
