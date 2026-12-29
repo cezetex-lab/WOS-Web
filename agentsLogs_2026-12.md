@@ -2782,3 +2782,10 @@ GATE_EXIT:0
 ```
 - **Dampak lintas-page:** worker → halaman yang sudah dibuka tetap tampil saat offline (app shell + cache); admin → app shell yang sama, tidak ada perubahan route/RPC/auth; dashboard/owner → tidak terdampak (tidak ada perubahan data/API). Perubahan hanya test + konfigurasi Playwright + dokumen.
 - **Catatan:** verifikasi visual dilakukan lewat Playwright headless di build produksi lokal, bukan browser manual; deploy Vercel produksi masih terblokir `Not authorized` (CLI belum login/token).
+## [2026-12-29] Deploy produksi Vercel berhasil
+
+- **Masalah:** deploy produksi sebelumnya gagal `Error: Not authorized`; autentikasi CLI belum terbaca saat itu.
+- **Pengecekan auth:** `npx vercel whoami` → `cezetex-lab`; `npx vercel project ls` → project `insightwos` (latest production `https://insightwos.vercel.app`); `.vercel/repo.json` menunjuk project `prj_WCDqc3elFb05RtKfqZqKyo1ugom2`/org `team_wwYDlpxtJeTLmvkGrDsvG2Pd`; token tersimpan di profil CLI (`%APPDATA%/com.vercel.cli/Data/auth.json`, bukan di repo); `.env.local` hanya memuat `VERCEL_OIDC_TOKEN` (token build, bukan token CLI). Tidak ada nilai rahasia yang dicetak.
+- **Deploy:** `npm run deploy -- --yes` → `Deploying insightwos`; `Inspect https://vercel.com/cezetex-lab/insightwos/7ysLsc2uCzcT5pfzT1ZdEnr59qD1`; `Production https://insightwos-6b6oxdtdf-cezetex-lab.vercel.app`; `▲ Aliased https://insightwos.vercel.app`; `✓ Ready in 3m`; exit 0.
+- **Verifikasi produksi:** `npx vercel ls insightwos --prod` → deployment terbaru `https://insightwos-6b6oxdtdf-cezetex-lab.vercel.app` `● Ready Production`; `curl -L https://insightwos.vercel.app/` → `status=200`; `GET /manifest.json` → `200`; `/sw.js` memuat `const STATIC_CACHE = 'insightwos-static-v3'`; hash bundle produksi cocok dengan `dist/index.html` lokal (lihat bukti mentah).
+- **Dampak lintas-page:** worker → aset produksi terbaru (termasuk RPC 378/379 dan halaman darurat) ter-deploy; admin → sama; dashboard/owner → sama; tidak ada perubahan DB pada langkah ini (DB sudah live 378/379 sebelumnya). Deploy ini hanya frontend/aset statis.
