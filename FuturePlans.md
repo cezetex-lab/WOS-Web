@@ -27,7 +27,7 @@ insightWOS adalah HR/WMS (Workforce Management System) dengan fokus industri (mi
 ### 1.2 Critical Gaps (Kekurangan Kritis)
 - ❌ **Tidak ada native mobile app** - semua kompetitor punya (ADP, SAP, Workday)
 - ❌ **Tidak ada GPS geofencing attendance** - time fraud risk
-- ❌ **Offline mode belum teruji E2E** — PWA (`sw.js` v3, `manifest.json`, `PwaUpdater`, `OfflineIndicator`) sudah hidup dan DB `offline_sync` ada, tapi belum ada spec E2E (`pwa-offline-mode.spec.ts` baru dibuat, belum dijalankan live).
+- ✅ **Offline mode sudah teruji E2E** — PWA (`sw.js` v3, `manifest.json`, `PwaUpdater`, `OfflineIndicator`) sudah hidup dan DB `offline_sync` ada; spec `tests/e2e/pwa-offline.spec.ts` lulus 2/2 (2026-12-29) di build produksi: SW register, cache app shell, reload offline, banner offline/online, manifest/ikon/sw.js.
 - ⚠️ **Payroll engine belum lengkap** — kalkulasi sudah ada (`calculate_payroll_components`, `calculate_all_payroll`, `process_payroll_batch`, `export_payroll`), tapi payslip PDF, tabel pajak, dan `payroll_periods` belum
 - ❌ **Tidak ada auto-approval rules** - admin workload tinggi
 - ❌ **Tidak ada bulk operations** - tidak scalable
@@ -53,7 +53,7 @@ Item infra yang belum masuk roadmap fitur, dicatat supaya tidak hilang:
 - Upstash Redis cache tier (underutilized; cache-service belum di-invoke dari frontend)
 - Migrasi region → Singapore (ap-southeast-1) — butuh maintenance window (Supabase tidak support in-place)
 - UI form 14 kolom karyawan (worker profile RPC sudah ada, form UI belum)
-- PWA offline E2E tests (spec dibuat, belum dijalankan live)
+- PWA offline E2E tests (selesai 2026-12-29: `tests/e2e/pwa-offline.spec.ts`, 2 passed)
 - Hardening CSP (S4/S11)
 
 ---

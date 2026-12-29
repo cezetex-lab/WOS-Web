@@ -34,11 +34,20 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { browserName: 'chromium' } },
   ],
-  webServer: {
-    command: 'npm run dev',
-    port: 5173,
-    reuseExistingServer: true,
-    // Cold Vite start on this project (Windows, large import graph) needs ~45s.
-    timeout: 120000,
-  },
+  webServer: [
+    {
+      command: 'npm run dev',
+      port: 5173,
+      reuseExistingServer: true,
+      // Cold Vite start on this project (Windows, large import graph) needs ~45s.
+      timeout: 120000,
+    },
+    {
+      // Build produksi untuk spec PWA offline (service worker + bundle /assets).
+      command: 'npm run build && npm run preview -- --port 4173 --strictPort --host 127.0.0.1',
+      port: 4173,
+      reuseExistingServer: true,
+      timeout: 180000,
+    },
+  ],
 });

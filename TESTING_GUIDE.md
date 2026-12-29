@@ -13,7 +13,7 @@
 ## 4. STATE OPEN — E2E Tests (Q5)
 
 > 51/64 tests passed (13 skipped = live-backend tests yang butuh credentials).
-> 6/7 items Q5 sudah ter-cover. Sisa: PWA offline mode.
+> 7/7 items Q5 sudah ter-cover (PWA offline mode ditambahkan 2026-12-29).
 
 - [x] Login → Dashboard load → Logout flow (`login-flow.spec.ts`)
 - [x] Admin login → Payroll view → Filter by BU (`admin-payroll.spec.ts`)
@@ -21,7 +21,7 @@
 - [x] Role change → Verify new permissions active immediately (`role-change.spec.ts`)
 - [x] Concurrent session limit test (`concurrent-session.spec.ts`)
 - [x] Dashboard rendering tests (`full-sweep.spec.ts`, `tab-click-test.spec.ts`)
-- [ ] **PWA offline mode tests** (Service Worker caching) — **belum ada spec**
+- [x] **PWA offline mode tests** (Service Worker caching) — `tests/e2e/pwa-offline.spec.ts` (2 test, lulus 2026-12-29 di build produksi/preview 4173; SW register, cache app shell, reload offline, banner offline/online, manifest/ikon/sw.js)
 
 
 ## 5.7 STATE OPEN — POSTPONED / TUNDA (2026-09-17 — Perintah User)
@@ -34,7 +34,7 @@
 
 | No | Item | Prioritas | Status | Catatan Aman |
 |---|---|---|---|---|
-| 1 | **PWA offline spec live test** (`pwa-offline-mode.spec.ts`) | P0 (kecil) | OPEN — spec dibuat + asersi ditambah, dijalankan tapi timeout 30s (environment) | Non-disruptive — hanya verifikasi live |
+| 1 | **PWA offline spec live test** (`pwa-offline-mode.spec.ts`) | P0 (kecil) | ✅ SELESAI 2026-12-29 — spec tracked `tests/e2e/pwa-offline.spec.ts` lulus 2/2 di preview build produksi; config Playwright menjalankan preview 4173 | Non-disruptive — hanya verifikasi live |
 | 2 | **Edit `FuturePlans.md`** (F1/F3/F4) | P0 (kecil) | ✅ SELESAI (`6d066b8`) — F1 (offline sudah hidup), F3 (tumpang tindih diperbaiki), F4 (obsolete dihapus) | Non-disruptive — dokumentasi |
 | 3 | **Audit P3 cleanup sisa** — komentar header yang menyebut nama berkas basi | P3 (kecil) | ✅ SELESAI (`e20c420`) — scope terkoreksi: **89 berkas**, bukan 5 (86 header `src/` masih menyebut `.jsx`; 5 berkas yang terdaftar justru tidak punya komentar historis). `AppDrawer.tsx` lebih dulu (`6d66072`) | Non-disruptive — kosmetik |
 | 4 | **Verifikasi deploy `7f1bf08` (`loop redirect`) dan `3b6a698` (`branding` + `loop`) ke production** | P1 | ✅ SELESAI (terverifikasi 2026-09-17) — sha256 3 aset produksi identik dengan build lokal `dist/`; redirect berbasis `entry` ada di bundle produksi; `get_branding` granted ke `anon` | Tidak perlu deploy ulang |
@@ -42,7 +42,7 @@
 | 6 | **SG Migration — Langkah 2: Backup DB (`pg_dump`)** | P1 (besar — TUNDA) | TUNDA | Non-disruptive — hanya backup |
 | 7 | **SG Migration — Langkah 3: Buat project SG (`ap-southeast-1`)** | P1 (besar — TUNDA) | TUNDA | Perlu persetujuan user (keputusan 2026-09-15 sudah dibuat, tapi belum dieksekusi) |
 | 8 | **FuturePlans.md — Revisi `§3` Phase 1 Roadmap** (tambahkan catatan `Shift Swap` harus lebih awal / `Payroll Engine` → `Payslip` dependency) | P2 | PARTIAL — F3 overlap sudah dicatat, tapi urutan `§3.1` belum diubah sepenuhnya | Non-disruptive — dokumentasi |
-| 9 | **PWA Offline — Jalankan spec live (`pwa-offline-mode.spec.ts`) secara lokal** | P0 | OPEN — sudah dibuat, belum berhasil di environment ini | User bisa jalankan: `npx playwright test .freebuff/audit/live-smoke/pwa-offline-mode.spec.ts --config=.freebuff/audit/live-smoke/playwright.live.config.ts` |
+| 9 | **PWA Offline — Jalankan spec live (`pwa-offline-mode.spec.ts`) secara lokal** | P0 | ✅ SELESAI 2026-12-29 — `npx playwright test tests/e2e/pwa-offline.spec.ts` → 2 passed (52.7s) | Spec tracked; preview 4173 dijalankan otomatis oleh `playwright.config.ts` |
 | 10 | **Audit log `agentsLogs.md`** — tambahkan entri `2026-09-17` (PWA + SG tunda + FuturePlans revisi) | P4 | ✅ SELESAI — entri `[2026-09-17] P3 header .jsx→.tsx + guard anti-drift + vitest stabil + verifikasi production` | Non-disruptive — hanya dokumentasi log |
 | 11 | **`schema_migrations` tertinggal** — migrasi **221/222/223 diterapkan ke DB live tapi tidak tercatat** | P2 | ✅ SELESAI (2026-09-17) — ketiganya didaftarkan via `apply_migration()` dengan checksum SHA-256 byte mentah (algoritma divalidasi 6/6 terhadap baris lama); `verify_migration_checksum` PASS untuk ketiganya; `UNAPPLIED` 3 → 0; tabel 146 → **149 baris** = 149 berkas repo saat itu (kini 152 baris = 152 berkas setelah migrasi 224/225/226). Sisa 4 entri `DUPLICATE` (v176/186/208/215) **bukan bug**: dua berkas berbeda memang berbagi nomor versi — lihat catatan §5.7 di bawah | — |
 
