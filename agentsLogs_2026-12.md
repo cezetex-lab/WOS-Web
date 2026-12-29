@@ -2798,3 +2798,8 @@ GATE_EXIT:0
 - **Verifikasi live (read-only):** fungsi `admin_get_employees`, `change_password`, `reset_password` ada; `request_password_reset` tidak ada; `reset_password`/`change_password` memuat bcrypt + verifikasi legacy SHA; `PasswordReset.tsx` tidak ada; route PasswordReset 0 di `module_definitions`; `supabase/baseline/README.md` belum menyebut `--create-owner`/`--owner-password`.
 - **Gate:** `verify:numeric` 0 drift (9 WARN kategori diizinkan); `verify:artifacts` PASS; `verify:encoding` PASS (720 file teks, 0 non-UTF8); vitest guard `work-queue-consistency` + `doc-claims-vs-live` + `baseline-install-guard` + `no-stale-file-references` = 21/21 pass. Tidak ada perubahan kode/DB sehingga baseline tidak diregenerasi.
 - **Dampak lintas-page:** tidak ada perubahan runtime/UI; hanya dokumen state. Operator yang membuka Work Queue/roadmap kini melihat hanya pekerjaan yang benar-benar OPEN (P3-F14-BZ, migrasi region SG, Upstash cache tier, UI form 14 kolom, hardening CSP, README installer, smoke project kosong).
+## [2026-12-29] Deploy production setelah sinkronisasi dokumen (`01467bb`)
+
+- `npx vercel --prod --yes` sukses: deployment `https://insightwos-nkwoytpvz-cezetex-lab.vercel.app` → alias `https://insightwos.vercel.app`; Ready in 34s, exit 0.
+- Verifikasi: alias `/` HTTP 200, `/manifest.json` HTTP 200; bundle aset production sama dengan build lokal (`dist/assets/index-*.js`).
+- Dampak lintas-page: tidak ada perubahan kode aplikasi; deploy hanya menyamakan artefak production dengan commit dokumen `01467bb` (worker → admin → dashboard → owner tidak terdampak).
