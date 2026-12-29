@@ -14,6 +14,13 @@
 > Phase 1-3 roadmap untuk kompetisi dengan Workday/SAP/ADP di segmen mining/industri.
 > Detail lengkap: `FuturePlans.md`
 
+### Infrastructure / Platform Enablers (F2 — tracked dari OPEN_WORK §5.5/§5.6)
+- [ ] **Upstash Redis cache tier** — `cache-service` ada, belum dipanggil frontend; akses hanya server-side (CSP tidak mengizinkan Redis langsung)
+- [ ] **Migrasi region → Singapore (ap-southeast-1)** — Supabase baru + Vercel + Upstash + env; ditunda, butuh maintenance window
+- [ ] **UI form 14 kolom karyawan** — RPC worker profile sudah ada, form UI belum
+- [ ] **Hardening CSP (S4/S11)** — lanjutan setelah S4 (`connect-src` Upstash) selesai
+- [x] **PWA offline E2E tests** — `tests/e2e/pwa-offline.spec.ts` (2 passed, 2026-12-29; build produksi/preview 4173)
+
 ### Phase 1: Critical Foundation (3-6 bulan)
 - [ ] **Native Mobile App** (React Native/Flutter) — GPS geofencing, offline mode, biometric
 - [ ] **GPS Geofencing Attendance** — define zones, verify location, radius validation

@@ -17,14 +17,13 @@
 > dipakai untuk caching tier (FuturePlans.md). Migrasi region: disetujui, waktunya nanti.
 
 - [x] **Upstash Redis tetap di stack** — `@upstash/redis` (deps), edge `cache-service`, env
-      `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN`, CSP `connect-src` tidak diubah/dihapus.
-      Status sekarang: underutilized (cache-service belum pernah di-invoke dari frontend).
-- [ ] **Catatan keamanan (wajib diingat saat integrasi nanti):** CSP `connect-src
-      https://alive-robin-191313.upstash.io` (vercel.json) mengizinkan browser akses Redis
-      LANGSUNG — ini DILARANG saat dipakai nanti. Upstash URL+token hanya boleh hidup di
-      sisi server (edge function); frontend harus tetap lewat Supabase/edge, JANGAN
-      client-to-Redis. Cek juga region instance `alive-robin-191313` (kalau bukan Tokyo/
-      Singapore, tiap cache hit bayar RTT lintas-region).
+      `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN`. Status sekarang: underutilized
+      (cache-service belum pernah di-invoke dari frontend).
+- [x] **Catatan keamanan terverifikasi (2026-12-29):** CSP `connect-src` di `vercel.json` sudah
+      TIDAK memuat URL Upstash (dihapus 2026-09-16, S4) — browser tidak bisa akses Redis langsung.
+      Aturan saat integrasi nanti: Upstash URL+token hanya hidup di sisi server (edge function);
+      frontend tetap lewat Supabase/edge, JANGAN client-to-Redis. Cek region instance
+      `alive-robin-191313` (kalau bukan Tokyo/Singapore, tiap cache hit bayar RTT lintas-region).
 - [ ] **Migrasi region → Singapore (ap-southeast-1), SEMUA sekaligus** (keputusan user;
       belum dijadwalkan): Supabase project `verwobaejumvpagwynae` (sekarang
       ap-northeast-1/Tokyo) + Vercel region/functions + Upstash Redis instance + env edge
@@ -85,20 +84,13 @@
 > Sisa: Cleanup komentar historis (Home/Kpi/Payroll/Employees/DetailPageFactory/AppDrawer) bisa P3.
 > Lihat entri log `agentsLogs.md` 2026-09-16 P2 Audit Batch.
 
-### [ ] OPEN — FuturePlans.md (temuan F1–F4)
+### ✅ FuturePlans F1–F4 selesai (sync 2026-12-29)
 
-- [ ] **F1 klaim FuturePlans sudah tidak akurat.** §1.2 bilang "tidak ada offline mode" padahal PWA
-      sudah hidup (`public/sw.js`, `public/manifest.json`, `PwaUpdater`); `ai_detect_anomalies` /
-      `ai_flight_risk` sudah ada di DB tapi Phase 3.1 masih ditandai belum. Perbaiki penandaannya.
-- [ ] **F2 item infra belum masuk roadmap** (`ROADMAP.md`): Upstash cache tier (§5.5), migrasi region SG (§5.5),
-      UI form 14 kolom karyawan (§5), PWA offline tests (§4), hardening CSP (S4/S11).
-- [ ] **F3 tumpang tindih antar phase:** Shift Swap (Phase 1 vs worker needs), Payslip (Phase 1 vs
-      export Xero/MYOB Phase 2), Team Dashboard 2.2 vs Dashboard/OwnerDashboard yang sudah ada,
-      Push Notifications ditempatkan SETELAH item yang memprasyaratkannya.
-- [ ] **F4 urutan + item obsolete.** Payroll Engine + Payslip lebih dulu (worker = hulu; output
-      langsung dirasakan worker via web/PWA yang sudah ada), mobile app bukan blocker. FuturePlans
-      baris 42 & 940 masih menyuruh "fix 8 functions missing search_path (migration 176)" —
-      OBSOLETE (`SECURITY.md` §7.6: 0 violations, pg_cron 6 jobs aktif).
+> Tidak ada item OPEN tersisa. F1 (klaim offline/analitik) dan F3 (urutan phase) sudah diperbaiki
+> di `FuturePlans.md`; F4 (item obsolete search_path) sudah ditandai OBSOLETE di `FuturePlans.md`;
+> F2 dipindahkan ke `ROADMAP.md` bagian **Infrastructure / Platform Enablers** (PWA offline E2E
+> selesai 2026-12-29: `tests/e2e/pwa-offline.spec.ts`, 2 passed). Detail bukti di
+> `agentsLogs_2026-09.md` dan entri log sync 2026-12-29.
 
 
 ## 5.7B STATE OPEN — INSTALLER BASELINE: AUTO-PROVISION OWNER (2026-09-18)
@@ -107,17 +99,18 @@
 > auto-provision owner via Supabase Admin API agar instalasi baseline benar-benar
 > satu perintah dari project kosong sampai bisa login owner.
 >
-> **Status saat ini:** kode sudah diubah + gate `check:types` 0 error + `lint` 0 error.
-> **Belum dilakukan:** `npm run build`, `npm test`, dokumentasi README, commit/push/deploy,
-> dan verifikasi smoke ke project kosong.
+> **Status saat ini (sync 2026-12-29):** tooling installer sudah di-commit (`dc5a669` dan
+> seterusnya), `check:types`/`lint`/`build`/test/baseline PASS (`db:verify-install` 9/9 metrik SAMA).
+> **Sisa OPEN:** dokumentasi flag `--create-owner` di `supabase/baseline/README.md` (belum ada)
+> dan smoke `--create-owner` ke project Supabase baru (butuh project kosong).
 
 | No | Item | Prioritas | Status | Catatan |
 |---|---|---|---|---|
-| 1 | Jalankan `npm run build` + `npm test` untuk perubahan `install-baseline.mjs` | P1 | OPEN | `check:types` + `lint` sudah hijau; build + test belum dijalankan |
-| 2 | Dokumentasi flag baru di `supabase/baseline/README.md` | P1 | OPEN | Tambahkan contoh pakai `--create-owner` + `--owner-password` + catatan keamanan |
+| 1 | Jalankan `npm run build` + `npm test` untuk perubahan `install-baseline.mjs` | P1 | ✅ DONE | `check:types`, `lint`, `build`, test penuh, dan baseline PASS (bukti di log 2026-12-29) |
+| 2 | Dokumentasi flag baru di `supabase/baseline/README.md` | P1 | OPEN | README belum memuat contoh `--create-owner` + `--owner-password` + catatan keamanan |
 | 3 | Verifikasi smoke installer dengan `--create-owner` ke project kosong | P1 | OPEN | Butuh project Supabase baru + env `SUPABASE_URL`/`SUPABASE_SERVICE_KEY` project baru |
-| 4 | Commit + push + deploy perubahan installer | P1 | OPEN | Perubahan belum di-commit; §0.3 wajib commit→push→deploy |
-| 5 | Catat hasil ke `agentsLogs.md` + pindahkan item selesai dari AGENTS.md | P2 | OPEN | Setelah verifikasi smoke + deploy |
+| 4 | Commit + push + deploy perubahan installer | P1 | ✅ DONE | Tooling + baseline ter-commit sejak `dc5a669`; push ke `origin/migrasi-vite`; installer tidak butuh deploy Vercel |
+| 5 | Catat hasil ke `agentsLogs.md` + pindahkan item selesai dari AGENTS.md | P2 | ✅ DONE | Tercatat `agentsLogs_2026-09.md` (2026-09-19) + sync 2026-12-29; item selesai dihapus dari Work Queue |
 
 ### Catatan keamanan auto-provision
 - `--create-owner` **ditolak** jika `SUPABASE_URL` repo menunjuk ke DB live (`verwobaejumvpagwynae`).
