@@ -2622,3 +2622,57 @@ npm run db:verify-install -> PASS — installer siap dipakai; VERIFY_INSTALL_EXI
   Run `db:verify-install` pertama setelah regen gagal 1 (`get_owner_email()` null) karena script verifikasi masih memakai kontrak lama sebelum migrasi 341; script diselaraskan dengan kontrak `system_owner_identity` + README dikoreksi, lalu PASS.
 - **Dampak lintas-page:** worker → admin → dashboard → owner — constraint DB menjaga tabel bersama (payroll/leave/attendance) untuk semua penulis RPC; data live 9/9/459 baris lolos tanpa duplikat/negatif; tidak ada perubahan signature RPC, route, auth, session, atau UI. Audit `employees_extended` menambah jejak perubahan data pribadi karyawan untuk admin/owner.
 - **Deploy:** perubahan DB sudah diterapkan ke live (migrasi 376 + registry). Tidak ada perubahan frontend, jadi deploy Vercel tidak dijalankan. Push kode/log dilakukan ke `migrasi-vite`.
+## [2026-12-29] Migrasi 377 — seed `hr_org` + role `ceo` NRP001 (P1-F14-J)
+
+- **Perubahan (commit `f7c4bd4`):**
+  - `supabase/migrations/377_seed_hr_org_and_ceo_role.sql`: seed `hr_org` 17 baris (NRP001 root; NRP100 → NRP001; NRP101–106 → NRP100; worker → admin divisi: NRP002/010→NRP101, NRP003–005→NRP104, NRP006/007→NRP106, NRP008/009→NRP105), idempoten `ON CONFLICT (nrp) DO UPDATE`.
+  - Role `ceo`: insert `role_codes`, `admin_roles` (global, `['*']`, id=max+1 + sinkron `admin_roles_id_seq` yang tertinggal di 1), salin 4 `role_permission_sets` dari `admin_pusat`; Hapus assignment transisi `admin_pusat` NRP001, insert assignment definitif `ceo/ENTERPRISE/BU04/is_primary=true`; update `user_roles` NRP001 → `role='ceo', role_level=5`; NRP100 tetap `admin_pusat`.
+  - 56 fungsi DB diperbarui via `pg_get_functiondef` + replace terbatas (literal `admin_pusat`, `LIKE 'admin\_%'`, `v_role`, whitelist `admin_set_employee_role` + buang `admin_produksi` mati, level CEO=5 di `owner_assign_admin_user`/`admin_set_employee_role`, `verify_admin_otp_core`, `is_admin_or_owner`); signature/atribut/ACL tidak berubah. Policy `auth_testing_override` ditambah `ceo`.
+  - Frontend: `role-utils` (`isAdminRole` + `normalizeRole`), `useAdminAuth`, `RoleGuard`, `AdminRouteGuard`, `DynamicRoutes`, `BottomNav`, `AppDrawer`, `Admin.tsx` badge CEO, `OwnerDashboard` ROLE_OPTIONS, `validation/security`; `OrgChart.tsx`/`OrgSubtree.tsx` baca key RPC `atasan` dan `level`.
+  - Test baru `tests/unit/db-ceo-role-and-org.test.ts` (6 test). Rollback `supabase/migrations/rollback/377_rollback.sql`.
+  - Baseline diregenerasi (`000_baseline_schema.sql`, `010_baseline_config_data.sql`, `verify-install-e2e.md`) + `db:verify-install` PASS 9/9 metrik SAMA. Dokumen angka disinkronkan: ARCHITECTURE (TS 243, migrations 300/max 377, unit 320/51), SECURITY (unit 320/320, migrasi 300), CONSTANTS-INVENTORY, FORENSIC-INDEX P1-F14-J CLOSED.
+- **Dry-run (sebelum apply, transaksi ROLLBACK):** 149 ms; 56 fungsi berubah; atribut/ACL berubah 0; `admin_pusat` funcs without ceo 0; NRP001 ctx role `ceo` + gates true + org 17 root NRP001 + payroll ok; NRP100 tetap admin_pusat; NRP002 ditolak 42501; re-apply idempoten; rollback prosrc/attr diffs 0; data pre-377 kembali persis. Dry-run wrapper resmi: `berkas 377_seed_hr_org_and_ceo_role.sql; versi 377; checksum 1ad16c59506e3659a5ba885cd32a0d100d16e7a2d026d2f5033e312e1358123b; status belum terdaftar; DRY RUN — tidak ada yang dijalankan.`
+- **Apply (APPROVE user):**
+```
+berkas    : 377_seed_hr_org_and_ceo_role.sql
+versi     : 377
+checksum  : 1ad16c59506e3659a5ba885cd32a0d100d16e7a2d026d2f5033e312e1358123b
+status    : DITERAPKAN + terdaftar + checksum terverifikasi (601ms)
+APPLY_EXIT=0
+```
+- **Bukti live sesudah apply:**
+```
+migrations [ { n: 300, mx: '377' } ]
+registry377 { version: '377', filename: '377_seed_hr_org_and_ceo_role.sql', checksum: '1ad16c59506e' }
+hr_org [ { n: 17, roots: '1' } ]
+role_codes ceo [ { code: 'ceo', is_active: true } ]
+user_roles [ { nrp: 'NRP001', role: 'ceo', role_level: 5 }, { nrp: 'NRP100', role: 'admin_pusat', role_level: 3 } ]
+assignments NRP001 [ { role_code: 'ceo', scope_type: 'ENTERPRISE', scope_bu_id: 'BU04', is_primary: true, assigned_by: 'migration:377' } ]
+rps ceo [ 'admin_pusat_all', 'manager_ext', 'supervisor_ext', 'worker_basic' ]
+old gate left [ { n: 0 } ]
+functions count [ { n: 424 } ]
+```
+- **Test fokus:** `npx vitest run tests/unit/db-ceo-role-and-org.test.ts` → `1 passed (1)`, `6 passed (6)`. Initial run had 1 failed old assertion (regex test menganggap `IN ('admin_pusat', 'ceo')` sebagai gate lama); assertion diperbaiki menjadi `prosrc LIKE '%''admin_pusat''%' AND NOT LIKE '%''ceo''%'` lalu lulus.
+- **Gate penuh (output mentah kunci):**
+```
+npm run verify:test-logged -> Test Files 51 passed (51); Tests 320 passed (320); TEST_EXIT=0
+npm run lint -> LINT_EXIT=0
+npm run check:types -> TYPES_EXIT=0
+npm run build -> BUILD_EXIT=0 (✓ built in 3.31s)
+npm run verify:numeric -> RINGKASAN: 0 drift, 9 warning, 44 klaim dicek; NUMERIC_EXIT=0
+npm run verify:artifacts -> Tables 202; Functions 428; Migrations tracked 300; migration rows 300; max(version) 377; 0 drift; ARTIFACTS_EXIT=0
+npm run verify:test-count -> total tests 320; test files 51; SECURITY.md unit 320; failed tests 0; TESTCOUNT_EXIT=0
+npm run verify:test-freshness -> 0 stale, 0 warning; FRESHNESS_EXIT=0
+npm run verify:rpc-keys -> Done. failures=0; RPCKEYS_EXIT=0
+npm run verify:acl-dependencies -> 0 pelanggaran; ACL_EXIT=0
+npm run verify:encoding -> 0 file non-UTF8; ENCODING_EXIT=0
+```
+  Catatan jujur: run `verify:test-logged` pertama gagal 1 test `doc-claims-vs-live` karena `tests/unit/db-ceo-role-and-org.test.ts` masih untracked (`git ls-files` = 242); setelah `git add` file baru, run penuh 320/320 lulus. `npm run db:baseline` pertama timeout di tool 120 dtk saat generate schema; dijalankan ulang background, exit 0.
+- **Baseline (wajib SECURITY aturan 15):** `npm run db:baseline` EXIT 0 (background); `npm run db:verify-install` → `=== HASIL: PASS — installer siap dipakai ===`; 9 metrik SAMA (tabel_non_partisi 202, partisi 0, view 1, fungsi_project 310, policy 281, trigger 29, sequence 93, cron_job 5, migration_cap 300); identitas perusahaan uji cocok; idempoten `--force` 202→202, cap 300→300; scratch dropped.
+- **Rollback proof:** dalam transaksi yang sama, rollback 377 mengembalikan prosrc/atribut semua fungsi identik (`rollback prosrc/attr diffs: []`) dan data pre-377 (`NRP001 admin_pusat` assignment transisi `is_primary=false assigned_by=migration:262`, `ceo` hilang, `hr_org` 0).
+- **Dampak lintas-page: worker → admin → dashboard → owner:**
+  - worker: tidak terdampak; worker tetap `role=worker`, gate DB menolak akses admin (`NRP002` → `authz_check_admin=false`, `is_admin_or_owner=false`, `admin_get_org_structure` 42501).
+  - admin: terdampak positif; `AdminRouteGuard`/`useAdminAuth`/`RoleGuard`/`BottomNav`/`AppDrawer`/`Admin` mengenali `ceo` setara `admin_pusat`; `OrgChart`/`OrgSubtree` kini menampilkan hierarki `hr_org` (key `atasan`/`level`).
+  - dashboard: `RoleGuard` route `/dashboard` mengizinkan `admin_pusat`; `ceo` dinormalisasi di `RoleGuard` sehingga ikut lolos; tidak ada perubahan RPC dashboard.
+  - owner: `OwnerDashboard` ROLE_OPTIONS ditambah `ceo`; fungsi owner (`owner_assign_admin_user`, `owner_get_admin_accounts`) mengenali `ceo`; `is_owner` tidak berubah (NRP001 tetap `is_owner=false`).
+- **Catatan:** tampilan UI belum dicek di browser; deploy produksi Vercel belum dijalankan (menunggu approval terpisah sesuai §0.17).
