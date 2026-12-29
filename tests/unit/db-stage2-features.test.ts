@@ -111,3 +111,26 @@ describe.skipIf(!hasDb())('tahap 2: create_simper_request', { timeout: 15000 }, 
   });
 });
 
+describe.skipIf(!hasDb())('tahap 2: get_emergency_procedures', { timeout: 15000 }, () => {
+  it('user login mendapat prosedur + kontak darurat', async () => {
+    await inRolledBackTx(async (c) => {
+      await asUser(c, 'NRP002');
+      const r = await c.query(`select get_emergency_procedures() as res`);
+      const res = r.rows[0].res as { ok: boolean; data: Array<Record<string, unknown>> };
+      expect(res.ok).toBe(true);
+      expect(res.data.length).toBeGreaterThanOrEqual(6);
+      const first = res.data.find((x) => x.code === 'EP-001');
+      expect(first).toBeTruthy();
+      expect(String(first?.steps)).toContain('Evakuasi');
+      expect(String(first?.contact)).toContain('112');
+    });
+  });
+
+  it('tanpa JWT ditolak 42501', async () => {
+    await inRolledBackTx(async (c) => {
+      await c.query(`select set_config('request.jwt.claim.sub', '', true)`);
+      await expect(c.query(`select get_emergency_procedures()`)).rejects.toMatchObject({ code: '42501' });
+    });
+  });
+});
+

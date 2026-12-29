@@ -4,7 +4,7 @@
 --
 -- Sumber     : DB live (host, project ref & password sengaja TIDAK ditulis)
 -- Generator  : supabase/scripts/generate-baseline.mjs (FULL)
--- Objek      : 202 tabel, 311 fungsi, 1 view,
+-- Objek      : 202 tabel, 312 fungsi, 1 view,
 --               92 sequence, trigger/policy sesuai tabel
 --
 -- JANGAN disunting tangan. Regenerate dengan generator di atas.
@@ -7231,6 +7231,33 @@ BEGIN RETURN (SELECT jsonb_build_object('ok',true,'data',COALESCE(jsonb_agg(
   ORDER BY created_at DESC),'[]'::jsonb))
 FROM (SELECT * FROM hr_notifications WHERE is_read=false ORDER BY created_at DESC LIMIT 10) hr_notifications); END;
 $function$;
+-- get_emergency_procedures()
+CREATE OR REPLACE FUNCTION public.get_emergency_procedures()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Akses ditolak.' USING ERRCODE = '42501';
+  END IF;
+
+  RETURN jsonb_build_object(
+    'ok', TRUE,
+    'data', COALESCE((
+      SELECT jsonb_agg(jsonb_build_object(
+        'id', ep.id, 'code', ep.code, 'title', ep.title,
+        'category', ep.category, 'severity', ep.severity,
+        'steps', ep.steps, 'contact', ep.contact,
+        'last_drill', ep.last_drill, 'is_active', ep.is_active
+      ) ORDER BY ep.code)
+      FROM public.emergency_procedures ep
+      WHERE ep.is_active = TRUE
+    ), '[]'::jsonb)
+  );
+END;
+$function$;
 -- get_employee_reset_target(p_nrp text)
 CREATE OR REPLACE FUNCTION public.get_employee_reset_target(p_nrp text)
  RETURNS jsonb
@@ -13106,6 +13133,7 @@ REVOKE ALL ON FUNCTION public.get_continuous_perf_team(p_nrp text) FROM PUBLIC, 
 REVOKE ALL ON FUNCTION public.get_current_user_context() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_dashboard_stats() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_early_warning() FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.get_emergency_procedures() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_employee_reset_target(p_nrp text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_employee_reset_targets() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.get_enabled_modules(p_area text) FROM PUBLIC, anon, authenticated, service_role;
@@ -14706,6 +14734,9 @@ GRANT EXECUTE ON FUNCTION public.get_dashboard_stats() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_early_warning() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_early_warning() TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_early_warning() TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_emergency_procedures() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_emergency_procedures() TO postgres;
+GRANT EXECUTE ON FUNCTION public.get_emergency_procedures() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_employee_reset_target(p_nrp text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_employee_reset_target(p_nrp text) TO postgres;
 GRANT EXECUTE ON FUNCTION public.get_employee_reset_target(p_nrp text) TO service_role;

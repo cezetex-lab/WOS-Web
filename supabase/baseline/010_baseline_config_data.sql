@@ -2283,6 +2283,11 @@ BEGIN
     VALUES ('378', '378_complete_export_benefits_simper.sql', '54623df1c88d0d1988bfabd295b033257d1cc881f1514039bde5612129b57744', 'baseline install (schema dari DB live)');
     v_n := v_n + 1;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '379_emergency_procedures_data.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('379', '379_emergency_procedures_data.sql', '507ca665d0bc6b78ff63b21856d79ca0b1d92c9ca30c304702b95142686dee16', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
   RAISE NOTICE 'schema_migrations: % baris baru dicap', v_n;
 END $$;
 

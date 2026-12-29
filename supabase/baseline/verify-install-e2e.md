@@ -11,19 +11,19 @@ prereq platform disiapkan (schema auth/extensions, auth.*(), stub cron, default 
   role   : postgres
   postgres: 17.6
   tabel di public: 0
---- APPLY 000_baseline_schema.sql ... ok (8779ms)
---- APPLY 010_baseline_config_data.sql ... ok (2058ms)
+--- APPLY 000_baseline_schema.sql ... ok (24653ms)
+--- APPLY 010_baseline_config_data.sql ... ok (5656ms)
 --- IDENTITAS PERUSAHAAN ---
   branding.company_name → "PT Uji Instalasi Otomatis" (1 baris)
   company_config.owner_email → owner@uji-instalasi.test (baris baru dibuat, 1)
 --- VERIFIKASI ---
   tabel non-partisi         : 202
-  fungsi project            : 311
+  fungsi project            : 312
   policy RLS                : 281
   trigger                   : 29
   partisi absensi           : 0
   menu (module_definitions) : 155
-  cap schema_migrations     : 301
+  cap schema_migrations     : 302
   branding (nama perusahaan): PT Uji Instalasi Otomatis
   owner_email               : owner@uji-instalasi.test
   check_migrations()        : bersih (0 issue)
@@ -38,12 +38,12 @@ prereq platform disiapkan (schema auth/extensions, auth.*(), stub cron, default 
   SAMA  tabel_non_partisi  live=  202  install=  202
   SAMA  partisi            live=    0  install=    0
   SAMA  view               live=    1  install=    1
-  SAMA  fungsi_project     live=  311  install=  311
+  SAMA  fungsi_project     live=  312  install=  312
   SAMA  policy             live=  281  install=  281
   SAMA  trigger            live=   29  install=   29
   SAMA  sequence           live=   93  install=   93
   SAMA  cron_job           live=    5  install=    5
-  SAMA  migration_cap      live=  301  install=  301
+  SAMA  migration_cap      live=  302  install=  302
 
 --- 4) identitas perusahaan hasil instalasi ---
   branding.company_name   : "PT Uji Instalasi Otomatis"  (dari --company-name)
@@ -55,10 +55,10 @@ prereq platform disiapkan (schema auth/extensions, auth.*(), stub cron, default 
   get_owner_email() sesudah owner identity : "owner@uji-instalasi.test"  (harus sama dengan owner_email)
 
 --- 5) jalankan ulang dengan --force (uji idempoten) → exit 0
-    --- APPLY 000_baseline_schema.sql ... ok (8234ms)
-    --- APPLY 010_baseline_config_data.sql ... ok (4285ms)
+    --- APPLY 000_baseline_schema.sql ... ok (44409ms)
+    --- APPLY 010_baseline_config_data.sql ... ok (13514ms)
   tabel non-partisi : sebelum=202 sesudah=202 (harus sama)
-  cap migrasi       : sebelum=301 sesudah=301 (harus sama)
+  cap migrasi       : sebelum=302 sesudah=302 (harus sama)
 
 database scratch wos_replay_install_e2e di-drop (pakai --keep untuk menyimpannya)
 
