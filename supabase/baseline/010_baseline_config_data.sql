@@ -2278,6 +2278,11 @@ BEGIN
     VALUES ('377', '377_seed_hr_org_and_ceo_role.sql', '1ad16c59506e3659a5ba885cd32a0d100d16e7a2d026d2f5033e312e1358123b', 'baseline install (schema dari DB live)');
     v_n := v_n + 1;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE filename = '378_complete_export_benefits_simper.sql') THEN
+    INSERT INTO public.schema_migrations (version, filename, checksum, description)
+    VALUES ('378', '378_complete_export_benefits_simper.sql', '54623df1c88d0d1988bfabd295b033257d1cc881f1514039bde5612129b57744', 'baseline install (schema dari DB live)');
+    v_n := v_n + 1;
+  END IF;
   RAISE NOTICE 'schema_migrations: % baris baru dicap', v_n;
 END $$;
 

@@ -85,7 +85,15 @@ export default function CompensationIntel() {
         {benefits.length === 0 ? (
           <p className="text-xs text-slate-500">Tidak ada benefit terdaftar</p>
         ) : (
-          <p className="text-xs text-slate-400">{benefits.length} benefit tercatat</p>
+          <div className="space-y-2">
+            <p className="text-xs text-slate-400">{benefits.length} benefit tercatat</p>
+            {benefits.map((b, i) => (
+              <div key={b.id || i} className="flex items-center justify-between py-2 border-b border-white/3 last:border-0">
+                <span className="text-xs text-slate-300">{b.jenis_benefit || '-'}</span>
+                <span className="text-xs font-bold text-emerald-400">Rp {fmt(b.nilai)}</span>
+              </div>
+            ))}
+          </div>
         )}
       </GlassCard>
 

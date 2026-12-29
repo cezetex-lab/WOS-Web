@@ -21,6 +21,11 @@ export default function SimperPage() {
   const [permits, setPermits] = useState<SimperRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState('active');
+  const [zone, setZone] = useState('PIT-1');
+  const [purpose, setPurpose] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitMsg, setSubmitMsg] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     const u = getSession();
@@ -45,6 +50,33 @@ export default function SimperPage() {
       setError(e instanceof Error ? e.message : 'Gagal memuat data SIMPER.');
     }
     setLoading(false);
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!user?.nrp || submitting) return;
+    const cleanPurpose = purpose.trim();
+    if (cleanPurpose.length < 3) {
+      setSubmitError('Tujuan wajib diisi minimal 3 karakter.');
+      setSubmitMsg(null);
+      return;
+    }
+    setSubmitting(true);
+    setSubmitError(null);
+    setSubmitMsg(null);
+    try {
+      const r = await rpc<{ ok?: boolean; msg?: string }>('create_simper_request', { p_zone: zone, p_purpose: cleanPurpose });
+      if (isRpcError(r) || !r?.ok) {
+        setSubmitError((isRpcError(r) ? r.msg : r?.msg) || 'Gagal mengirim permohonan SIMPER.');
+      } else {
+        setPurpose('');
+        setSubmitMsg(r.msg || 'Permohonan SIMPER berhasil dikirim.');
+        await loadData(user.nrp);
+      }
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Gagal mengirim permohonan SIMPER.');
+    }
+    setSubmitting(false);
   }
 
   if (loading) return <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center"><LoadingSpinner text="Memuat SIMPER..." /></div>;
@@ -128,22 +160,24 @@ export default function SimperPage() {
 
         {/* Request New SIMPER */}
         <GlassCard title="📝 Ajukan SIMPER Baru" icon="📝" accent="blue" className="mt-4">
-          <div className="space-y-3">
+          <form className="space-y-3" onSubmit={handleSubmit}>
             <div>
               <label htmlFor="simper-zone" className="text-xs text-slate-400 mb-1 block">Zona Tujuan</label>
-              <select id="simper-zone" className="w-full bg-slate-800/50 border border-white/10 rounded-lg px-3 py-2 text-sm text-white">
-                <option>PIT-1</option><option>PIT-2</option><option>PIT-3</option>
-                <option>CRUSHER</option><option>HAUL ROAD</option><option>WORKSHOP</option>
+              <select id="simper-zone" value={zone} onChange={(e) => setZone(e.target.value)} className="w-full bg-slate-800/50 border border-white/10 rounded-lg px-3 py-2 text-sm text-white">
+                <option value="PIT-1">PIT-1</option><option value="PIT-2">PIT-2</option><option value="PIT-3">PIT-3</option>
+                <option value="CRUSHER">CRUSHER</option><option value="HAUL ROAD">HAUL ROAD</option><option value="WORKSHOP">WORKSHOP</option><option value="OFFICE">OFFICE</option>
               </select>
             </div>
             <div>
-              <label className="text-xs text-slate-400 mb-1 block">Tujuan</label>
-              <input className="w-full bg-slate-800/50 border border-white/10 rounded-lg px-3 py-2 text-sm text-white" placeholder="Contoh: Operasi excavator, Maintenance, dll" />
+              <label htmlFor="simper-purpose" className="text-xs text-slate-400 mb-1 block">Tujuan</label>
+              <input id="simper-purpose" value={purpose} onChange={(e) => setPurpose(e.target.value)} maxLength={500} className="w-full bg-slate-800/50 border border-white/10 rounded-lg px-3 py-2 text-sm text-white" placeholder="Contoh: Operasi excavator, Maintenance, dll" />
             </div>
-            <button className="w-full py-2 rounded-lg bg-teal-500/20 text-teal-400 text-sm font-bold hover:bg-teal-500/30 transition-all">
-              📤 Kirim Permohonan
+            {submitError && <p className="text-xs text-red-300">{submitError}</p>}
+            {submitMsg && <p className="text-xs text-emerald-300">{submitMsg}</p>}
+            <button type="submit" disabled={submitting || purpose.trim().length < 3} className="w-full py-2 rounded-lg bg-teal-500/20 text-teal-400 text-sm font-bold hover:bg-teal-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+              {submitting ? '⏳ Mengirim...' : '📤 Kirim Permohonan'}
             </button>
-          </div>
+          </form>
         </GlassCard>
       </div>
     </div>
