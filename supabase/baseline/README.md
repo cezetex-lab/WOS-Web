@@ -11,7 +11,7 @@
 
 | | **Baseline** (folder ini) | **Rantai migrasi** (`supabase/migrations/`) |
 |---|---|---|
-| Berkas | **2** (`000_baseline_schema.sql`, `010_baseline_config_data.sql`) | **157** berkas, ±1,6 MB |
+| Berkas | **2** (`000_baseline_schema.sql`, `010_baseline_config_data.sql`) | **303** berkas, ±1,6 MB |
 | Untuk | perusahaan **baru**, project Supabase **kosong** | upgrade DB yang sudah jalan; gerbang regresi |
 | Hasil | sama persis dengan DB live (12/12 metrik + ACL) | instalasi lebih tipis (mis. objek yang hanya ada di live tidak terbentuk) |
 | Data | hanya konfigurasi/referensi (menu, role, permission) | termasuk data seed/demo |
@@ -31,6 +31,7 @@ dari DB live, termasuk 202 tabel, 431 fungsi, 281 policy, 28 trigger, 5 cron job
   Pooler (`...pooler.supabase.com:6543`) sudah cukup.
 - Node.js + dependensi repo (`npm install`).
 - Untuk langkah akun owner: akses Dashboard project baru.
+- Untuk `--create-owner`: env `SUPABASE_URL` dan `SUPABASE_SERVICE_KEY` project baru (bukan live).
 
 ## 3. Instalasi satu perintah
 
@@ -54,11 +55,41 @@ Flag:
 | `--apply` | benar-benar menulis (tanpa ini hanya dry run) |
 | `--company-name "PT ..."` | mengisi `branding.company_name` |
 | `--owner-email "..."` | mengisi `company_config.owner_email` (**tanpa ini owner tidak bisa login**) |
+| `--create-owner` | buat akun Auth owner + `system_owner_identity` + `owner_email` sekaligus (opsional; butuh env project) |
+| `--owner-password "..."` | password akun owner (wajib bila `--create-owner`; minimal 8 karakter) |
 | `--force` | mengizinkan jalan pada project yang sudah berisi tabel (baseline idempoten) |
 
 **Pengaman yang sengaja dipasang:** skrip ini **tidak pernah** memakai `DATABASE_URL` repo;
 `--target` wajib, dan nilainya ditolak bila sama dengan DB live. Tanpa `--force` ia menolak
 project yang sudah berisi tabel. Jadi tidak ada jalan tidak sengaja menimpa DB produksi.
+
+### 3.1 Buat owner otomatis (opsional)
+
+`--create-owner` membuat user Auth owner, menulis `system_owner_identity`, dan mengisi
+`owner_email` dalam satu perintah. Tanpa flag ini, akun owner dibuat manual (§4).
+
+```bash
+# env project BARU — bukan env DB live
+SUPABASE_URL="https://<project-ref>.supabase.co" \
+SUPABASE_SERVICE_KEY="<service-role-key-project-baru>" \
+npm run install:baseline -- \
+  --target "<connection string project baru>" \
+  --company-name "PT Contoh Tambang" \
+  --owner-email "owner@contohtambang.com" \
+  --owner-password "<password-minimal-8-karakter>" \
+  --create-owner \
+  --apply
+```
+
+**Keamanan:**
+- `SUPABASE_URL` + `SUPABASE_SERVICE_KEY` dibaca dari env; tidak ada di argumen CLI dan tidak ditulis ke log.
+- `--create-owner` **ditolak** bila `SUPABASE_URL` menunjuk project live (`verwobaejumvpagwynae`).
+- `--owner-password` minimal 8 karakter; tidak dicetak ulang oleh skrip.
+- Hanya untuk project **baru/kosong**; project berisi tabel tetap butuh `--force`.
+
+**Batasan:** `--create-owner` butuh koneksi internet ke Supabase Admin API. Bila gagal di
+tengah jalan (mis. user Auth sudah dibuat tetapi insert `system_owner_identity` gagal), perbaiki
+baris `system_owner_identity` secara manual sesuai §4.2.
 
 ### Alternatif tanpa Node (SQL Editor)
 

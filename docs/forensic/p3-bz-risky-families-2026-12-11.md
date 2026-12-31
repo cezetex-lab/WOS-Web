@@ -37,6 +37,13 @@
 - Owner: `OwnerDashboard.tsx` memakai `owner_get_*` dan `owner_update_role`/`owner_set_tier`/`owner_toggle_lock`; 0 rujukan ke 4 fungsi owner yang mati.
 - HR: `OnboardingWorkflow.tsx` memakai `get_onboarding_tasks`; `DetailPageFactory.tsx` memakai `admin_approve_shift_swap`/`admin_reject_shift_swap`.
 
+## Audit ulang 2026-12-31 (live)
+
+- Dari 62 nama keluarga berisiko di tabel ini, **0 masih ada di live** — semuanya sudah di-DROP (batch 14/migrasi 375 dan batch sebelumnya).
+- Dari 24 nama `review25` (setelah 5 nama di-DROP di migrasi 372), **23 sudah tidak ada di live**; hanya `admin_set_role` yang tersisa (`secdef=true`, `auth_exec=false`, 0 rujukan).
+- Live saat audit: 431 fungsi public, 303 migrasi (max 380), 202 tabel non-partisi.
+- Sisa P3-F14-BZ: **1 nama** `admin_set_role` (role/akses admin, butuh keputusan produk).
+
 ## Batas bukti
 
 - SQL dinamis yang menyusun nama fungsi dari variabel tidak terlihat di `prosrc`/`pg_depend`. Ini risiko sisa untuk keluarga Authz, Owner, dan MFA.

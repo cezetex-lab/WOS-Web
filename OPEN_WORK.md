@@ -66,7 +66,7 @@
 > infra tetap di stack per §5.5, hanya CSP browser dibersihkan), L7 (`provisionWorkerAuth()`
 > gagal kini menampilkan `alert()` warning ke user di 3 call site: `finalizeWorkerSession`,
 > `submitWorkerOtp`, `submitWorkerMfa`).
-> Yang tersisa (masih OPEN) ada di daftar di bawah — jangan dihapus dari file ini sampai selesai.
+> Semua temuan cross-check audit ini sudah selesai; tidak ada item OPEN tersisa di §5.6. Bukti ada di entri log `agentsLogs_2026-09.md`.
 
 ### ✅ Sudah dikerjakan (2026-09-16) — S4 dan L7
 
@@ -101,13 +101,13 @@
 >
 > **Status saat ini (sync 2026-12-29):** tooling installer sudah di-commit (`dc5a669` dan
 > seterusnya), `check:types`/`lint`/`build`/test/baseline PASS (`db:verify-install` 9/9 metrik SAMA).
-> **Sisa OPEN:** dokumentasi flag `--create-owner` di `supabase/baseline/README.md` (belum ada)
-> dan smoke `--create-owner` ke project Supabase baru (butuh project kosong).
+> **Sisa OPEN:** smoke `--create-owner` ke project Supabase baru (butuh project kosong).
+> Dokumentasi flag `--create-owner`/`--owner-password` sudah ditambahkan ke `supabase/baseline/README.md` §3.1 (2026-12-31).
 
 | No | Item | Prioritas | Status | Catatan |
 |---|---|---|---|---|
 | 1 | Jalankan `npm run build` + `npm test` untuk perubahan `install-baseline.mjs` | P1 | ✅ DONE | `check:types`, `lint`, `build`, test penuh, dan baseline PASS (bukti di log 2026-12-29) |
-| 2 | Dokumentasi flag baru di `supabase/baseline/README.md` | P1 | OPEN | README belum memuat contoh `--create-owner` + `--owner-password` + catatan keamanan |
+| 2 | Dokumentasi flag baru di `supabase/baseline/README.md` | P1 | ✅ DONE | README §3 + §3.1 memuat `--create-owner` + `--owner-password`, contoh, keamanan, dan batasan (2026-12-31) |
 | 3 | Verifikasi smoke installer dengan `--create-owner` ke project kosong | P1 | OPEN | Butuh project Supabase baru + env `SUPABASE_URL`/`SUPABASE_SERVICE_KEY` project baru |
 | 4 | Commit + push + deploy perubahan installer | P1 | ✅ DONE | Tooling + baseline ter-commit sejak `dc5a669`; push ke `origin/migrasi-vite`; installer tidak butuh deploy Vercel |
 | 5 | Catat hasil ke `agentsLogs.md` + pindahkan item selesai dari AGENTS.md | P2 | ✅ DONE | Tercatat `agentsLogs_2026-09.md` (2026-09-19) + sync 2026-12-29; item selesai dihapus dari Work Queue |

@@ -70,6 +70,13 @@
 ### Audit correction (C-P1-03, 2026-12-09)
 - Klaim audit lama "4 tabel tanpa RLS (session_tokens, worker_passwords, otp_store, audit_log)" adalah stale. Live: keempatnya punya RLS + policy `rls_*` (ALL, qual `authz_check_admin('employee.view_all')`). Tabel yang benar-benar tanpa RLS hanya `role_codes` (13 baris, tanpa grant authenticated/anon → tidak terekspos PostgREST; intentional, lihat P1-TABLE-AUDIT). Guard: `tests/unit/db-no-rls-intentional-guard.test.ts`.
 
+### Fungsi tanpa EXECUTE `authenticated` — 44 (klasifikasi 2026-12-31)
+
+- Inventaris lengkap: `docs/forensic/no-auth-44-inventory-2026-12-31.md`.
+- Semua 44 sudah `anon=false`, `service_role=true`, `verified ACL dependencies = 0 pelanggaran`.
+- **28 fungsi by design** (trigger audit, helper authz internal, cron, edge service_role, PII/payroll/MFA internal).
+- **16 fungsi tanpa pemanggil aktif** (5 kandidat dead-code + 11 utilitas service_role) dimasukkan ke P3-BZ; tidak ada DROP tanpa keputusan user.
+
 ### Accepted risks (C-P1-01)
 - 9/17 akun user memakai email `@insightwos.internal` (TLD privat, tidak bisa terima surat). Akun ini adalah akun simulasi/uji coba dan tidak aktif. Bila kanal email dinyalakan, akun ini tidak akan menerima email reset password. Keputusan owner: accepted risk (2026-12-09).
 | Rollback scripts | ✅ | 18 scripts (183-214) |

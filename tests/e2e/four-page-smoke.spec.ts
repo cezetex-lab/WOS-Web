@@ -157,6 +157,10 @@ test.describe('four-page live smoke (opt-in via env kredensial)', () => {
   test('Owner: login -> /owner/dashboard -> logout', async ({ page }) => {
     test.skip(!HAS_OWNER, 'Kredensial owner belum diisi di environment');
     await page.goto(BASE + '/owner');
+    // Tunggu chunk lazy + branding settle sebelum mengisi form. Tanpa ini field bisa
+    // ter-reset ke nilai default saat re-render (flake 2026-12-31: email kembali ke
+    // default dan password kosong sehingga submit tidak pernah terkirim).
+    await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
     await acceptConsent(page);
     await fillEmail(page, OWNER_EMAIL);
     await fillSecret(page, OWNER_PASS);

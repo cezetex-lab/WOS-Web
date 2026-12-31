@@ -42,6 +42,7 @@ insightWOS adalah HR/WMS (Workforce Management System) dengan fokus industri (mi
 - **Search Path Violations**: 0 (migration `207` sudah fix semua — OBSOLETE, klaim "8 functions missing" salah)
 - **pg_cron**: 3 jobs aktif (`cron.job`) 2026-09-18 (pasca-228: 3 job MV dipensiunkan)
 - **Legacy Overloads**: 18 overloads masih ada tapi sudah di-rename ke `_legacy_*` (tidak semua di-drop — ini desain, bukan bug; turun dari 20 pada 2026-10-03 karena migrasi 264 DROP 2 overload `check_admin_access`, bukan `_legacy_*`; turun ke 18 pada 2026-12-12 karena migrasi 373 DROP `check_rate_limit` overload ke-3, bukan `_legacy_*`)
+  - Rincian live 2026-12-31: 14 grup milik ekstensi `pgvector`, 4 grup proyek yang dipakai UI (`create_task`, `get_overtime_data`, `get_worker_requests`, `update_task_status`), plus 2 nama `_legacy_*` tanpa rujukan (`_legacy_get_estate_blocks_paged`, `get_enabled_modules_legacy_noarg`). Lihat `docs/forensic/legacy-overloads-2026-12-31.md`.
 - **Audit Chain**: 44 rows (`verify_audit_chain()` = 0 issues); baris hanya bertambah, jadi angka ini bergerak
 - **RLS**: Semua tabel force-enabled
 
@@ -52,9 +53,9 @@ insightWOS adalah HR/WMS (Workforce Management System) dengan fokus industri (mi
 Item infra yang belum masuk roadmap fitur, dicatat supaya tidak hilang:
 - Upstash Redis cache tier (underutilized; cache-service belum di-invoke dari frontend)
 - Migrasi region → Singapore (ap-southeast-1) — butuh maintenance window (Supabase tidak support in-place)
-- UI form 14 kolom karyawan (worker profile RPC sudah ada, form UI belum)
+- UI form 14 kolom karyawan — ✅ sudah ada di `src/features/core/people/WorkerProfile.tsx` (14 input form edit + wrapper `rpcWorkerUpdateProfile`; commit `5102f64`)
 - PWA offline E2E tests (selesai 2026-12-29: `tests/e2e/pwa-offline.spec.ts`, 2 passed)
-- Hardening CSP (S4/S11)
+- Hardening CSP (S4/S11) — ✅ selesai: S4 hapus `connect-src` Upstash (commit `d45f0f9`), S11 allowlist DOMPurify di `ChatCopilot.tsx` (commit `a738139`)
 
 ---
 
@@ -154,7 +155,7 @@ Item infra yang belum masuk roadmap fitur, dicatat supaya tidak hilang:
 
 ### Phase 1: Critical Foundation (3-6 bulan)
 
-> ⚠️ **F3 — Tumpang Tindih Phase (Diperbaiki):** `Shift Swap` (1.7) diperlukan oleh worker sejak hulu (bukan hanya Phase 2); `Payslip` (1.6) bergantung pada `Payroll Engine` (1.5) — urutan harus: Engine → Payslip → Shift Swap. `Team Dashboard` (2.2) sudah ada sebagai `Dashboard`/`OwnerDashboard` — duplikasi, perlu konsolidasi. `Push Notifications` (2.1) seharusnya sebelum `Performance Grid` (2.2) karena notifikasi memprasyaratkan event-trigger.
+> ⚠️ **F3 — Tumpang Tindih Phase (Diperbaiki 2026-12-31):** urutan pengerjaan Phase 1 yang konsisten: **Shift Swap (1.7) → Payroll Engine (1.5) → Payslip (1.6)** → fitur lain. Alasan: `Shift Swap` diperlukan worker sejak hulu (bukan hanya Phase 2); `Payslip` (1.6) bergantung pada `Payroll Engine` (1.5). `Team Dashboard` (2.2) sudah ada sebagai `Dashboard`/`OwnerDashboard` — duplikasi, perlu konsolidasi. `Push Notifications` (2.1) seharusnya sebelum `Performance Grid` (2.2) karena notifikasi memprasyaratkan event-trigger.
 
 #### 1.1 Native Mobile App (P0 - CRITICAL)
 **Timeline**: 3-4 bulan  
@@ -964,13 +965,13 @@ $$;
 ### 6.2 Phase 1 (3-6 bulan)
 
 Migration sequence:
-1. 230-235: Mobile app foundation
-2. 236-239: GPS geofencing
-3. 240-243: Auto-approval rules
-4. 244-247: Bulk operations
-5. 248-255: Payroll engine
-6. 256-258: Payslip generation
-7. 259-261: Shift swap
+1. 259-261: Shift swap
+2. 248-255: Payroll engine
+3. 256-258: Payslip generation
+4. 230-235: Mobile app foundation
+5. 236-239: GPS geofencing
+6. 240-243: Auto-approval rules
+7. 244-247: Bulk operations
 8. 262-266: Anonymous reporting
 
 ### 6.3 Phase 2 (6-12 bulan)

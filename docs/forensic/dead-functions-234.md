@@ -7,6 +7,8 @@
 > tidak punya pemanggil, jadi tidak ada kontrak yang bisa dibaca.
 > Keputusan user: **jangan DROP massal**. Daftar ini bahan sesi pembersihan bertahap.
 > Total: **234** (triage: A_NEEDS_GRANT 9, B_INTENTIONAL 44, C_DEAD_CODE 234).
+>
+> **Audit ulang live 2026-12-31:** 431 fungsi public tersisa; 62/62 nama keluarga berisiko sudah tidak ada; 23/24 nama `review25` sudah tidak ada; sisa 1 nama `admin_set_role` (butuh keputusan produk). Lihat `docs/forensic/p3-bz-risky-families-2026-12-11.md` bagian audit ulang.
 
 | # | Fungsi | Argumen | Guna (dari nama) | Bukti 0 rujukan |
 |---|---|---|---|---|

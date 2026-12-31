@@ -108,6 +108,13 @@ Batch ini menyentuh approval dan penyimpanan dokumen. Jalankan per kelompok keci
 | `run_workforce_simulation` | Menulis hasil simulasi; cek jadwal/cron |
 | `check_contract_expiry` | Mungkin dipakai cron notifikasi |
 
+## Audit ulang live 2026-12-31
+
+- Live: 431 fungsi public, 303 migrasi (max 380), 202 tabel non-partisi.
+- 62 nama keluarga berisiko: 0 tersisa (semua sudah DROP).
+- Daftar `review25`: 24 dari 25 sudah tidak ada; sisa `admin_set_role` (auth_exec=false, 0 rujukan).
+- Rincian 44 fungsi tanpa EXECUTE: `docs/forensic/no-auth-44-inventory-2026-12-31.md`.
+
 ## Catatan bukti
 
 - Nama di daftar `dead-functions-234.md` berjumlah 232, bukan 234 (duplikat/baris catatan).

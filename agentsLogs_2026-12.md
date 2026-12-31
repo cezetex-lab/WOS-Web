@@ -2817,3 +2817,32 @@ GATE_EXIT:0
 - **Deploy:** `npx vercel --prod --yes` → Production `https://insightwos-qd3i0i29e-cezetex-lab.vercel.app` → alias `https://insightwos.vercel.app`; `✓ Ready in 25s`; `alias_http=200`, `manifest_http=200`, `emergency_chunk_http=200`; bundle prod = lokal `assets/index-Ch3jkej8.js`.
 - **Dampak lintas-page:** worker → halaman `/worker/emergency` tetap membaca prosedur, tanpa form edit, kontak kosong tampil sebagai teks belum diisi (tidak ada nomor palsu); admin → `/admin/mining/emergency` dapat mengedit kontak internal lewat RPC bergate; dashboard → tidak terdampak (tidak membaca `emergency_procedures`); owner → mendapat akses edit via `authz_check_admin` bypass owner dan dapat mengisi kontak resmi; semua memakai tabel/RPC yang sama.
 - **Catatan verifikasi:** UI belum dibuka/diklik manual di browser; verifikasi UI terbatas pada typecheck, lint, build, dan bundle chunk ter-deploy HTTP 200.
+## [2026-12-31] Tuntaskan item belum selesai termurah: dokumen, audit live, E2E live, verifikasi UI darurat
+
+- **Status: PARTIAL** — item yang tidak butuh keputusan/data/kredensial luar sudah dikerjakan; sisa item terblokir (keputusan produk, data resmi perusahaan, provider email, project kosong, maintenance window SG).
+- **Perubahan dokumen:**
+  - `supabase/baseline/README.md`: tambah flag `--create-owner`, `--owner-password`, §3.1 contoh + keamanan + batasan; angka rantai migrasi 157 → 303.
+  - `FuturePlans.md`: urutan Phase 1 konsisten **Shift Swap → Payroll Engine → Payslip** (note F3 + urutan migrasi §6.2); UI form 14 kolom & hardening CSP ditandai selesai dengan bukti commit; rincian legacy overloads ditambah.
+  - `ROADMAP.md`: UI form 14 kolom → `[x]` (`WorkerProfile.tsx`, commit `5102f64`); hardening CSP S4/S11 → `[x]` (commit `d45f0f9` + `a738139`).
+  - `TESTING_GUIDE.md` §5.7: baris selesai dipangkas (PWA offline, edit FuturePlans, audit komentar, verifikasi deploy, audit log, schema_migrations, urutan Phase 1); tersisa SG Migration (TUNDA); §4 ditambah hasil run live 2026-12-31.
+  - `OPEN_WORK.md`: §5.6 kalimat basi diperbaiki (tidak ada item OPEN tersisa); §5.7B item 2 README → ✅ DONE, sisa OPEN hanya smoke installer ke project kosong.
+  - `AGENTS.md` §5.8: baris P3-F14-BZ diperbaiki (kolom Status sebelumnya hilang) + bukti audit ulang live 2026-12-31.
+  - `SECURITY.md`: klasifikasi 44 fungsi tanpa `EXECUTE authenticated` (28 by design, 16 tanpa pemanggil).
+  - Dokumen forensic baru: `docs/forensic/no-auth-44-inventory-2026-12-31.md`, `docs/forensic/legacy-overloads-2026-12-31.md`; addendum di `docs/forensic/p3-bz-risky-families-2026-12-11.md`, `docs/forensic/p3-bz-batch-plan-2026-12-11.md`, `docs/forensic/dead-functions-234.md`.
+  - `tests/e2e/four-page-smoke.spec.ts`: test Owner menunggu `networkidle` sebelum mengisi form (perbaikan flake form ter-reset; tanpa perubahan kode aplikasi).
+- **Audit live read-only (2026-12-31):**
+  - Live: 431 fungsi public, 303 migrasi (max 380), 202 tabel non-partisi, 281 policy RLS, 5 cron job, `check_migrations()` kosong, `verify_audit_chain()` 0 issue, `audit_log` 6380 baris.
+  - P3-F14-BZ: 62/62 nama keluarga berisiko sudah tidak ada; 23/24 nama `review25` sudah tidak ada; sisa 1 nama `admin_set_role` (`auth_exec=false`, 0 rujukan) menunggu keputusan produk.
+  - Overload: 18 grup = 14 grup ekstensi `pgvector` (jangan di-DROP) + 4 grup proyek yang dipakai UI (`create_task`, `get_overtime_data`, `get_worker_requests`, `update_task_status`); 2 nama `_legacy_*` tersisa tanpa rujukan (`_legacy_get_estate_blocks_paged`, `get_enabled_modules_legacy_noarg`) — DROP menunggu persetujuan §0.17.
+  - 44 fungsi tanpa EXECUTE `authenticated`: 28 punya bukti pemakai (trigger/cron/edge/helper/scripts) → dipertahankan; 16 tanpa pemanggil aktif → kandidat dead-code/utilitas service_role, tidak di-DROP.
+  - Data belum berubah: 17 karyawan, 4 BU, 17 assignment, attendance 459, payroll 9, leave 9, hr_org 17; 9 email `@insightwos.internal`; 6 kontak darurat masih nilai publik; `password_reset_channel=admin`.
+  - Owner auth live: user `auth.users` ada & confirmed, hash password cocok dengan env; login owner lewat UI berhasil setelah menunggu networkidle.
+- **E2E live (E2E_LIVE=1, 2026-12-31):**
+  - `four-page-smoke.spec.ts`: run penuh 3 passed / 1 failed (Owner form reset sebelum settle); setelah perbaikan test, Owner lolos 1/1 (36.8s).
+  - `diag-login.spec.ts`: 7/7 passed (1.7m).
+  - `login-flow.spec.ts` + `admin-payroll.spec.ts`: 16/16 passed (1.4m), termasuk 2 test live.
+  - Verifikasi visual headless produksi: `/worker/emergency` → 6 kartu, 0 tombol "Edit kontak"; `/admin/mining/emergency` → 6 tombol "Edit kontak", form label "Kontak darurat internal perusahaan", placeholder tanpa nomor contoh, tombol Batal bekerja (tidak ada simpan data karena data resmi belum ada).
+  - `full-sweep` / `tab-click-test` belum dijalankan ulang (waktu panjang + kuota OTP).
+- **Gate:** `npx eslint tests/e2e/four-page-smoke.spec.ts` exit 0; `npm run check:types` exit 0; `npm run lint` exit 0; `npm run verify:test-logged` 52 berkas/330 test pass; `npm run build` exit 0 (`index-Ch3jkej8.js`); `verify:numeric` 0 drift; `verify:artifacts` 0 drift; `verify:test-count` 330/52; `verify:test-freshness` 0 stale; `verify:rpc-keys` failures=0; `verify:acl-dependencies` 0 pelanggaran; `verify:encoding` 0 file non-UTF8.
+- **Dampak lintas-page:** worker → `/worker/emergency` tetap read-only, 6 prosedur tampil, tidak ada tombol edit; admin → `/admin/mining/emergency` menampilkan form edit kontak hanya untuk sesi admin/owner/level ≥4 (otorisasi di RPC); dashboard → tidak terdampak (tidak membaca data darurat); owner → akses edit via `authz_check_admin` owner bypass. Tidak ada perubahan DB/API pada sesi ini; perubahan hanya dokumen + satu perbaikan test.
+- **Sisa terblokir:** keputusan produk (P3-F14-BZ `admin_set_role`, 16 kandidat no-EXECUTE, bucket tabel E_LATENT/D_REVIEW, 12 RPC bucket C accepted-risk); data resmi perusahaan (6 kontak darurat internal, 9 email asli, data HR produksi); provider email + deploy edge (belum ada kredensial/akses); smoke installer ke project kosong; migrasi SG (maintenance window); full-sweep/tab-click-test; Upstash cache tier.
